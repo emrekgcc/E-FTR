@@ -4,15 +4,9 @@ E-FTR’yi hasta ve uzman arasındaki mesajları, dosyaları, egzersizleri ve ta
 
 Projeyi geliştiren: **Emre Küçükgöçer**
 
-GitHub deposu: [emrekgcc/E-FTR](https://github.com/emrekgcc/E-FTR) (özel)
+GitHub deposu: [emrekgcc/E-FTR](https://github.com/emrekgcc/E-FTR) 
 
 Sivas Cumhuriyet Üniversitesi Bilgisayar Mühendisliği
-
-Öğrenci numarası: 2023123044
-
-## Mevcut durum
-
-Bu depo proje belgeleri ve geliştirme kurallarıyla başlatılmıştır. Henüz çalıştırılabilir uygulama kodu bulunmamaktadır. Arayüz ve istemci tarafı geliştirme belgesi hazırlanmıştır. Uygulamanın geliştirilmesine sonraki çalışma turunda başlanacaktır.
 
 ## Planlanan özellikler
 
