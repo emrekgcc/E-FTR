@@ -2,8 +2,10 @@
 
 E-FTR’yi hasta ve uzman arasındaki mesajları, dosyaları, egzersizleri ve takip kayıtlarını aynı uygulamada toplamak için geliştiriyorum. Hastanın birden fazla uzmanla çalışabilmesini, her kliniğin görüşme ve kayıtlarının da ayrı kalmasını planladım.
 
-Projeyi geliştiren: **Emre Küçükgöçer**  
-Sivas Cumhuriyet Üniversitesi Bilgisayar Mühendisliği  
+Projeyi geliştiren: **Emre Küçükgöçer**
+
+Sivas Cumhuriyet Üniversitesi Bilgisayar Mühendisliği
+
 Öğrenci numarası: 2023123044
 
 ## Mevcut durum
