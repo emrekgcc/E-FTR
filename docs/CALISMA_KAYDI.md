@@ -26,3 +26,14 @@ Sonraki geliştirme: Flutter iskeleti ve örnek verilerle hasta/uzman ekranları
 - Proje kapsamı, teknik kararlar, tablolar, başlıklar ve biçim ayarları korundu.
 - Belgenin 11 sayfası görsel olarak kontrol edildi. İçindekilerdeki 24 bağlantı korundu.
 - Bu turda uygulama kodunda geliştirme yapılmadı.
+
+## 28 Kasım 2026 - Ürün akışları ve ekran taslağı
+
+- Android, iOS ve Windows hedefleri, teknik yöneticiyle klinik kurulumu, uzman daveti ve uzman onaylı hasta katılımı belgelendi.
+- Bir hastanın farklı uzmanlarla ilişkilerinin ayrı tutulması, profil görseli, tarihli muayene ölçümleri ve ağrı şiddeti takibi kapsama işlendi.
+- Hazır egzersiz ve uzmanın kendi içeriğiyle program hazırlama akışı yazıldı. Şablon ve atama geçmişi kuralları öneri olarak işaretlendi.
+- `ARAYUZ_AKISLARI.md` içinde uzman/hasta ekranları, mobil/Windows yerleşimi ve kabul koşulları hazırlandı.
+- Konuşmada örnek kayıtlarla etkileşimli ekran taslağı hazırlandı. Ürün kodu ve canlı servis bağlantısı bu çalışmaya dahil değildir.
+- Önceki Word belgesi değiştirilmedi. Güncel planın Markdown belgelerinde olduğu teknik kararlar belgesine işlendi.
+
+Doğrulama: Yerel önizlemede hasta dosyasından program düzenlemeye geçiş, değiştirilen set/tekrarın atama özetine yansıması, program atama ve hasta programına erişim kontrol edildi. Windows program formu ve mobil hasta bildirim formu görsel olarak incelendi. Tarayıcı oturumu kesildiğinden hasta bildirimini kaydedip uzman ekranında görme adımının son kontrolü tamamlanamadı. Gerçek cihaz senkronizasyonu ve sunucu yetkilendirmesi henüz uygulanmadı. Git boşluk kontrolü çalıştırıldı.

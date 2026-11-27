@@ -1,0 +1,53 @@
+# E-FTR arayüz akışları
+
+28 Kasım 2026. Ürün analizi ve ekran taslağı aşaması. Geliştirici Emre Küçükgöçer.
+
+## Uzman akışı
+
+1. Hastalar listesinde onaylı hasta ve bekleyen katılım istekleri ayrı durumlarla gösterilir.
+2. Uzman hasta dosyasını açar. Bu ilişkiye ait değerlendirmeleri, ölçümleri, programları, uygulama kayıtlarını, mesajları ve dosyaları görür.
+3. Program hazırlarken hazır egzersiz seçer veya kendi içeriğini ekler. Hasta özelinde set, tekrar, süre, uygulama günleri ve açıklama belirler.
+4. Hasta, egzersiz ve uygulama ayarları atama öncesinde gözden geçirilir.
+5. Sunucu kaydı başarılı olduğunda atama tamamlanır. Başarısız işlem başarı mesajı göstermez. Yeniden deneme aynı atamayı iki kez oluşturmaz.
+6. Uygulama kayıtları hasta dosyasındaki takip bölümünde görünür. Kaydın hastadan geldiği ve ait olduğu uygulama tarihi gösterilir.
+
+## Hasta akışı
+
+1. Hasta birden fazla uzmanı varsa takip almak istediği uzmanı seçer.
+2. Bekleyen üyelikte onay bekleme durumu gösterilir. Program ve sağlık kayıtlarına erişim onaydan sonra başlar.
+3. Günlük programda yalnızca ilgili tarihe planlanmış uygulamalar gösterilir. Program atanmaması ve o gün uygulama planlanmaması farklı boş durumlardır.
+4. Egzersiz ayrıntısında medya, açıklama ve hastaya atanan uygulama ayarları görünür.
+5. Hasta tamamlandı, kısmen uygulandı veya uygulanamadı durumunu bildirir. Açıklama ve ağrı kaydı ekleyebilir.
+6. Kayıt sunucuya ulaştığında kaydedildi bilgisi gösterilir. Çevrimdışı kayıt tasarlanırsa bekleyen gönderim durumu ayrıca görünür.
+
+## Mobil ve Windows yerleşimi
+
+- Windows'ta hasta listesi ve hasta dosyası geniş ekrana uygun olarak yan yana düzenlenebilir. Form ve atama özeti birlikte incelenebilir.
+- Mobilde hasta listesi, dosya, program formu ve atama özeti ardışık ekranlardır. Aynı alan ve iş kuralları korunur.
+- Hasta için bugünkü program ve uygulama bildirimi önceliklidir. Uzman için hasta dosyası ve takip bilgilerine erişim önceliklidir.
+- Farklı cihazdan gelen güncelleme, açık bir formdaki kaydedilmemiş değişikliği sessizce ezmez. Çakışma çözümü veri sözleşmesinde tanımlanacaktır.
+
+## Kütüphane, şablon ve atama önerisi
+
+- Kütüphane hareketin temel içeriğini barındırır. Klinik içeriklerin kaynağı ve kullanım hakkı kaydedilecektir.
+- Şablon yeniden kullanılabilen program düzenidir.
+- Atama hastaya özgü programı ve uygulama ayarlarını temsil eder. Geçmiş takip korunur. Sonraki değişikliklerde hangi sürümün hangi tarihte geçerli olduğu izlenir.
+- Program güncellemesinin tamamlanmış ve gelecekteki uygulamalara etkisi geliştirme öncesi ayrıca netleştirilecektir.
+
+## Örnek kabul koşulları
+
+- Katılım onaylanmadan hasta atanan programlara erişemez.
+- Başka uzmanla olan ilişki kimliği kullanılarak mesaj, ölçüm veya dosya okunamaz.
+- Uzman geçerli egzersiz, hasta ve program ayarlarıyla atama yapabilir.
+- Hasta başka bir uzmanla takip seçtiğinde önceki takibin verileri gösterilmez.
+- Hasta bildirimi doğru atama, uygulama tarihi ve egzersize bağlanır.
+- 0 ağrı geçerli kayıttır. Boş alan ölçüm yok anlamındadır. Eksik günler grafiklerde 0 yapılmaz.
+- Aynı ölçümün farklı tarafları, farklı birimleri ve karşılaştırılamayan yöntemleri tek seride karıştırılmaz.
+- İki cihazda aynı uygulama kaydedildiğinde veya işlem tekrar gönderildiğinde yinelenen kayıt oluşmaz. Değişiklik geçmişi korunur.
+- Erişim kontrolleri sunucuda doğrulanır. Menülerin gizlenmesi tek başına erişim kontrolü sayılmaz.
+
+## Bu turdaki ekran taslağının sınırı
+
+Konuşma içindeki etkileşimli taslak, tek örnek hasta ile program atama ve geri bildirim akışını gösterir. Tüm kayıtlar örnektir. Uzman-hasta ve Windows-mobil geçişleri aynı yerel durumu paylaşır. Medya ekleme alanı yalnızca ekran yapısını gösterir. Gerçek dosya yükleme, hesap, yetkilendirme, bildirim, cihaz senkronizasyonu ve veri saklama bağlantısı bulunmaz.
+
+Hasta dosyası sekmeleri, muayene/ölçüm grafikleri, mesajlaşma, katılım onayı ve beslenme planının ayrıntılı ekranları sonraki taslaklara aittir. Buradaki örnek hasta ve egzersiz değerleri klinik öneri değildir.
