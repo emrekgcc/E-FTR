@@ -50,4 +50,21 @@
 
 Konuşma içindeki etkileşimli taslak, tek örnek hasta ile program atama ve geri bildirim akışını gösterir. Tüm kayıtlar örnektir. Uzman-hasta ve Windows-mobil geçişleri aynı yerel durumu paylaşır. Medya ekleme alanı yalnızca ekran yapısını gösterir. Gerçek dosya yükleme, hesap, yetkilendirme, bildirim, cihaz senkronizasyonu ve veri saklama bağlantısı bulunmaz.
 
-Hasta dosyası sekmeleri, muayene/ölçüm grafikleri, mesajlaşma, katılım onayı ve beslenme planının ayrıntılı ekranları sonraki taslaklara aittir. Buradaki örnek hasta ve egzersiz değerleri klinik öneri değildir.
+Hasta dosyası sekmeleri, mesajlaşma, katılım onayı ve beslenme planının ayrıntılı ekranları sonraki taslaklara aittir. Muayene/ölçüm taslağı aşağıda tanımlanmıştır. Buradaki örnek hasta ve egzersiz değerleri klinik öneri değildir.
+
+## Muayene ve ölçüm akışı
+
+1. Uzman ilgili hastanın kendi takip alanını açar. Seçili ölçüm ve yöntem için tarihli geçmiş ve grafik gösterilir.
+2. Yeni değerlendirmede tarih, yöntem, alana uygun ölçümler ve takip notu girilir. Yapılmayan ölçümler boş kalabilir. Ölçüm içermeyen taslak kaydedilmez.
+3. Kaydedilen değerlendirme geçmişe yeni kayıt olarak eklenir. Önceki kayıtlar değişmez.
+4. Ölçüm seçimiyle ilgili seri açılır. Yöntem değiştirildiğinde yalnızca o yöntemle elde edilen kayıtlar karşılaştırılır.
+5. Hasta kendi uzmanıyla olan takipte paylaşılabilir ölçümleri görebilir. Uzman değerlendirmesi oluşturma işlemi hasta görünümünde bulunmaz.
+6. Hasta başka uzmanını seçtiğinde o takibe ait ölçüm tanımları ve geçmiş gösterilir.
+
+Windows'ta hasta özeti ve takip alanı solda, ölçüm/grafik ve yeni değerlendirme sağda yer alır. Mobilde bölümler dikey sıralanır. Görünüm değişince örnek kayıtların durumu korunur.
+
+Örnek fizyoterapi alanları boyun sağa dönüş hareket açıklığı ve hareket sırasındaki boyun ağrı şiddetidir. Örnek beslenme alanları kilo, vücut yağ oranı ve kas kütlesidir. Bu örnekler kesin klinik ölçüm listesi değildir. Gerçek şablon ve yöntem tanımları uzmanla doğrulanacaktır.
+
+Taslakta aynı tarih/yöntemle ikinci değerlendirme engellenir. Üründe aynı gün birden fazla muayene desteklenecek, tekrar gönderim benzersiz işlem kimliğiyle yönetilecektir. Bu prototip kolaylığı ürün kuralı sayılmaz.
+
+Ölçüm taslağındaki notlar hasta tarafından görülebilir örnek notlar olarak sunulmuştur. Özel uzman notunun görünürlüğü ayrıca kararlaştırılacaktır. Veri ilişkileri ve erişim taslağı `VERI_VE_YETKILER.md`, iş sırası `GELISTIRME_PLANI.md` belgesindedir.

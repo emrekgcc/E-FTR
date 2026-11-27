@@ -1,0 +1,70 @@
+# Veri ilişkileri ve erişim taslağı
+
+28 Kasım 2026. Geliştirici Emre Küçükgöçer. Bu belge yeni ürün kapsamı için analiz önerisidir. Veritabanı ürünü ve uygulama mimarisi henüz kesinleştirilmedi.
+
+## Temel kayıtlar
+
+| Kayıt | Amaç ve ilişkiler |
+| --- | --- |
+| Kullanıcı hesabı | Güvenilir kimlik sağlayıcısındaki kullanıcı kimliği, ad ve profil görseli. Klinik yetkisi ayrıca üyelikten alınır. |
+| Klinik | Ticari kurulum, klinik adı, logo ve iletişim bilgileri. |
+| Uzman üyeliği | Kullanıcıyı yetkili olduğu kliniğe bağlar. Davet, etkinleştirme ve sonlandırılma durumları tutulur. |
+| Hasta takip ilişkisi | Klinik, uzman ve hasta kimliklerini bağlar. Aynı hasta için farklı uzman ilişkileri ayrı kayıtlardır. |
+| Katılım isteği | Hasta ve davet kodu üzerinden oluşturulur. Bekliyor, onaylandı, reddedildi ve geri çekildi durumları önerilir. Onaylanan istek etkin takip ilişkisine bağlanır. |
+| Egzersiz içeriği | Kaynak, açıklama, görsel/video ve içerik sahibi. Hazır içerik ve uzmanın kendi içeriği aynı atama sürecinde kullanılabilir. |
+| Program ataması | Takip ilişkisine aittir. Hasta özelindeki set, tekrar, süre, günler ve açıklamaları içerir. Atama sürümlerinin saklanması önerilir. |
+| Uygulama bildirimi | Atama sürümü, planlanan uygulama, egzersiz ve hasta kimliğine bağlanır. Uygulama durumu, isteğe bağlı açıklama ve ağrı bilgisi taşır. |
+| Muayene/değerlendirme | Takip ilişkisine aittir. Gerçekleşme zamanı, kaydeden uzman, not ve ölçümleri bir araya getirir. |
+| Ölçüm tanımı | Ölçüm adı, değer türü, birim, bölge/yön, ölçek ve yöntem tanımını taşır. Tanımın sürümü eski kayıtların anlamını korur. |
+| Ölçüm kaydı | Değerlendirme, tanım sürümü, değer veya ölçülmedi bilgisi, ölçüm yöntemi/cihazı, bilginin kaynağı ve kaydeden kişiyi içerir. |
+| Görüşme, mesaj ve dosya | Takip ilişkisine bağlıdır. Dosya erişimi de aynı yetki kontrolünden geçer. |
+
+Hastanın iki uzmanla takip ilişkisinin bulunması, uzmanların birbirlerinin kayıtlarına erişmesi anlamına gelmez. Klinik üyeliği tek başına bütün hastaların sağlık bilgilerine erişim sağlamaz. Yetki ilgili takip ilişkisiyle doğrulanır.
+
+## Üyelik akışı
+
+1. Teknik yönetici klinik kurulumunu ve uzman davetini oluşturur.
+2. Davet edilen uzman kimliğini doğrulayıp hesabını etkinleştirir.
+3. Hasta geçerli davet koduyla katılım isteği gönderir. Kod kimlik doğrulama yerine geçmez.
+4. Uzman bekleyen isteği inceler ve onaylar veya reddeder.
+5. Onay, tekrar gönderilse de aynı isteğe ikinci bir etkin ilişki oluşturmaz.
+6. Onaydan önce istek için gerekli asgari profil bilgisi gösterilir. Hangi profil alanlarının paylaşılacağı ayrıca netleştirilecektir.
+
+## Erişim matrisi
+
+| İşlem | Hasta | İlgili uzman | Teknik yönetici |
+| --- | --- | --- | --- |
+| Kendi temel profilini düzenleme | Evet | Kendi profili | Destek kapsamı ayrıca tanımlanır |
+| Katılım isteği gönderme/geri çekme | Kendi isteği | Hayır | Hayır |
+| Hasta katılımını onaylama | Hayır | Yetkili olduğu davet için | İşletimsel müdahale ayrıca tanımlanır |
+| Program oluşturma ve atama | Hayır | Etkin takip ilişkisi için | Hayır |
+| Atanmış programı okuma | Kendi etkin ilişkisi | Kendi etkin ilişkisi | Hayır |
+| Hasta uygulama bildirimi girme | Kendi uygulaması | Kaynağı hasta gibi göstererek giremez | Hayır |
+| Muayene ölçümü kaydetme | Bu akışta hayır | Kendi etkin ilişkisi | Hayır |
+| Ölçüm geçmişini ve grafiği okuma | Kendi ilişkisine ait paylaşılabilir kayıtlar | Kendi ilişkisi | Hayır |
+| Mesaj/dosya erişimi | İlgili görüşmenin katılımcısı | İlgili görüşmenin katılımcısı | Hayır |
+| Klinik adı/logo yapılandırma | Hayır | Kapsamı ayrıca belirlenecek | Evet |
+
+Tablo hedef davranıştır. Sunucu erişim kuralları henüz uygulanmadı. Klinik kurulumunu yapan teknik yöneticiye sağlık kayıtları için genel okuma yetkisi verilmez.
+
+## Ölçüm ve geçmiş kuralları
+
+- Sayısal sıfır ile ölçüm yapılmaması ayrı değerlerdir. Boş ölçüm sıfır olarak saklanmaz.
+- Karşılaştırma tanım sürümü, birim, bölge/yön, yöntem ve kaynak bağlamına göre yapılır. Uygun olmayan kayıtlar tek seri halinde birleştirilmez.
+- Aynı gün birden fazla muayene gerçek kullanımda mümkündür. Her değerlendirme benzersiz kimlik taşır. Tarih tek başına tekillik anahtarı değildir.
+- Ekran taslağında basitlik için aynı gün ve yöntemle ikinci kayıt engellenmiştir. Ürün uygulamasında tekrar gönderim, istemci işlem kimliğiyle ayırt edilecektir.
+- Kaydedilmiş değerin düzeltmesi geçmişi silmez. Önceki değer, düzeltme nedeni, kullanıcı ve zaman izlenir. Düzeltme akışı sonraki taslakta ele alınacaktır.
+- Kaydın gerçekleşme zamanı ile sunucuya ulaşma zamanı ayrıdır. Klinik saat dilimi ve cihaz saat farklılıkları teknik sözleşmede ele alınır.
+- Grafik ilk ve son karşılaştırılabilir ölçüm arasındaki sayısal değişimi gösterir. Klinik başarı veya kötüleşme sonucu kendiliğinden üretilmez.
+- Ağrı kaynağı hasta beyanıdır. Kaydı uzmanın yazması halinde kaydeden kişi ile bilginin kaynağı ayrı gösterilir.
+
+## Netleşmesi gereken noktalar
+
+- Hasta tarafından girilen kilo/boyun uzmanla paylaşılması ve uzman ölçümlerinden ayrımı.
+- Hastaya açık takip notu ile yalnızca uzmanın göreceği notların sınırı. Mevcut taslaktaki örnek notlar paylaşılabilir kabul edilmiştir.
+- Takip ilişkisi sonlandırıldıktan sonra geçmişe erişim, saklama ve dışa aktarma kuralları.
+- Aynı klinikte ikinci uzman bulunduğunda erişim devri veya hasta paylaşımı. Başlangıçta otomatik erişim verilmez.
+- Program değişikliklerinin gelecekteki uygulama günlerine etkisi ve geçmiş sürümlerin görünümü.
+- Gerçek klinik ölçüm şablonları ve içerik kütüphanesinin kaynağı. Taslak sayısal sınırlar klinik referans aralığı değildir.
+
+Bu konular için öneriler hazırlanacak, ürün davranışı uygulamaya geçirilmeden önce kullanıcıyla netleştirilecektir.
