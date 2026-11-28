@@ -1,0 +1,386 @@
+import hashlib
+import json
+import os
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Annotated
+from uuid import UUID
+from zoneinfo import ZoneInfo
+
+from fastapi import Depends, FastAPI, Header, HTTPException, Request, UploadFile
+from fastapi.responses import FileResponse
+from sqlalchemy import delete, select, update
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from . import models as m, records as out, schemas as s
+from .access import care_for_user, clinic_for_expert
+from .database import Base, create_database
+from .security import authenticate, check_login, digest, new_session, passwords, public_user
+
+
+def create_app(database_url=None, data_directory=None):
+    app = FastAPI(title="E-FTR ortak servis", version="0.1.0")
+    engine, sessions = create_database(database_url)
+    Base.metadata.create_all(engine)
+    storage = Path(data_directory or os.environ.get("EFTR_DATA_DIR", "data")).resolve() / "files"
+    storage.mkdir(parents=True, exist_ok=True)
+    app.state.sessions = sessions
+    app.state.engine = engine
+
+    def database():
+        with sessions() as db:
+            yield db
+
+    Db = Annotated[Session, Depends(database)]
+
+    def current_user(db: Db, authorization: Annotated[str | None, Header()] = None):
+        return authenticate(db, authorization)
+
+    User = Annotated[m.User, Depends(current_user)]
+
+    @app.middleware("http")
+    async def private_responses(request, call_next):
+        response = await call_next(request)
+        response.headers["Cache-Control"] = "no-store"
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        return response
+
+    def audit(db, user, entity, action):
+        db.add(m.AuditEntry(actor_id=user.id, entity_id=entity, action=action))
+
+    def mutation(db, user, request, payload, key, operation):
+        if not key:
+            raise HTTPException(400, "İşlem kimliği gerekli.")
+        try:
+            UUID(key)
+        except ValueError:
+            raise HTTPException(400, "İşlem kimliği geçersiz.")
+        identity = digest(f"{user.id}:{request.url.path}:{key}")
+        content_hash = digest(json.dumps(payload, sort_keys=True, ensure_ascii=False))
+        saved = db.get(m.Mutation, identity)
+        if saved:
+            if saved.digest != content_hash:
+                raise HTTPException(409, "Bu işlem kimliği farklı bir içerik için kullanılmış.")
+            return saved.result
+        result = operation()
+        db.add(m.Mutation(key=identity, digest=content_hash, result=result))
+        try:
+            db.commit()
+        except IntegrityError:
+            db.rollback()
+            saved = db.get(m.Mutation, identity)
+            if saved and saved.digest == content_hash:
+                return saved.result
+            raise HTTPException(409, "Kayıt başka bir cihazda değişti. Yenileyip tekrar deneyin.")
+        return result
+
+    Key = Annotated[str | None, Header(alias="Idempotency-Key")]
+
+    @app.get("/health")
+    def health():
+        return {"status": "ok", "version": app.version}
+
+    @app.post("/v1/auth/register", status_code=201)
+    def register(data: s.Register, db: Db):
+        email = str(data.email).lower()
+        if db.scalar(select(m.User.id).where(m.User.email == email)):
+            raise HTTPException(409, "Bu e-posta ile hesap oluşturulamıyor. Giriş yapmayı deneyin.")
+        user = m.User(email=email, name=data.name, password_hash=passwords.hash(data.password), role="patient")
+        db.add(user)
+        try:
+            db.flush()
+            result = new_session(db, user)
+            db.commit()
+        except IntegrityError:
+            db.rollback()
+            raise HTTPException(409, "Hesap oluşturulamadı. Giriş yapmayı deneyin.")
+        return result
+
+    @app.post("/v1/auth/activate")
+    def activate(data: s.Activate, db: Db):
+        invitation = db.get(m.ExpertInvitation, digest(data.invitation))
+        if not invitation or invitation.used or invitation.expires_at <= m.timestamp() or invitation.email != str(data.email).lower():
+            raise HTTPException(400, "Davet geçersiz veya süresi dolmuş.")
+        if db.scalar(select(m.User.id).where(m.User.email == invitation.email)):
+            raise HTTPException(409, "Bu hesap için yeni aktivasyon yapılamıyor. Klinik yetkilisiyle görüşün.")
+        claimed = db.execute(update(m.ExpertInvitation).where(
+            m.ExpertInvitation.token_hash == invitation.token_hash, m.ExpertInvitation.used.is_(False)
+        ).values(used=True)).rowcount
+        if not claimed:
+            raise HTTPException(409, "Davet daha önce kullanıldı.")
+        clinic = db.get(m.Clinic, invitation.clinic_id)
+        if clinic.owner_id:
+            raise HTTPException(409, "Kliniğin uzmanı daha önce etkinleştirildi.")
+        user = m.User(email=invitation.email, name=data.name, password_hash=passwords.hash(data.password), role="expert")
+        db.add(user)
+        db.flush()
+        clinic.owner_id = user.id
+        result = new_session(db, user)
+        db.commit()
+        return result
+
+    @app.post("/v1/auth/login")
+    def login(data: s.Login, request: Request, db: Db):
+        user = check_login(db, str(data.email).lower(), data.password, request.client.host if request.client else "local")
+        result = new_session(db, user)
+        db.commit()
+        return result
+
+    @app.get("/v1/auth/me")
+    def me(user: User):
+        return public_user(user)
+
+    @app.post("/v1/auth/logout")
+    def logout(user: User, db: Db, authorization: Annotated[str, Header()]):
+        db.execute(delete(m.LoginSession).where(m.LoginSession.token_hash == digest(authorization[7:])))
+        db.commit()
+        return {"ok": True}
+
+    @app.put("/v1/profile")
+    def profile(data: s.Profile, user: User, db: Db):
+        for name, value in data.model_dump().items():
+            setattr(user, name, value)
+        db.commit()
+        return public_user(user)
+
+    @app.get("/v1/clinics")
+    def clinics(user: User, db: Db):
+        if user.role != "expert":
+            return []
+        return [out.fields(row, "id name specialty") for row in db.scalars(select(m.Clinic).where(m.Clinic.owner_id == user.id)).all()]
+
+    @app.get("/v1/relationships")
+    def relationships(user: User, db: Db):
+        predicate = m.CareRelationship.expert_id == user.id if user.role == "expert" else m.CareRelationship.patient_id == user.id
+        rows = db.scalars(select(m.CareRelationship).where(predicate).order_by(m.CareRelationship.requested_at.desc())).all()
+        return [out.relationship(db, row, user) for row in rows]
+
+    @app.post("/v1/relationships/join")
+    def join(data: s.Join, user: User, db: Db):
+        if user.role != "patient":
+            raise HTTPException(403, "Katılım hasta hesabıyla yapılır.")
+        clinic = db.scalar(select(m.Clinic).where(m.Clinic.invite_hash == digest(data.code.upper())))
+        if not clinic or not clinic.owner_id:
+            raise HTTPException(400, "Katılım kodu geçersiz.")
+        care = db.scalar(select(m.CareRelationship).where(m.CareRelationship.patient_id == user.id, m.CareRelationship.clinic_id == clinic.id))
+        if care:
+            return out.relationship(db, care, user)
+        care = m.CareRelationship(patient_id=user.id, expert_id=clinic.owner_id, clinic_id=clinic.id)
+        db.add(care)
+        try:
+            db.flush()
+            result = out.relationship(db, care, user)
+            db.commit()
+            return result
+        except IntegrityError:
+            db.rollback()
+            raise HTTPException(409, "Katılım isteğiniz zaten bulunuyor. Listeyi yenileyin.")
+
+    @app.post("/v1/relationships/{care_id}/decision")
+    def decision(care_id: str, data: s.Decision, user: User, db: Db):
+        care = care_for_user(db, user, care_id, expert_only=True, approved=False)
+        if care.status != "pending":
+            raise HTTPException(409, "Bu katılım isteği zaten sonuçlandırıldı.")
+        changed = db.execute(update(m.CareRelationship).where(m.CareRelationship.id == care_id, m.CareRelationship.status == "pending").values(status=data.decision)).rowcount
+        if not changed:
+            raise HTTPException(409, "Katılım isteği başka bir cihazda değişti.")
+        audit(db, user, care_id, "membership." + data.decision)
+        db.commit()
+        db.refresh(care)
+        return out.relationship(db, care, user)
+
+    @app.get("/v1/relationships/{care_id}")
+    def detail(care_id: str, user: User, db: Db):
+        return out.detail(db, care_for_user(db, user, care_id), user)
+
+    @app.post("/v1/relationships/{care_id}/seen")
+    def seen(care_id: str, user: User, db: Db):
+        care = care_for_user(db, user, care_id)
+        setattr(care, "expert_seen_at" if user.role == "expert" else "patient_seen_at", m.timestamp())
+        db.commit()
+        return {"ok": True}
+
+    @app.get("/v1/exercises")
+    def exercises(clinic_id: str, user: User, db: Db):
+        clinic_for_expert(db, user, clinic_id)
+        return [out.fields(row, "id name description source") for row in db.scalars(select(m.Exercise).where((m.Exercise.clinic_id == clinic_id) | m.Exercise.clinic_id.is_(None))).all()]
+
+    @app.post("/v1/exercises", status_code=201)
+    def add_exercise(data: s.ExerciseInput, user: User, db: Db):
+        clinic_for_expert(db, user, data.clinic_id)
+        row = m.Exercise(**data.model_dump())
+        db.add(row)
+        db.commit()
+        return out.fields(row, "id name description source")
+
+    def program_values(data):
+        values = data.model_dump(mode="json", exclude={"expected_revision"})
+        for item in values["items"]:
+            item["id"] = item["id"] or m.identifier()
+        return values
+
+    @app.post("/v1/relationships/{care_id}/programs", status_code=201)
+    def add_program(care_id: str, data: s.ProgramInput, request: Request, user: User, db: Db, idempotency_key: Key = None):
+        care_for_user(db, user, care_id, expert_only=True)
+        if data.expected_revision != 0:
+            raise HTTPException(409, "Yeni programın önceki sürümü olamaz.")
+        if any(item.id for item in data.items):
+            raise HTTPException(422, "Yeni program öğelerinin kimliğini sunucu belirler.")
+        def save():
+            row = m.Program(relationship_id=care_id, **program_values(data))
+            db.add(row)
+            db.flush()
+            result = out.program(row)
+            db.add(m.ProgramRevision(program_id=row.id, revision=1, content=result))
+            audit(db, user, row.id, "program.created")
+            return result
+        return mutation(db, user, request, data.model_dump(mode="json"), idempotency_key, save)
+
+    @app.put("/v1/programs/{program_id}")
+    def revise_program(program_id: str, data: s.ProgramInput, request: Request, user: User, db: Db, idempotency_key: Key = None):
+        row = db.get(m.Program, program_id)
+        if not row:
+            raise HTTPException(404, "Program bulunamadı.")
+        care_for_user(db, user, row.relationship_id, expert_only=True)
+        def save():
+            known = {item["id"] for item in row.items}
+            if any(item.id and item.id not in known for item in data.items):
+                raise HTTPException(422, "Program öğesi bu programa ait değil.")
+            values = program_values(data)
+            changed = db.execute(update(m.Program).where(m.Program.id == program_id, m.Program.revision == data.expected_revision).values(**values, revision=data.expected_revision + 1)).rowcount
+            if not changed:
+                raise HTTPException(409, "Program başka bir cihazda değişti. Yenileyin.")
+            db.refresh(row)
+            result = out.program(row)
+            db.add(m.ProgramRevision(program_id=row.id, revision=row.revision, content=result))
+            audit(db, user, row.id, "program.revised")
+            return result
+        return mutation(db, user, request, data.model_dump(mode="json"), idempotency_key, save)
+
+    @app.post("/v1/programs/{program_id}/completions")
+    def complete(program_id: str, data: s.CompletionInput, request: Request, user: User, db: Db, idempotency_key: Key = None):
+        program = db.get(m.Program, program_id)
+        if not program:
+            raise HTTPException(404, "Program bulunamadı.")
+        care = care_for_user(db, user, program.relationship_id)
+        if user.role != "patient" or care.patient_id != user.id:
+            raise HTTPException(403, "Geri bildirimi hasta kaydeder.")
+        def save():
+            snapshot = db.scalar(select(m.ProgramRevision).where(m.ProgramRevision.program_id == program_id, m.ProgramRevision.revision == data.program_revision))
+            if not snapshot or not any(item["id"] == data.item_id for item in snapshot.content["items"]):
+                raise HTTPException(422, "Görev programın belirtilen sürümünde bulunamadı.")
+            content = snapshot.content
+            day = data.scheduled_on.isoformat()
+            today = datetime.now(ZoneInfo("Europe/Istanbul")).date()
+            if data.scheduled_on > today or day < content["starts_on"] or (content["ends_on"] and day > content["ends_on"]) or data.scheduled_on.isoweekday() not in content["weekdays"]:
+                raise HTTPException(422, "Bu tarihte planlanmış görev yok.")
+            row = db.scalar(select(m.Completion).where(m.Completion.program_id == program_id, m.Completion.scheduled_on == day, m.Completion.item_id == data.item_id))
+            values = data.model_dump(mode="json", exclude={"expected_revision"})
+            if row:
+                changed = db.execute(update(m.Completion).where(m.Completion.id == row.id, m.Completion.revision == data.expected_revision).values(**values, revision=data.expected_revision + 1, updated_at=m.timestamp())).rowcount
+                if not changed:
+                    raise HTTPException(409, "Geri bildirim başka bir cihazda değişti.")
+                db.refresh(row)
+            else:
+                if data.expected_revision:
+                    raise HTTPException(409, "Geri bildirim bulunamadı. Yenileyin.")
+                if data.program_revision != program.revision:
+                    raise HTTPException(409, "Program güncellendi. Güncel programı açın.")
+                row = m.Completion(program_id=program_id, relationship_id=care.id, **values)
+                db.add(row)
+                db.flush()
+            audit(db, user, row.id, "completion.saved")
+            return out.completion(row)
+        return mutation(db, user, request, data.model_dump(mode="json"), idempotency_key, save)
+
+    @app.post("/v1/relationships/{care_id}/metrics", status_code=201)
+    def add_metric(care_id: str, data: s.MetricInput, user: User, db: Db):
+        care = care_for_user(db, user, care_id, expert_only=True)
+        row = m.MetricDefinition(clinic_id=care.clinic_id, **data.model_dump())
+        db.add(row)
+        db.commit()
+        return out.metric(row)
+
+    @app.post("/v1/relationships/{care_id}/assessments", status_code=201)
+    def add_assessment(care_id: str, data: s.AssessmentInput, request: Request, user: User, db: Db, idempotency_key: Key = None):
+        care = care_for_user(db, user, care_id, expert_only=True)
+        for value in data.values:
+            definition = db.get(m.MetricDefinition, value.metric_id)
+            if not definition or definition.clinic_id != care.clinic_id:
+                raise HTTPException(422, "Ölçüt bu kliniğe ait değil.")
+            if value.value is not None and ((definition.minimum is not None and value.value < definition.minimum) or (definition.maximum is not None and value.value > definition.maximum)):
+                raise HTTPException(422, f"{definition.name}: değer tanımlanan aralık dışında.")
+        if data.occurred_at > datetime.now(timezone.utc):
+            raise HTTPException(422, "İleri tarihli muayene kaydedilemez.")
+        def save():
+            values = data.model_dump(mode="json")
+            values["occurred_at"] = data.occurred_at.astimezone(timezone.utc).isoformat()
+            row = m.Assessment(relationship_id=care.id, expert_id=user.id, **values)
+            db.add(row)
+            db.flush()
+            audit(db, user, row.id, "assessment.created")
+            return out.assessment(row, True)
+        return mutation(db, user, request, data.model_dump(mode="json"), idempotency_key, save)
+
+    @app.post("/v1/relationships/{care_id}/messages", status_code=201)
+    def send_message(care_id: str, data: s.MessageInput, request: Request, user: User, db: Db, idempotency_key: Key = None):
+        care_for_user(db, user, care_id)
+        if data.attachment_id:
+            file = db.get(m.Attachment, data.attachment_id)
+            if not file or file.relationship_id != care_id or file.uploader_id != user.id:
+                raise HTTPException(422, "Dosya bu görüşmeye ait değil.")
+        def save():
+            row = m.Message(relationship_id=care_id, sender_id=user.id, **data.model_dump())
+            db.add(row)
+            db.flush()
+            return out.message(row)
+        return mutation(db, user, request, data.model_dump(mode="json"), idempotency_key, save)
+
+    @app.post("/v1/relationships/{care_id}/attachments", status_code=201)
+    def upload(care_id: str, file: UploadFile, user: User, db: Db):
+        care_for_user(db, user, care_id)
+        storage_key = m.identifier()
+        path = storage / storage_key
+        size, signature = 0, b""
+        try:
+            with path.open("xb") as output:
+                while chunk := file.file.read(65536):
+                    if not signature:
+                        signature = chunk[:32]
+                    size += len(chunk)
+                    if size > 25 * 1024 * 1024:
+                        raise HTTPException(413, "Dosya 25 MB sınırını aşıyor.")
+                    output.write(chunk)
+            types = [(b"%PDF-", "application/pdf"), (b"\x89PNG\r\n\x1a\n", "image/png"), (b"\xff\xd8\xff", "image/jpeg")]
+            mime = next((mime for prefix, mime in types if signature.startswith(prefix)), None)
+            if len(signature) >= 12 and signature[4:8] == b"ftyp":
+                mime = "video/mp4"
+            if not mime or (file.content_type and file.content_type != mime):
+                raise HTTPException(415, "Yalnızca PDF, PNG, JPEG ve MP4 dosyaları destekleniyor.")
+            filename = (file.filename or "dosya").replace("\\", "/").split("/")[-1]
+            filename = "".join(char for char in filename if ord(char) >= 32)[:200] or "dosya"
+            row = m.Attachment(relationship_id=care_id, uploader_id=user.id, filename=filename, mime_type=mime, size=size, storage_key=storage_key)
+            db.add(row)
+            db.flush()
+            audit(db, user, row.id, "attachment.created")
+            db.commit()
+            return out.attachment(row)
+        except Exception:
+            path.unlink(missing_ok=True)
+            raise
+        finally:
+            file.file.close()
+
+    @app.get("/v1/attachments/{attachment_id}")
+    def download(attachment_id: str, user: User, db: Db):
+        row = db.get(m.Attachment, attachment_id)
+        if not row:
+            raise HTTPException(404, "Dosya bulunamadı.")
+        care_for_user(db, user, row.relationship_id)
+        path = storage / row.storage_key
+        if not path.is_file():
+            raise HTTPException(404, "Dosya bulunamadı.")
+        return FileResponse(path, media_type=row.mime_type, filename=row.filename, content_disposition_type="attachment")
+
+    return app

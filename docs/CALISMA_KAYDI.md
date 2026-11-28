@@ -50,3 +50,17 @@ Doğrulama: Yerel önizlemede hasta dosyasından program düzenlemeye geçiş, d
 - Hasta görünümü bu taslakta paylaşılabilir uzman notlarını da gösterir. Özel uzman notu görünürlüğü henüz kararlaştırılmadı.
 
 Uygulama kodu, gerçek kimlik doğrulama, sunucu yetkileri ve cihazlar arasında canlı veri aktarımı bu aşamada bulunmuyor. Ekranlardaki bütün hasta ve ölçüm kayıtları örnektir. Kesin klinik şablonlar alan uzmanıyla doğrulanacaktır.
+
+## 28 Kasım 2026 - Ortak servisin ilk çalışan sürümü
+
+- Hasta kaydı, parola ile giriş, oturum sonlandırma ve operatör davetiyle uzman aktivasyonu eklendi.
+- Kodla katılım, uzman onayı, bağımsız bakım ilişkileri ve sunucu erişim kontrolleri uygulandı.
+- Program ve değişmez sürüm geçmişi, hasta geri bildirimi, klinik ölçütleri ve tarihli muayeneler yazıldı.
+- Özel uzman notu hasta API yanıtından çıkarıldı. Sıfır ve eksik ölçüm ayrı tutuldu.
+- Mesajlar, okunmamış sayısı, yetkili dosya yükleme/indirme ve sınırlı denetim olayları eklendi.
+- Yazma tekrarları için atomik işlem kimliği; program ve geri bildirim için sürüm kontrolü eklendi.
+- Rastgele parolalı, tamamı kurmaca örnek kurulum ve klinik açma komutları hazırlandı.
+
+Doğrulama: 7 API entegrasyon testi geçti. Başka klinik erişimi, onay öncesi erişim, rol yükseltme reddi, özel not filtresi, sıfır/eksik değer, dosya yetkileri, oturum iptali/süresi, giriş denemesi sınırı ve eşzamanlı aynı mesajın tek kayda dönüşmesi kontrol edildi. İlk testte Windows saat dilimi verisi eksikti; `tzdata` eklenerek düzeltildi. Starlette TestClient bağımlılığının httpx geçişi için bir kullanımdan kaldırma uyarısı vardır; test başarısını engellemez. Kısıtlı terminalde Windows yerel soketi engellendiğinden testler izinli yerel süreçte çalıştırıldı.
+
+Flutter Android/iOS/Windows projesi oluşturuldu; istemci çalışması sürüyor. Henüz E-FTR Windows derlemesi doğrulanmadı. Android SDK lisansları kabul edilmemiştir; iOS için macOS/Xcode gerekir. Gerçek hasta kullanımı, uzaktaki barındırma ve üretim güvenliği tamamlanmış değildir.

@@ -1,0 +1,143 @@
+from datetime import date, datetime
+from typing import Annotated, Literal
+
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, StringConstraints, field_validator, model_validator
+
+Password = Annotated[str, StringConstraints(strip_whitespace=False)]
+
+
+class Input(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True, allow_inf_nan=False)
+
+
+class Login(Input):
+    email: EmailStr
+    password: Password = Field(min_length=1, max_length=200)
+
+
+class Register(Login):
+    name: str = Field(min_length=2, max_length=100)
+    password: Password = Field(min_length=12, max_length=200)
+
+
+class Activate(Register):
+    invitation: str = Field(min_length=20, max_length=200)
+
+
+class Profile(Input):
+    name: str = Field(min_length=2, max_length=100)
+    avatar: Literal["leaf", "sun", "wave", "mountain"] = "leaf"
+    height_cm: float | None = Field(default=None, gt=0, le=300)
+
+
+class Join(Input):
+    code: str = Field(min_length=6, max_length=100)
+
+
+class Decision(Input):
+    decision: Literal["approved", "rejected"]
+
+
+class ExerciseInput(Input):
+    clinic_id: str
+    name: str = Field(min_length=2, max_length=150)
+    description: str = Field(min_length=2, max_length=4000)
+    source: str = Field(default="Uzman içeriği", max_length=150)
+
+
+class ProgramItem(Input):
+    id: str | None = None
+    name: str = Field(min_length=2, max_length=150)
+    description: str = Field(default="", max_length=4000)
+    sets: int | None = Field(default=None, ge=1, le=100)
+    repetitions: int | None = Field(default=None, ge=1, le=1000)
+    duration_seconds: int | None = Field(default=None, ge=1, le=86400)
+    note: str = Field(default="", max_length=2000)
+
+
+class ProgramInput(Input):
+    title: str = Field(min_length=2, max_length=150)
+    kind: Literal["exercise", "nutrition"] = "exercise"
+    starts_on: date
+    ends_on: date | None = None
+    weekdays: list[int] = Field(min_length=1, max_length=7)
+    items: list[ProgramItem] = Field(min_length=1, max_length=40)
+    note: str = Field(default="", max_length=4000)
+    expected_revision: int = Field(default=0, ge=0)
+
+    @field_validator("weekdays")
+    @classmethod
+    def valid_weekdays(cls, value):
+        if len(set(value)) != len(value) or any(day not in range(1, 8) for day in value):
+            raise ValueError("Günler 1–7 arasında ve birbirinden farklı olmalıdır.")
+        return sorted(value)
+
+    @model_validator(mode="after")
+    def valid_dates(self):
+        if self.ends_on and self.ends_on < self.starts_on:
+            raise ValueError("Bitiş başlangıçtan önce olamaz.")
+        ids = [item.id for item in self.items if item.id]
+        if len(ids) != len(set(ids)):
+            raise ValueError("Program öğeleri tekrarlanamaz.")
+        return self
+
+
+class CompletionInput(Input):
+    scheduled_on: date
+    item_id: str
+    program_revision: int = Field(ge=1)
+    expected_revision: int = Field(default=0, ge=0)
+    state: Literal["completed", "partial", "unable"]
+    pain: int | None = Field(default=None, ge=0, le=10)
+    body_area: str = Field(default="", max_length=80)
+    note: str = Field(default="", max_length=4000)
+
+
+class MetricInput(Input):
+    name: str = Field(min_length=2, max_length=150)
+    unit: str = Field(min_length=1, max_length=25)
+    body_area: str = Field(default="", max_length=80)
+    side: Literal["none", "left", "right", "both"] = "none"
+    minimum: float | None = None
+    maximum: float | None = None
+
+    @model_validator(mode="after")
+    def valid_range(self):
+        if self.minimum is not None and self.maximum is not None and self.minimum >= self.maximum:
+            raise ValueError("Alt sınır üst sınırdan küçük olmalıdır.")
+        return self
+
+
+class Reading(Input):
+    metric_id: str
+    value: float | None = None
+    method: str = Field(min_length=1, max_length=150)
+    device: str = Field(default="", max_length=150)
+
+
+class AssessmentInput(Input):
+    occurred_at: datetime
+    values: list[Reading] = Field(min_length=1, max_length=40)
+    shared_note: str = Field(default="", max_length=8000)
+    private_note: str = Field(default="", max_length=8000)
+    diagnosis: str = Field(default="", max_length=2000)
+
+    @model_validator(mode="after")
+    def valid_readings(self):
+        if self.occurred_at.tzinfo is None:
+            raise ValueError("Ölçüm zamanı saat dilimi içermelidir.")
+        ids = [reading.metric_id for reading in self.values]
+        if len(ids) != len(set(ids)) or all(reading.value is None for reading in self.values):
+            raise ValueError("En az bir ölçüm girilmeli, ölçütler tekrarlanmamalıdır.")
+        return self
+
+
+class MessageInput(Input):
+    body: str = Field(default="", max_length=8000)
+    attachment_id: str | None = None
+
+    @model_validator(mode="after")
+    def not_empty(self):
+        if not self.body and not self.attachment_id:
+            raise ValueError("Mesaj veya dosya gerekli.")
+        return self

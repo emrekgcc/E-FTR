@@ -1,0 +1,68 @@
+from sqlalchemy import select
+
+from . import models as m
+
+
+def fields(row, names):
+    return {name: getattr(row, name) for name in names.split()}
+
+
+def program(row):
+    return fields(row, "id title kind starts_on ends_on weekdays items note revision active created_at")
+
+
+def completion(row):
+    return fields(row, "id program_id scheduled_on item_id program_revision state pain body_area note revision updated_at")
+
+
+def metric(row):
+    return fields(row, "id name unit body_area side minimum maximum")
+
+
+def assessment(row, expert):
+    result = fields(row, "id occurred_at values shared_note diagnosis created_at")
+    if expert:
+        result["private_note"] = row.private_note
+    return result
+
+
+def attachment(row):
+    return fields(row, "id filename mime_type size uploader_id")
+
+
+def message(row):
+    return fields(row, "id sender_id body attachment_id created_at")
+
+
+def relationship(db, care, user):
+    clinic = db.get(m.Clinic, care.clinic_id)
+    patient = db.get(m.User, care.patient_id)
+    expert = db.get(m.User, care.expert_id)
+    seen = care.expert_seen_at if user.role == "expert" else care.patient_seen_at
+    unread = len(db.scalars(select(m.Message.id).where(
+        m.Message.relationship_id == care.id, m.Message.sender_id != user.id,
+        m.Message.created_at > seen,
+    )).all()) if care.status == "approved" else 0
+    result = fields(care, "id status clinic_id patient_id expert_id requested_at")
+    result.update(clinic_name=clinic.name, specialty=clinic.specialty,
+                  patient_name=patient.name, expert_name=expert.name,
+                  avatar=patient.avatar, unread=unread)
+    if care.status == "approved":
+        result["height_cm"] = patient.height_cm
+    return result
+
+
+def detail(db, care, user):
+    def rows(model, order=None):
+        query = select(model).where(model.relationship_id == care.id)
+        return db.scalars(query.order_by(order) if order is not None else query).all()
+    result = relationship(db, care, user)
+    result.update(
+        programs=[program(row) for row in rows(m.Program, m.Program.created_at)],
+        completions=[completion(row) for row in rows(m.Completion, m.Completion.scheduled_on)],
+        metrics=[metric(row) for row in db.scalars(select(m.MetricDefinition).where(m.MetricDefinition.clinic_id == care.clinic_id)).all()],
+        assessments=[assessment(row, user.role == "expert") for row in rows(m.Assessment, m.Assessment.occurred_at)],
+        messages=[message(row) for row in rows(m.Message, m.Message.created_at)],
+        attachments=[attachment(row) for row in rows(m.Attachment)],
+    )
+    return result

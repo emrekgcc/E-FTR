@@ -19,3 +19,15 @@ Firebase Authentication planlanmıştır. Eski açıklamalardaki cihazda saklana
 ## Doğrulanacak konular
 
 Firebase proje yapılandırması, veri saklama süresi, izin akışları, dosya sınırları ve hedef cihaz sürümleri uygulama geliştirilirken kesinleştirilecektir. Gerçek kullanıcı verisiyle kullanım, geliştirme örneklerinden ayrı ele alınacaktır.
+
+## 28 Kasım 2026 - Ortak servis kararı
+
+Yeni uygulama Flutter ile Android, iOS ve Windows için geliştirilmektedir. UI, oturum/çalışma alanı durumu ve servis istemcisi ayrı tutulur. Provider yalnızca ekran durumunu taşır; klinik yetkisini istemci belirlemez.
+
+Yeni tarihli ölçümler, çoklu bakım ilişkileri ve program sürümleri için FastAPI + SQLAlchemy tabanlı ortak API uygulanmıştır. SQLite yerel geliştirme veritabanıdır; üretim dağıtımı ve PostgreSQL göçleri tamamlanmış değildir. Önceki Firebase seçenekleri bu yeni başlangıçta uygulanmamıştır. Bu tercih, ilişkisel kısıtlar ve atomik sürüm/idempotans işlemlerinin aynı sunucuda yürütülmesi içindir.
+
+Kimlik doğrulama ilk yerel sürümde Argon2 parolaları ve sunucuda özeti saklanan 12 saatlik rastgele oturumlarla yapılır. İstemci anahtarı bellekte tutar; yeniden açılınca giriş gerekir. Kalıcı giriş için platformun güvenli anahtar deposu ayrıca değerlendirilecektir. Uzman rolü operatörün tek kullanımlık davetinden gelir. Hasta kayıt isteği rol alanı kabul etmez.
+
+Mesaj ve veri yenilemesi ilk istemcide 12 saniyelik kontrollü sorgulama ile yapılır. Bu yaklaşım anlık WebSocket akışı veya çevrimdışı eşitleme olarak tanıtılmayacaktır. Program/geri bildirim sürümü çakışırsa 409 ile yenileme istenir. Ayrıntılar `services/api/README.md` içindedir.
+
+Geçici ürün kararı: muayenede ayrı hasta notu ve özel uzman notu bulunur. Özel not API'nin hasta yanıtına eklenmez. İlk sürümde klinik başına tek uzman sahibi bulunur; ekip yetkilendirmesi sonraki tasarımdır. Her iki karar kullanıcı/alan uzmanıyla tekrar gözden geçirilebilir.

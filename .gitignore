@@ -40,3 +40,12 @@ Thumbs.db
 patient-data/
 backups/
 exports/
+
+# API geliştirme ortamı ve yerel kayıtlar
+.venv/
+__pycache__/
+.pytest_cache/
+*.pyc
+services/api/data/
+.local/
+apps/eftr/windows/flutter/ephemeral/
