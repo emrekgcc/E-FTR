@@ -6,6 +6,8 @@ Geliştirici: **Emre Küçükgöçer** · Sivas Cumhuriyet Üniversitesi Bilgisa
 
 [GitHub deposu](https://github.com/emrekgcc/E-FTR)
 
+[Vize sunumu](docs/E_FTR_Vize_Sunumu.pptx)
+
 ## Çalışan ilk sürüm
 
 Uygulamayı Flutter ve Dart ile geliştirdim. Mobil ve masaüstü uygulamalarının aynı veriye erişmesi için FastAPI ile ortak bir servis yazdım. Windows sürümünü derledim; telefon boyutlarındaki ekranları otomatik testlerle kontrol ettim. Gerçek Android ve iOS cihaz denemelerini henüz tamamlamadım.

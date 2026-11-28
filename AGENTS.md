@@ -17,6 +17,7 @@ Kullanıcı, bu projedeki geliştirmelerin her tur sonunda commit edilmesini ve 
 3. Gerçek sağlık verileri, parolalar, servis hesabı anahtarları veya gizli ortam dosyalarının eklenmediğini denetle.
 4. Tamamlanan işi ve kalan eksikleri `docs/CALISMA_KAYDI.md` içinde güncelle.
 5. Yalnızca ilgili dosyaları stage et ve yapılan işi açıklayan bir commit oluştur. Anlamlı değişiklik yoksa boş commit oluşturma.
+   Commit başlığı kısa ve anlaşılır Türkçe olsun. Uygunsa “Öğün planı” veya “Vize sunumu” gibi 2–5 kelimelik bir başlık kullan; yapılan değişikliği doğru anlatsın.
 6. `origin` ayarlıysa ve erişim varsa mevcut çalışma dalını normal `git push` ile gönder. Force push yapma.
 7. Yerel commit ve uzak dalın aynı commit'e işaret ettiğini doğrula. GitHub'a gönderilmemiş bir commit'i gönderilmiş gibi bildirme.
 8. Erişim veya ağ sorunu varsa yerel commit'i koru; sorunu ve gereken kullanıcı işlemini belirt. Kimlik bilgilerini dosyalara veya günlük çıktılarına yazma.

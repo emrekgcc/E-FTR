@@ -128,3 +128,9 @@ Doğrulama: 22 API testi ve 14 Flutter birim/yerleşim testi geçti; analiz temi
 Bu turda pencere görüntüsü örtüldüğünden yeni ekranların bağımsız görsel incelemesi tamamlanmış sayılmadı. Android/iOS cihaz denemesi, klinik hareket tekniği onayı ve üretim yayını yapılmadı. Referans ve hesap sınırlamaları `KUTUPHANE_KAYNAKLARI.md` içinde açıklanmıştır.
 
 Kapanış: Windows 0.3.0 release derlemesi ve başlatıcının dosya kontrolü geçti. İçe aktarıcının resmî arşivden yeniden hesapladığı 500 kayıt depodaki katalogla birebir aynı çıktı. Git boşluk kontrolü ve bilinen gizli anahtar biçimleri taraması temizdir. Yerel hesap/parola/veritabanı dosyaları ve indirilmiş arşivler stage dışındadır. Gönderimden sonra uzak commit ve GitHub Actions sonucu ayrıca okunacaktır.
+
+## 28 Kasım 2026 - Vize sunumu
+
+Vize şablonundaki başlıklar E-FTR'ye göre dolduruldu. Sunumda 10 veri gereksinimi, 10 işlevsel gereksinim ve beş senaryo akışı bulunuyor. Beş örnek fonksiyon servis kodundan gövdeleriyle alındı; girdi, sonuç ve örnek kullanım eklendi. Fizyoterapist ve diyetisyen aynı uzman rolünün ayrı kullanımları olarak listelendi. Üç arayüz sayfası ve bir mobil görünüm örneği kullanıldı. Toplam 23 slayt var.
+
+Kod örneklerinin uygulama kaynağıyla aynı olduğu Python sözdizimi ağacı karşılaştırmasıyla kontrol edildi. Besin hesabı ve Türkçe arama örnekleri çalıştırıldı. PowerPoint paket, font ve yerleşim kontrolleri geçti. Uygulama ekranları kurmaca verilerle alındı. Masaüstü uygulamasının kodu bu turda değişmedi. Sunum bağlantısı README'ye eklendi. Commit başlıklarının kısa Türkçe yazılması çalışma kuralına işlendi; geçmiş commit'ler değiştirilmedi.
