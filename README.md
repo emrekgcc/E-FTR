@@ -25,7 +25,15 @@ Uygulama açıkken verileri 12 saniyede bir yenilettim; elle yenileme düğmesi 
 
 ## Bu bilgisayarda açma
 
-Kurulum ve Windows derlemesi hazırsa kökteki `EFTR-Baslat.cmd` dosyasını açın. Yerel servis ve Windows uygulaması başlar. Örnek giriş bilgileri `.local/demo-accounts.json` dosyasındadır; bu dosya GitHub'a gönderilmez. Örnek uzman hesabıyla Deniz Örnek'in takibi ve Ece Örnek'in bekleyen isteği incelenebilir. Hasta hesabında iki ayrı takip ekibi bulunur.
+Denemeyi kolaylaştırmak için köke **`EFTR-Demo.cmd`** dosyasını ekledim. Kurulum ve Windows derlemesi hazırsa bu dosyayı açmak yeterli. FTR ve beslenme örneklerini ayrı servis ve veritabanında çalıştırdım. Açılışta Selin Aydın, Deniz Yılmaz, Arda Ergin veya Elif Demir hesabı seçilebiliyor. Parola kopyalamaya gerek bırakmadım; üstteki hesap değiştirme düğmesiyle diğer hesaba geçilebiliyor.
+
+- FTR örneğinde Deniz için altı muayene, hareket açıklığı ve ağrı ölçümleri hazırladım. İki program sürümü, dört haftalık tamamlandı/kısmen/yapılamadı kayıtları ve mesajlar ekledim. Uzman hesabına ikinci hasta olarak Mert’i, bekleyen katılım isteği olarak da Ece’yi koydum.
+- Beslenme: Elif için beş görüşme, kilo/yağ oranı/kas kütlesi/bel çevresi, vardiyaya göre güncellenen görevler ve öğün geri bildirimleri. Deniz'in ayrı beslenme takibi klinikler arasındaki ayrımı gösterir.
+- Örneklerdeki bütün kişileri ve kayıtları kurmaca olarak hazırladım. Bunlar tedavi veya beslenme önerisi değil. Eksik değerleri, ağrı 0 kaydını ve eski program sürümlerini de denemelere dahil ettim.
+
+Örnek ortam `.local/scenarios/clinical-workbench-v1` altında tutulur; deneme sırasında yaptığınız değişiklikler sonraki açılışta kalır. Hesap dosyaları ve rastgele parolalar GitHub'a veya uygulama paketine eklenmez. Başlatıcı her açılışta boş bir yerel port kullanır, yalnızca kendi servisini kapatır ve günlük geliştirme veritabanına dokunmaz.
+
+Eski hesaplarla giriş yapabilmek için **`EFTR-Baslat.cmd`** dosyasını da bıraktım. Bu dosya `services/api/data` ortamını açıyor. Eski örnek hesapların erişim bilgileri `.local/demo-accounts.json` içinde.
 
 Başlatıcının, uygulama kapanınca yalnızca kendi servisini durdurmasını sağladım. Önceden çalışan bir servise bağlanmışsa onu kapatmıyor. Giriş bilgilerini kalıcı dosyaya yazmadım; uygulama yeniden açıldığında tekrar giriş gerekiyor.
 
@@ -86,3 +94,5 @@ Güncellemelerde yaptığım işi kontrol edip çalışma kaydına ekliyorum. Co
 ## Bağımsız native test ortamı
 
 Depo kökünde `tools/Test-Native.ps1` çalıştırılır. Python API ortamı, Flutter, Windows derleme araçları ve ffmpeg gerekir. Araç `.local/qa` altında ayrı bir veritabanı, rastgele hesaplar ve yalnızca renk desenlerinden oluşan teknik video oluşturur. Ayrı yerel portta kendi servisini açar, iki Windows testini sırayla çalıştırır ve kendi servisini kapatır. Günlük örnek veritabanına bağlanmaz. Test dosyaları Git'e eklenmez. Grafik ve form yerleşimleri `flutter test` ile ayrıca kontrol edilir.
+
+`tools/Test-Native.ps1 -Scenarios` dört demo kimliğiyle gerçek Windows arayüzünde hesap değiştirme, klinik ayrımı, özel not görünürlüğü ve beslenme geri bildirimi kaydetme akışını ayrı bir ortamda dener.

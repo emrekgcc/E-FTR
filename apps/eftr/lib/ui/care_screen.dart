@@ -11,6 +11,7 @@ import 'theme.dart';
 import 'person_avatar.dart';
 import 'media_viewer.dart';
 import 'feedback_history.dart';
+import 'care_overview.dart';
 
 const completionLabels = {
   'completed': 'Tamamlandı',
@@ -27,6 +28,8 @@ class CareScreen extends StatefulWidget {
 
 class _CareScreenState extends State<CareScreen> {
   int tab = 0;
+  bool fullHistory = false;
+  final scroll = ScrollController();
   String? metricId, method;
   final message = TextEditingController();
   final retry = RetryIdentity();
@@ -39,7 +42,7 @@ class _CareScreenState extends State<CareScreen> {
   @override
   void didUpdateWidget(covariant CareScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (tab == 2) markVisibleMessages(widget.care);
+    if (tab == 3) markVisibleMessages(widget.care);
   }
 
   void markVisibleMessages(Care care) {
@@ -63,7 +66,7 @@ class _CareScreenState extends State<CareScreen> {
     _seenAttemptAt = DateTime.now();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
-      if (tab != 2) {
+      if (tab != 3) {
         _seenMessageId = null;
         return;
       }
@@ -79,7 +82,17 @@ class _CareScreenState extends State<CareScreen> {
   @override
   void dispose() {
     message.dispose();
+    scroll.dispose();
     super.dispose();
+  }
+
+  void selectTab(int index) {
+    setState(() {
+      tab = index;
+      actionError = null;
+    });
+    if (scroll.hasClients) scroll.jumpTo(0);
+    if (index == 3) markVisibleMessages(widget.care);
   }
 
   bool get expert => context.read<Workspace>().account!.isExpert;
@@ -184,14 +197,21 @@ class _CareScreenState extends State<CareScreen> {
     final care = widget.care;
     final isExpert = state.account!.isExpert;
     final wide = MediaQuery.sizeOf(context).width >= 900;
-    final tabs = ['Programlar', 'Ölçümler', 'Mesajlar', 'Dosyalar'];
+    final tabs = [
+      'Genel bakış',
+      'Programlar',
+      'Ölçümler',
+      'Mesajlar',
+      'Dosyalar',
+    ];
     return CustomScrollView(
+      controller: scroll,
       slivers: [
         SliverPadding(
           padding: EdgeInsets.fromLTRB(
-            wide ? 36 : 20,
-            wide ? 28 : 12,
-            wide ? 36 : 20,
+            wide ? 28 : 16,
+            wide ? 18 : 8,
+            wide ? 28 : 16,
             16,
           ),
           sliver: SliverToBoxAdapter(
@@ -203,9 +223,7 @@ class _CareScreenState extends State<CareScreen> {
                   child: TextButton.icon(
                     onPressed: () => state.selectCare(null),
                     icon: const Icon(Icons.arrow_back, size: 17),
-                    label: Text(
-                      isExpert ? 'Hastalarıma dön' : 'Takip ekiplerime dön',
-                    ),
+                    label: Text(isExpert ? 'Hastalar' : 'Takiplerim'),
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -220,7 +238,7 @@ class _CareScreenState extends State<CareScreen> {
                               ? 'patient_photo_version'
                               : 'expert_photo_version'],
                       symbol: isExpert ? care.avatar : null,
-                      size: 58,
+                      size: 44,
                     ),
                     const SizedBox(width: 16),
                     Expanded(
@@ -236,13 +254,6 @@ class _CareScreenState extends State<CareScreen> {
                             care.clinic,
                             style: const TextStyle(color: muted),
                           ),
-                          const SizedBox(height: 6),
-                          Text(
-                            care.specialty == 'nutrition'
-                                ? 'Beslenme takibi'
-                                : 'Fizyoterapi takibi',
-                            style: const TextStyle(fontSize: 12, color: teal),
-                          ),
                         ],
                       ),
                     ),
@@ -256,23 +267,15 @@ class _CareScreenState extends State<CareScreen> {
           pinned: true,
           delegate: _CareTabs(
             extent: MediaQuery.textScalerOf(context).scale(14) + 58,
-            horizontalPadding: wide ? 36 : 20,
+            horizontalPadding: wide ? 28 : 16,
             tabs: tabs,
             selected: tab,
             onRefresh: () => state.refresh(),
-            onSelected: (index) {
-              setState(() {
-                tab = index;
-                actionError = null;
-              });
-              if (index == 2) {
-                markVisibleMessages(care);
-              }
-            },
+            onSelected: selectTab,
           ),
         ),
         SliverPadding(
-          padding: EdgeInsets.all(wide ? 36 : 20),
+          padding: EdgeInsets.all(wide ? 28 : 16),
           sliver: SliverList.list(
             children: [
               if (actionError != null) ...[
@@ -282,15 +285,22 @@ class _CareScreenState extends State<CareScreen> {
                 ),
                 const SizedBox(height: 16),
               ],
-              if (tab == 0) _programs(care, isExpert),
-              if (tab == 1) _measurements(care, isExpert),
-              if (tab == 2) _messages(care, state),
-              if (tab == 3) _files(care),
-              const SizedBox(height: 24),
-              const Text(
-                'Bu takip alanındaki bilgiler yalnızca ilgili hasta ve uzmana açıktır.',
-                style: TextStyle(color: muted, fontSize: 12),
-              ),
+              if (tab == 0)
+                CareOverview(
+                  care: care,
+                  isExpert: isExpert,
+                  onPrograms: () => selectTab(1),
+                  onMessages: () => selectTab(3),
+                  onMetric: (id, source) {
+                    metricId = id;
+                    method = source;
+                    selectTab(2);
+                  },
+                ),
+              if (tab == 1) _programs(care, isExpert),
+              if (tab == 2) _measurements(care, isExpert),
+              if (tab == 3) _messages(care, state),
+              if (tab == 4) _files(care),
             ],
           ),
         ),
@@ -304,10 +314,8 @@ class _CareScreenState extends State<CareScreen> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SectionTitle(
-          isExpert ? 'Program ve geri bildirimler' : 'Bugünün programı',
-          subtitle: isExpert
-              ? 'Atadığınız programlar ve hastanın uygulama kayıtları.'
-              : dayLabel(dateOnly(today)),
+          isExpert ? 'Programlar' : 'Bugünün programı',
+          subtitle: isExpert ? null : dayLabel(dateOnly(today)),
           action: isExpert
               ? FilledButton.icon(
                   onPressed: () =>
@@ -319,12 +327,7 @@ class _CareScreenState extends State<CareScreen> {
         ),
         const SizedBox(height: 20),
         if (care.programs.isEmpty)
-          const Panel(
-            child: EmptyState(
-              'Henüz program yok.',
-              'Uzman program atadığında burada görünecek.',
-            ),
-          ),
+          const Panel(child: EmptyState('Henüz program yok.', '')),
         ...care.programs.map(
           (program) => Padding(
             padding: const EdgeInsets.only(bottom: 20),
@@ -479,7 +482,7 @@ class _CareScreenState extends State<CareScreen> {
                         padding: const EdgeInsets.all(18),
                         decoration: BoxDecoration(
                           color: canvas,
-                          borderRadius: BorderRadius.circular(12),
+                          borderRadius: BorderRadius.circular(7),
                         ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -504,9 +507,7 @@ class _CareScreenState extends State<CareScreen> {
                                     Icons.play_circle_outline,
                                     size: 18,
                                   ),
-                                  label: const Text(
-                                    'Görsel / video içeriğini aç',
-                                  ),
+                                  label: const Text('İçeriği aç'),
                                 ),
                               ),
                             if ((item['description'] as String? ?? '')
@@ -522,7 +523,7 @@ class _CareScreenState extends State<CareScreen> {
                                   '${item['duration_seconds']} saniye',
                               ].join(' · '),
                               style: const TextStyle(
-                                color: teal,
+                                color: accent,
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
@@ -556,7 +557,7 @@ class _CareScreenState extends State<CareScreen> {
                                   ),
                                   label: Text(
                                     previous == null
-                                        ? 'Nasıl geçti?'
+                                        ? 'Geri bildirim ekle'
                                         : '${completionLabels[previous['state']]} · Düzenle',
                                   ),
                                 ),
@@ -573,45 +574,59 @@ class _CareScreenState extends State<CareScreen> {
           ),
         ),
         const SizedBox(height: 12),
-        const SectionTitle(
-          'Uygulama geçmişi',
-          subtitle: 'Girilmemiş günler tamamlanmış veya sıfır ağrılı sayılmaz.',
-        ),
+        const SectionTitle('Uygulama geçmişi'),
         const SizedBox(height: 16),
-        FeedbackHistory(care: care),
+        if (care.completions.any((entry) => entry['pain'] != null))
+          FeedbackHistory(care: care),
         if (care.completions.isEmpty)
           const Text(
             'Henüz geri bildirim kaydı yok.',
             style: TextStyle(color: muted),
           ),
-        ...care.completions.reversed.map(
-          (entry) => Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: Panel(
-              padding: const EdgeInsets.all(18),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    '${completionLabels[entry['state']]} · ${dayLabel(entry['scheduled_on'])}',
-                    style: const TextStyle(fontWeight: FontWeight.w600),
+        ...(fullHistory
+                ? care.completions.reversed
+                : care.completions.reversed.take(8))
+            .map(
+              (entry) => Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Panel(
+                  padding: const EdgeInsets.all(18),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '${completionLabels[entry['state']]} · ${dayLabel(entry['scheduled_on'])}',
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                      Text(
+                        '${care.specialty == 'nutrition' && entry['pain'] == null ? '' : 'Ağrı: ${entry['pain'] == null ? 'Belirtilmedi' : '${entry['pain']}/10'} · '}Program sürümü ${entry['program_revision']}',
+                        style: const TextStyle(color: muted),
+                      ),
+                      Text(
+                        historicalItem(care, entry)?['name'] ?? 'Geçmiş görev',
+                        style: const TextStyle(color: muted),
+                      ),
+                      if ((entry['body_area'] as String).isNotEmpty)
+                        Text(entry['body_area']),
+                      if ((entry['note'] as String).isNotEmpty)
+                        Text(entry['note']),
+                    ],
                   ),
-                  Text(
-                    'Ağrı: ${entry['pain'] == null ? 'Belirtilmedi' : '${entry['pain']}/10'} · Program sürümü ${entry['program_revision']}',
-                    style: const TextStyle(color: muted),
-                  ),
-                  Text(
-                    historicalItem(care, entry)?['name'] ?? 'Geçmiş görev',
-                    style: const TextStyle(color: muted),
-                  ),
-                  if ((entry['body_area'] as String).isNotEmpty)
-                    Text(entry['body_area']),
-                  if ((entry['note'] as String).isNotEmpty) Text(entry['note']),
-                ],
+                ),
+              ),
+            ),
+        if (care.completions.length > 8)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton(
+              onPressed: () => setState(() => fullHistory = !fullHistory),
+              child: Text(
+                fullHistory
+                    ? 'Daha az göster'
+                    : 'Tüm kayıtlar (${care.completions.length})',
               ),
             ),
           ),
-        ),
       ],
     );
   }
@@ -638,7 +653,6 @@ class _CareScreenState extends State<CareScreen> {
       children: [
         SectionTitle(
           'Ölçüm ve muayeneler',
-          subtitle: 'Aynı ölçüt, aynı yöntem; tarihe göre takip.',
           action: isExpert
               ? Wrap(
                   spacing: 8,
@@ -667,7 +681,7 @@ class _CareScreenState extends State<CareScreen> {
           const Panel(
             child: EmptyState(
               'Henüz ölçüt tanımlanmamış.',
-              'Uzman takip edilecek ölçütleri belirlediğinde burada görünecek.',
+              '',
               icon: Icons.show_chart,
             ),
           ),
@@ -722,18 +736,12 @@ class _CareScreenState extends State<CareScreen> {
                       ? []
                       : measurementSeries(care, id!, selectedMethod),
                   unit: metric['unit'],
-                  minimum:
-                      metric['minimum'] != null && metric['maximum'] != null
+                  minimum: metric['unit'] == '/10'
                       ? (metric['minimum'] as num).toDouble()
                       : null,
-                  maximum:
-                      metric['minimum'] != null && metric['maximum'] != null
+                  maximum: metric['unit'] == '/10'
                       ? (metric['maximum'] as num).toDouble()
                       : null,
-                ),
-                const Text(
-                  'Eksik ölçümlerde çizgi kesilir. Tarih aralıkları gerçek süreye göre çizilir; otomatik klinik yorum yapılmaz.',
-                  style: TextStyle(color: muted, fontSize: 12),
                 ),
               ],
             ),
@@ -814,18 +822,10 @@ class _CareScreenState extends State<CareScreen> {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SectionTitle(
-          'Görüşme',
-          subtitle:
-              'Bu alandaki mesajlar ilgili hasta ve uzman arasında kalır.',
-        ),
+        const SectionTitle('Mesajlar'),
         const SizedBox(height: 20),
         if (care.messages.isEmpty)
-          const EmptyState(
-            'İlk mesajı siz yazın.',
-            'Programla ilgili sorularınızı bu takip alanından paylaşabilirsiniz.',
-            icon: Icons.chat_bubble_outline,
-          ),
+          const EmptyState('Mesaj yok', '', icon: Icons.chat_bubble_outline),
         ...care.messages.map((entry) {
           final own = entry['sender_id'] == state.account!.id;
           return Align(
@@ -835,8 +835,8 @@ class _CareScreenState extends State<CareScreen> {
               margin: const EdgeInsets.only(bottom: 14),
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: own ? const Color(0xffe2eee7) : canvas,
-                borderRadius: BorderRadius.circular(14),
+                color: own ? accentSurface : canvas,
+                borderRadius: BorderRadius.circular(7),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -914,15 +914,14 @@ class _CareScreenState extends State<CareScreen> {
         ),
         const SizedBox(height: 20),
         if (care.attachments.isEmpty)
-          const EmptyState(
-            'Henüz dosya yok.',
-            'Uzmanınızla paylaşmak istediğiniz rapor veya görselleri ekleyebilirsiniz.',
-            icon: Icons.folder_outlined,
-          ),
+          const EmptyState('Henüz dosya yok.', '', icon: Icons.folder_outlined),
         ...care.attachments.map(
           (file) => ListTile(
             contentPadding: EdgeInsets.zero,
-            leading: const Icon(Icons.insert_drive_file_outlined, color: teal),
+            leading: const Icon(
+              Icons.insert_drive_file_outlined,
+              color: accent,
+            ),
             title: Text(file['filename']),
             subtitle: Text('${numberLabel(file['size'] / 1024)} KB'),
             trailing: IconButton(
@@ -975,12 +974,35 @@ class _CareTabs extends SliverPersistentHeaderDelegate {
             child: Row(
               children: [
                 for (int index = 0; index < tabs.length; index++)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: ChoiceChip(
-                      label: Text(tabs[index]),
-                      selected: selected == index,
-                      onSelected: (_) => onSelected(index),
+                  Container(
+                    decoration: BoxDecoration(
+                      border: Border(
+                        bottom: BorderSide(
+                          color: selected == index
+                              ? accent
+                              : Colors.transparent,
+                          width: 2,
+                        ),
+                      ),
+                    ),
+                    child: TextButton(
+                      key: ValueKey('care-tab-$index'),
+                      style: TextButton.styleFrom(
+                        foregroundColor: selected == index ? ink : muted,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 16,
+                        ),
+                      ),
+                      onPressed: () => onSelected(index),
+                      child: Text(
+                        tabs[index],
+                        style: TextStyle(
+                          fontWeight: selected == index
+                              ? FontWeight.w600
+                              : FontWeight.w400,
+                        ),
+                      ),
                     ),
                   ),
               ],

@@ -96,3 +96,19 @@ Son incelemede, mesajlar yüklenirken araya giren yeni iletinin sunucu saatiyle 
 API testi 14'e çıktı ve geçti. Flutter analiz/yerleşim kontrolleri ve bağımsız native akışlar son kodla yeniden çalıştırılıyor. Önceki commit'in GitHub API/Windows kontrolleri başarılıdır; bu düzeltmenin gönderimi ayrıca doğrulanacaktır.
 
 Bu düzeltmenin son kontrolü: 14 API testi ve 6 Flutter testi geçti; analiz temiz. Ayrı örnek ortamında iki native Windows akışı yeniden geçti ve release derlemesi üretildi. Gönderim öncesinde kayıt sınırı, klinik aidiyeti ve geriye giden okuma isteği kontrol edildi.
+
+## 28 Kasım 2026 - Arayüz ve örnek vakalar
+
+- Yeşil bölünmüş giriş sayfası kaldırıldı. Giriş/kayıt/uzman daveti aynı sade form yapısında tutuldu; slogan ve karşılama açıklamaları çıkarıldı.
+- Inter yazı tipi, nötr yüzeyler, koyu gezinme ve sınırlı mavi vurgu içeren ortak tasarım uygulandı. Fontun OFL lisansı kaynakla ve uygulama varlıklarıyla dağıtılır.
+- Hasta listesi masaüstünde tabloya, dar ekranda okunabilir satırlara dönüştü. Ad/klinik/tanı araması, okunmamış mesaj filtresi ve katılım istekleri eklendi. Liste özetleri yalnızca onaylı ve yetkili ilişki için gönderilir.
+- Hasta dosyasına Genel bakış eklendi: ölçüm kartları/grafikler, son muayene, program, görüşme geçmişi ve son geri bildirimler. Karttan ölçümün yöntemine geçilir; sekme değişiminde kaydırma konumu sıfırlanır.
+- Sekmeler düğme ve alt çizgi düzenine geçti. Program geçmişi başlangıçta sekiz kayıt gösterir; diğer kayıtlar açılabilir. Ağrı 0 ve ölçülmemiş değer ayrı kalır. Grafik eksenleri okunabilir adımlara yuvarlanır; farklı yöntemler birleştirilmez.
+- Beslenme görevlerinin yeni geri bildiriminde ağrı sorulmaz. Daha önce ağrı içeren bir beslenme kaydının düzenlenmesi korunur.
+- FTR ve beslenme için ayrı yerel senaryo veritabanı, rastgele parolalar ve gerçek oturum açan dört hesaplı seçim ekranı eklendi. Mevcut geliştirme kayıtları sıfırlanmadı.
+- FTR vakasında altı muayene, iki program sürümü, dört haftalık görev kayıtları, eksik ölçüm, 0 ağrı ve mesajlar bulunur. Beslenme vakasında beş görüşme, dört ölçüt, vardiya değişikliğiyle program güncellemesi ve öğün geri bildirimleri vardır. Ek hasta ve bekleyen katılım isteği de bulunur.
+- EFTR-Demo.cmd örnek ortamı boş bir yerel portta başlatır. EFTR-Baslat.cmd önceki geliştirme ortamını korur. Yerel hesap/parola dosyaları Git'e veya uygulama paketine alınmaz.
+
+Doğrulama: 15 API testi ve 6 Flutter birim/yerleşim testi geçti. Bu turda üç bağımsız Windows native testi geçti: uzman/hasta mesaj ve ağrı akışı, yetkili MP4 oynatımı ve dört demo hesabıyla FTR/beslenme geçişi. Yeni API testi özel not, klinik ayrımı, onay bekleyen kayıtların özeti, geçmiş sürümler, 0/eksik ölçüm ve beslenme kayıtlarını doğrular. Son küçük görsel düzenlemeler sonrasında statik analiz temizdir ve Windows release yeniden derlenmiştir. Testler ayrı veritabanlarında çalıştı.
+
+Açılış, hasta tablosu ve FTR grafik ekranı gerçek Windows uygulamasında görsel olarak incelendi. Kullanıcının Esc tuşuyla ekran kontrolünü durdurması üzerine başka masaüstü girdisi yapılmadı; son küçük düzenlemelerin görsel incelemesi tekrar edilmedi. Android/iOS cihaz doğrulaması ve gerçek hasta yayını bu turun kapsamında yapılmadı. Önceki üretim sınırlamaları sürer.

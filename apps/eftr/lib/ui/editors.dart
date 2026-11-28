@@ -804,41 +804,44 @@ class _FeedbackEditorState extends State<FeedbackEditor> {
           onChanged: (value) => setState(() => result = value!),
         ),
         const SizedBox(height: 24),
-        const Text(
-          'Ağrı şiddeti',
-          style: TextStyle(fontWeight: FontWeight.w600),
-        ),
-        const SizedBox(height: 8),
-        const Text(
-          'İsterseniz belirtin. 0 ağrı olmadığını, 10 en şiddetli ağrıyı ifade eder.',
-          style: TextStyle(color: muted),
-        ),
-        const SizedBox(height: 12),
-        Wrap(
-          spacing: 7,
-          runSpacing: 7,
-          children: [
-            ChoiceChip(
-              label: const Text('Belirtmedim'),
-              selected: pain == null,
-              onSelected: (_) => setState(() => pain = null),
-            ),
-            for (int i = 0; i <= 10; i++)
-              ChoiceChip(
-                label: Text('$i'),
-                selected: pain == i,
-                onSelected: (_) => setState(() => pain = i),
-              ),
-          ],
-        ),
-        const SizedBox(height: 22),
-        TextField(
-          controller: bodyArea,
-          maxLength: 80,
-          decoration: const InputDecoration(
-            labelText: 'Ağrı bölgesi / isteğe bağlı',
+        if (widget.program.data['kind'] == 'exercise' ||
+            widget.previous?['pain'] != null) ...[
+          const Text(
+            'Ağrı şiddeti',
+            style: TextStyle(fontWeight: FontWeight.w600),
           ),
-        ),
+          const SizedBox(height: 8),
+          const Text(
+            'İsterseniz belirtin. 0 ağrı olmadığını, 10 en şiddetli ağrıyı ifade eder.',
+            style: TextStyle(color: muted),
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 7,
+            runSpacing: 7,
+            children: [
+              ChoiceChip(
+                label: const Text('Belirtmedim'),
+                selected: pain == null,
+                onSelected: (_) => setState(() => pain = null),
+              ),
+              for (int i = 0; i <= 10; i++)
+                ChoiceChip(
+                  label: Text('$i'),
+                  selected: pain == i,
+                  onSelected: (_) => setState(() => pain = i),
+                ),
+            ],
+          ),
+          const SizedBox(height: 22),
+          TextField(
+            controller: bodyArea,
+            maxLength: 80,
+            decoration: const InputDecoration(
+              labelText: 'Ağrı bölgesi / isteğe bağlı',
+            ),
+          ),
+        ],
         const SizedBox(height: 12),
         TextField(
           controller: note,

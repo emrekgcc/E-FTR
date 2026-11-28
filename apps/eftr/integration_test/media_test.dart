@@ -71,7 +71,7 @@ void main() {
         await tester.pumpAndSettle();
       }
 
-      app.main();
+      await app.main();
       await tester.pumpAndSettle();
       await tester.enterText(
         find.byType(TextFormField).at(0),
@@ -83,9 +83,11 @@ void main() {
       );
       await tester.tap(find.text('Giriş yap'));
       await waitFor(find.text('Denge Fizyoterapi · Örnek'));
-      await tester.tap(find.text('Denge Fizyoterapi · Örnek'));
+      await tester.tap(find.text('Denge Fizyoterapi · Örnek').last);
       await waitFor(find.text(title));
-      final button = find.text('Görsel / video içeriğini aç').last;
+      await tester.tap(find.byKey(const ValueKey('care-tab-1')));
+      await tester.pumpAndSettle();
+      final button = find.text('İçeriği aç').last;
       await tester.ensureVisible(button);
       await tester.pumpAndSettle();
       await tester.tap(button);

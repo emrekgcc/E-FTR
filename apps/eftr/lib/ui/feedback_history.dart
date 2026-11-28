@@ -68,11 +68,7 @@ class _FeedbackHistoryState extends State<FeedbackHistory> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const SectionTitle(
-              'Uygulama sonrası ağrı',
-              subtitle:
-                  'Her görev ve bölge ayrı izlenir. Değerler hastanın kendi bildirimidir.',
-            ),
+            const SectionTitle('Uygulama sonrası ağrı'),
             const SizedBox(height: 20),
             DropdownButtonFormField<String>(
               key: ValueKey(key),
@@ -100,7 +96,7 @@ class _FeedbackHistoryState extends State<FeedbackHistory> {
               maximum: 10,
             ),
             const Text(
-              'Son kayıtla biten en fazla 30 gün gösterilir. Geri bildirim veya ağrı değeri olmayan günler boş bırakılır; 0 ağrısız bildirimdir.',
+              'Hasta bildirimi · Son 30 gün · Boşluklar: kayıt yok',
               style: TextStyle(color: muted, fontSize: 12),
             ),
           ],

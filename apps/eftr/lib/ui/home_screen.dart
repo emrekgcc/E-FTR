@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../domain/models.dart';
 import '../state/workspace.dart';
@@ -127,6 +126,9 @@ class _HomeScreenState extends State<HomeScreen> {
     if (mounted) setState(() => approving = false);
   }
 
+  String filter = 'all';
+  String? clinicFilter;
+
   @override
   Widget build(BuildContext context) {
     final state = context.watch<Workspace>();
@@ -139,102 +141,64 @@ class _HomeScreenState extends State<HomeScreen> {
         ? CareScreen(key: ValueKey(selected.id), care: selected)
         : _list(state, wide);
     return Scaffold(
-      appBar: wide
-          ? null
-          : AppBar(
-              title: const Text(
-                'E–FTR',
-                style: TextStyle(fontWeight: FontWeight.w800, color: teal),
-              ),
-              actions: [
-                IconButton(
-                  tooltip: 'Yenile',
-                  onPressed: () => state.refresh(),
-                  icon: const Icon(Icons.refresh),
-                ),
-              ],
-            ),
       body: SafeArea(
         child: Row(
           children: [
-            if (wide)
-              Container(
-                width: 228,
-                decoration: const BoxDecoration(
-                  color: Colors.white,
-                  border: Border(right: BorderSide(color: line)),
-                ),
-                padding: const EdgeInsets.all(22),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const Padding(
-                      padding: EdgeInsets.only(top: 8, bottom: 46),
-                      child: Text(
-                        'E–FTR',
-                        style: TextStyle(
-                          color: teal,
-                          fontSize: 27,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: -1,
-                        ),
-                      ),
-                    ),
-                    Text(
-                      account.isExpert
-                          ? 'KLİNİK ÇALIŞMA ALANI'
-                          : 'KİŞİSEL TAKİP ALANI',
-                      style: const TextStyle(
-                        color: muted,
-                        fontSize: 10,
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: 1,
-                      ),
-                    ),
-                    const SizedBox(height: 18),
-                    _nav(
-                      Icons.people_outline,
-                      account.isExpert ? 'Hastalarım' : 'Takip ekiplerim',
-                      0,
-                    ),
-                    _nav(Icons.person_outline, 'Profilim', 1),
-                    const Spacer(),
-                    const Divider(),
-                    const SizedBox(height: 16),
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: PersonAvatar(
-                        name: account.name,
-                        userId: account.id,
-                        photoVersion: account.photoVersion,
-                        symbol: account.avatar,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      account.name,
-                      style: const TextStyle(fontWeight: FontWeight.w600),
-                    ),
-                    Text(
-                      account.isExpert ? 'Uzman hesabı' : 'Hasta hesabı',
-                      style: const TextStyle(color: muted, fontSize: 12),
-                    ),
-                    const SizedBox(height: 16),
-                    TextButton.icon(
-                      onPressed: () => state.signOut(),
-                      icon: const Icon(Icons.logout, size: 17),
-                      label: const Text('Çıkış yap'),
-                    ),
-                  ],
-                ),
-              ),
+            if (wide) _sidebar(state),
             Expanded(
               child: Column(
                 children: [
+                  Container(
+                    constraints: const BoxConstraints(minHeight: 56),
+                    padding: EdgeInsets.symmetric(
+                      horizontal: wide ? 28 : 16,
+                      vertical: 8,
+                    ),
+                    decoration: const BoxDecoration(
+                      color: Colors.white,
+                      border: Border(bottom: BorderSide(color: line)),
+                    ),
+                    child: Row(
+                      children: [
+                        if (!wide) ...[
+                          const Brand(size: 16),
+                          const SizedBox(width: 14),
+                        ],
+                        Expanded(
+                          child: Text(
+                            page == 1
+                                ? 'Hesap / Profil'
+                                : selected != null
+                                ? '${account.isExpert ? 'Hastalar' : 'Takiplerim'} / ${account.isExpert ? selected.patient : selected.clinic}'
+                                : state.clinics.isNotEmpty
+                                ? state.clinics.first['name']
+                                : 'Takiplerim',
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(color: muted, fontSize: 12),
+                          ),
+                        ),
+                        if (state.isDemo) ...[
+                          const SizedBox(width: 12),
+                          const StatusTag('DEMO', color: accent),
+                          IconButton(
+                            tooltip: 'Örnek hesabı değiştir',
+                            onPressed: state.busy ? null : state.signOut,
+                            icon: const Icon(Icons.swap_horiz, size: 19),
+                          ),
+                        ],
+                        if (!wide)
+                          IconButton(
+                            tooltip: 'Çıkış yap',
+                            onPressed: state.signOut,
+                            icon: const Icon(Icons.logout, size: 18),
+                          ),
+                      ],
+                    ),
+                  ),
                   if (state.error != null)
                     MaterialBanner(
                       content: Text(state.error!),
-                      backgroundColor: const Color(0xfffff1df),
+                      backgroundColor: const Color(0xfffff4e6),
                       actions: [
                         TextButton(
                           onPressed: () => state.refresh(),
@@ -258,248 +222,535 @@ class _HomeScreenState extends State<HomeScreen> {
           ? null
           : NavigationBar(
               selectedIndex: page,
-              onDestinationSelected: (index) {
-                setState(() => page = index);
-                if (index == 0) state.selectCare(null);
-              },
+              onDestinationSelected: (value) => _navigate(value),
               destinations: [
                 NavigationDestination(
                   icon: const Icon(Icons.people_outline),
-                  label: account.isExpert ? 'Hastalarım' : 'Takip ekiplerim',
+                  label: account.isExpert ? 'Hastalar' : 'Takiplerim',
                 ),
                 const NavigationDestination(
                   icon: Icon(Icons.person_outline),
-                  label: 'Profilim',
+                  label: 'Profil',
                 ),
               ],
             ),
     );
   }
 
-  Widget _nav(IconData icon, String title, int index) => Padding(
-    padding: const EdgeInsets.only(bottom: 8),
-    child: ListTile(
-      dense: true,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 12),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      selected: page == index,
-      selectedTileColor: const Color(0xffeaf3ed),
-      leading: Icon(icon, size: 21, color: page == index ? teal : muted),
-      title: Text(title, style: TextStyle(color: page == index ? teal : muted)),
-      onTap: () {
-        setState(() => page = index);
-        context.read<Workspace>().selectCare(null);
-      },
-    ),
-  );
+  void _navigate(int value) {
+    setState(() => page = value);
+    context.read<Workspace>().selectCare(null);
+  }
 
-  Widget _list(Workspace state, bool wide) {
-    final expert = state.account!.isExpert;
-    final pending = state.relationships
-        .where((care) => care.status == 'pending')
-        .toList();
-    final active = state.relationships
-        .where(
-          (care) =>
-              care.approved &&
-              '${care.patient} ${care.expert} ${care.clinic}'
-                  .toLowerCase()
-                  .contains(query.toLowerCase()),
-        )
-        .toList();
-    return RefreshIndicator(
-      onRefresh: () => state.refresh(),
-      child: ListView(
-        padding: EdgeInsets.all(wide ? 40 : 20),
+  Widget _sidebar(Workspace state) {
+    final account = state.account!;
+    return Container(
+      width: 210,
+      color: sidebar,
+      padding: const EdgeInsets.fromLTRB(14, 24, 14, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            DateFormat('d MMMM yyyy, EEEE', 'tr').format(DateTime.now()),
-            style: const TextStyle(color: muted, fontSize: 13),
+          const Padding(
+            padding: EdgeInsets.only(left: 10, bottom: 34),
+            child: Brand(light: true, size: 20),
           ),
-          const SizedBox(height: 10),
-          Text(
-            expert ? 'Takip, kaldığı yerden.' : 'Her adımda, birlikte.',
-            style: Theme.of(context).textTheme.headlineLarge,
+          _nav(
+            Icons.people_outline,
+            account.isExpert ? 'Hastalar' : 'Takiplerim',
+            0,
           ),
-          const SizedBox(height: 10),
-          Text(
-            expert
-                ? 'Hastalarınız, programları ve son geri bildirimleri.'
-                : 'Uzmanlarınızla program ve gelişiminizi takip edin.',
-            style: const TextStyle(color: muted),
-          ),
-          const SizedBox(height: 30),
-          if (pending.isNotEmpty) ...[
-            Panel(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SectionTitle(
-                    expert ? 'Katılım istekleri' : 'Onay bekleyen katılımlar',
-                    subtitle: expert
-                        ? 'Kimliği doğrulayın, ardından takibe başlayın.'
-                        : 'Uzmanınız isteğinizi değerlendirdiğinde takip açılır.',
-                  ),
-                  const SizedBox(height: 16),
-                  ...pending.map(
-                    (care) => Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 9),
-                      child: Wrap(
-                        spacing: 16,
-                        runSpacing: 12,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          Avatar(expert ? care.patient : care.expert, size: 38),
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                expert ? care.patient : care.clinic,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                              Text(
-                                expert ? care.clinic : care.expert,
-                                style: const TextStyle(
-                                  color: muted,
-                                  fontSize: 12,
-                                ),
-                              ),
-                            ],
-                          ),
-                          if (expert) ...[
-                            OutlinedButton(
-                              onPressed: approving
-                                  ? null
-                                  : () => decide(care, false),
-                              child: const Text('Reddet'),
-                            ),
-                            FilledButton(
-                              onPressed: approving
-                                  ? null
-                                  : () => decide(care, true),
-                              child: const Text('Onayla'),
-                            ),
-                          ] else
-                            const Chip(label: Text('Onay bekliyor')),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
+          _nav(Icons.tune_outlined, 'Profil', 1),
+          if (page == 0 &&
+              state.relationships.any((care) => care.approved)) ...[
+            const Padding(
+              padding: EdgeInsets.fromLTRB(12, 30, 12, 10),
+              child: Text(
+                'KAYITLAR',
+                style: TextStyle(
+                  color: Color(0xff949bac),
+                  fontSize: 10,
+                  letterSpacing: 1.2,
+                ),
               ),
             ),
-            const SizedBox(height: 24),
-          ],
-          SectionTitle(
-            expert ? 'Hastalarım' : 'Takip ekiplerim',
-            subtitle: '${active.length} aktif takip',
-            action: expert
-                ? IconButton(
-                    tooltip: 'Kayıtları yenile',
-                    onPressed: () => state.refresh(),
-                    icon: const Icon(Icons.refresh),
-                  )
-                : FilledButton.icon(
-                    onPressed: join,
-                    icon: const Icon(Icons.add, size: 18),
-                    label: const Text('Ekibe katıl'),
-                  ),
-          ),
-          const SizedBox(height: 18),
-          TextField(
-            decoration: const InputDecoration(
-              hintText: 'İsim veya klinik ara',
-              prefixIcon: Icon(Icons.search),
+            Expanded(
+              child: ListView(
+                children: state.relationships
+                    .where((care) => care.approved)
+                    .map((care) {
+                      final selected = state.selected?.id == care.id;
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 3),
+                        child: Material(
+                          color: selected
+                              ? const Color(0xff323948)
+                              : Colors.transparent,
+                          borderRadius: BorderRadius.circular(6),
+                          child: ListTile(
+                            dense: true,
+                            minLeadingWidth: 18,
+                            horizontalTitleGap: 10,
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                            ),
+                            leading: Icon(
+                              care.specialty == 'nutrition'
+                                  ? Icons.restaurant_outlined
+                                  : Icons.accessibility_new,
+                              size: 16,
+                              color: const Color(0xffa3abba),
+                            ),
+                            title: Text(
+                              account.isExpert ? care.patient : care.clinic,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: selected
+                                    ? Colors.white
+                                    : const Color(0xffb9bfcd),
+                              ),
+                            ),
+                            trailing: care.unread > 0
+                                ? Text(
+                                    '${care.unread}',
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      color: Colors.white,
+                                    ),
+                                  )
+                                : null,
+                            onTap: () => state.selectCare(care),
+                          ),
+                        ),
+                      );
+                    })
+                    .toList(),
+              ),
             ),
-            onChanged: (value) => setState(() => query = value),
-          ),
-          const SizedBox(height: 20),
-          if (active.isEmpty)
-            EmptyState(
-              expert
-                  ? 'Henüz hasta kaydı yok.'
-                  : 'Takip ekibiniz burada görünecek.',
-              expert
-                  ? 'Hastanız klinik koduyla katılım isteği gönderdikten sonra onaylayabilirsiniz.'
-                  : 'Uzmanınızın kodunu girerek katılım isteği gönderin.',
-            ),
-          ...active.map(
-            (care) => Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: Material(
+          ] else
+            const Spacer(),
+          const Divider(color: Color(0xff343a46)),
+          ListTile(
+            contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+            minLeadingWidth: 28,
+            horizontalTitleGap: 10,
+            leading: Avatar(account.name, size: 30),
+            title: Text(
+              account.name,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 12,
                 color: Colors.white,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  side: const BorderSide(color: line),
-                ),
-                clipBehavior: Clip.antiAlias,
-                child: InkWell(
-                  onTap: () => state.selectCare(care),
-                  child: Padding(
-                    padding: const EdgeInsets.all(20),
-                    child: Row(
-                      children: [
-                        PersonAvatar(
-                          name: expert ? care.patient : care.expert,
-                          userId:
-                              care.data[expert ? 'patient_id' : 'expert_id'],
-                          photoVersion:
-                              care.data[expert
-                                  ? 'patient_photo_version'
-                                  : 'expert_photo_version'],
-                          symbol: expert ? care.avatar : null,
-                        ),
-                        const SizedBox(width: 16),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                expert ? care.patient : care.clinic,
-                                style: const TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                expert ? care.clinic : care.expert,
-                                style: const TextStyle(
-                                  color: muted,
-                                  fontSize: 13,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        if (care.unread > 0)
-                          Badge(
-                            label: Text('${care.unread}'),
-                            child: const Icon(
-                              Icons.chat_bubble_outline,
-                              size: 20,
-                            ),
-                          ),
-                        const SizedBox(width: 16),
-                        const Icon(Icons.arrow_forward, color: teal, size: 19),
-                      ],
-                    ),
-                  ),
-                ),
+                fontWeight: FontWeight.w500,
               ),
             ),
+            subtitle: Text(
+              account.isExpert ? 'Uzman' : 'Hasta',
+              style: const TextStyle(fontSize: 11, color: Color(0xffa3abba)),
+            ),
+            onTap: () => _navigate(1),
           ),
-          const SizedBox(height: 20),
-          Text(
-            state.refreshedAt == null
-                ? 'Henüz sunucuyla eşitlenmedi.'
-                : 'Son yenileme ${DateFormat.Hm().format(state.refreshedAt!)} · Otomatik yenileme açık',
-            style: const TextStyle(color: muted, fontSize: 12),
+          TextButton.icon(
+            style: TextButton.styleFrom(
+              foregroundColor: const Color(0xffb9bfcd),
+              alignment: Alignment.centerLeft,
+            ),
+            onPressed: state.signOut,
+            icon: const Icon(Icons.logout, size: 16),
+            label: const Text('Çıkış yap'),
           ),
         ],
       ),
     );
   }
+
+  Widget _nav(IconData icon, String title, int index) => Padding(
+    padding: const EdgeInsets.only(bottom: 4),
+    child: ListTile(
+      dense: true,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+      selected: page == index,
+      selectedTileColor: const Color(0xff323948),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+      minLeadingWidth: 20,
+      horizontalTitleGap: 10,
+      leading: Icon(
+        icon,
+        size: 18,
+        color: page == index ? Colors.white : const Color(0xffa3abba),
+      ),
+      title: Text(
+        title,
+        style: TextStyle(
+          fontSize: 13,
+          fontWeight: FontWeight.w500,
+          color: page == index ? Colors.white : const Color(0xffa3abba),
+        ),
+      ),
+      onTap: () => _navigate(index),
+    ),
+  );
+
+  Widget _list(Workspace state, bool wide) {
+    final expert = state.account!.isExpert;
+    final approved = state.relationships
+        .where((care) => care.approved)
+        .toList();
+    final pending = state.relationships
+        .where((care) => care.status == 'pending')
+        .toList();
+    final active =
+        approved
+            .where(
+              (care) =>
+                  (clinicFilter == null || care.clinicId == clinicFilter) &&
+                  (filter != 'unread' || care.unread > 0) &&
+                  '${care.patient} ${care.expert} ${care.clinic} ${care.data['diagnosis'] ?? ''}'
+                      .toLowerCase()
+                      .contains(query.toLowerCase()),
+            )
+            .toList()
+          ..sort(
+            (a, b) => (b.data['last_assessment_at'] as String? ?? '').compareTo(
+              a.data['last_assessment_at'] as String? ?? '',
+            ),
+          );
+    return RefreshIndicator(
+      onRefresh: () => state.refresh(),
+      child: ListView(
+        padding: EdgeInsets.all(wide ? 28 : 16),
+        children: [
+          SectionTitle(
+            expert ? 'Hastalar' : 'Takiplerim',
+            action: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IconButton(
+                  tooltip: 'Kayıtları yenile',
+                  onPressed: () => state.refresh(),
+                  icon: const Icon(Icons.refresh, size: 20),
+                ),
+                if (!expert) ...[
+                  const SizedBox(width: 8),
+                  FilledButton.icon(
+                    onPressed: join,
+                    icon: const Icon(Icons.add, size: 17),
+                    label: const Text('Ekibe katıl'),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: 22),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              ChoiceChip(
+                label: Text('Tümü  ${approved.length}'),
+                selected: filter == 'all',
+                onSelected: (_) => setState(() => filter = 'all'),
+              ),
+              ChoiceChip(
+                label: Text(
+                  'Mesaj var  ${approved.where((care) => care.unread > 0).length}',
+                ),
+                selected: filter == 'unread',
+                onSelected: (_) => setState(() => filter = 'unread'),
+              ),
+              if (pending.isNotEmpty)
+                ChoiceChip(
+                  label: Text('Katılım istekleri  ${pending.length}'),
+                  selected: filter == 'pending',
+                  onSelected: (_) => setState(() => filter = 'pending'),
+                ),
+            ],
+          ),
+          const SizedBox(height: 18),
+          if (filter == 'pending')
+            _pending(pending, expert)
+          else ...[
+            LayoutBuilder(
+              builder: (context, size) => Wrap(
+                spacing: 12,
+                runSpacing: 12,
+                children: [
+                  SizedBox(
+                    width: size.maxWidth > 650 ? 350 : size.maxWidth,
+                    child: TextField(
+                      decoration: const InputDecoration(
+                        hintText: 'Ad, klinik veya tanı ara',
+                        prefixIcon: Icon(Icons.search, size: 19),
+                        isDense: true,
+                      ),
+                      onChanged: (value) => setState(() => query = value),
+                    ),
+                  ),
+                  if (expert && state.clinics.length > 1)
+                    SizedBox(
+                      width: 220,
+                      child: DropdownButtonFormField<String>(
+                        initialValue: clinicFilter ?? '',
+                        isExpanded: true,
+                        decoration: const InputDecoration(
+                          isDense: true,
+                          labelText: 'Klinik',
+                        ),
+                        items: [
+                          const DropdownMenuItem(
+                            value: '',
+                            child: Text('Tüm klinikler'),
+                          ),
+                          ...state.clinics.map(
+                            (clinic) => DropdownMenuItem<String>(
+                              value: clinic['id'],
+                              child: Text(
+                                clinic['name'],
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ),
+                        ],
+                        onChanged: (value) => setState(
+                          () => clinicFilter = value == '' ? null : value,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 18),
+            LayoutBuilder(
+              builder: (context, size) {
+                final table = size.maxWidth >= 720;
+                return Panel(
+                  padding: EdgeInsets.zero,
+                  child: Column(
+                    children: [
+                      if (table)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 20,
+                            vertical: 12,
+                          ),
+                          decoration: const BoxDecoration(
+                            color: canvas,
+                            border: Border(bottom: BorderSide(color: line)),
+                          ),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                flex: 4,
+                                child: Text(
+                                  expert ? 'HASTA' : 'KLİNİK',
+                                  style: _columnStyle,
+                                ),
+                              ),
+                              const Expanded(
+                                flex: 4,
+                                child: Text('TAKİP', style: _columnStyle),
+                              ),
+                              const Expanded(
+                                flex: 2,
+                                child: Text('SON MUAYENE', style: _columnStyle),
+                              ),
+                              const SizedBox(
+                                width: 72,
+                                child: Text('MESAJ', style: _columnStyle),
+                              ),
+                            ],
+                          ),
+                        ),
+                      if (active.isEmpty)
+                        EmptyState(
+                          query.isNotEmpty || filter == 'unread'
+                              ? 'Kayıt bulunamadı'
+                              : expert
+                              ? 'Hasta kaydı yok'
+                              : 'Takip ekibi yok',
+                          query.isEmpty && filter == 'all'
+                              ? 'Katılım isteği uzman tarafından onaylandıktan sonra takip açılır.'
+                              : '',
+                        ),
+                      for (final care in active)
+                        _careRow(state, care, expert, table),
+                    ],
+                  ),
+                );
+              },
+            ),
+            const SizedBox(height: 12),
+            Text(
+              '${active.length} kayıt',
+              style: const TextStyle(color: muted, fontSize: 12),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  static const _columnStyle = TextStyle(
+    color: muted,
+    fontSize: 10,
+    fontWeight: FontWeight.w500,
+    letterSpacing: .6,
+  );
+
+  Widget _careRow(
+    Workspace state,
+    Care care,
+    bool expert,
+    bool table,
+  ) => Material(
+    color: Colors.transparent,
+    child: InkWell(
+      onTap: () => state.selectCare(care),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
+        decoration: const BoxDecoration(
+          border: Border(bottom: BorderSide(color: line)),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              flex: table ? 4 : 1,
+              child: Row(
+                children: [
+                  PersonAvatar(
+                    name: expert ? care.patient : care.expert,
+                    userId: care.data[expert ? 'patient_id' : 'expert_id'],
+                    photoVersion:
+                        care.data[expert
+                            ? 'patient_photo_version'
+                            : 'expert_photo_version'],
+                    symbol: expert ? care.avatar : null,
+                    size: 36,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          expert ? care.patient : care.clinic,
+                          style: const TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          expert ? care.clinic : care.expert,
+                          style: const TextStyle(color: muted, fontSize: 11),
+                        ),
+                        if (!table &&
+                            (care.data['diagnosis'] as String? ?? '')
+                                .isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 8),
+                            child: Text(
+                              care.data['diagnosis'],
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: muted,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (table) ...[
+              const SizedBox(width: 12),
+              Expanded(
+                flex: 4,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      (care.data['diagnosis'] as String? ?? '').isEmpty
+                          ? 'Tanı girilmedi'
+                          : care.data['diagnosis'],
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '${care.specialty == 'nutrition' ? 'Beslenme' : 'Fizyoterapi'} · ${care.data['active_program_count'] ?? 0} program',
+                      style: const TextStyle(color: muted, fontSize: 11),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                flex: 2,
+                child: Text(
+                  care.data['last_assessment_at'] == null
+                      ? '—'
+                      : dayLabel(care.data['last_assessment_at']),
+                  style: const TextStyle(color: muted, fontSize: 12),
+                ),
+              ),
+            ],
+            SizedBox(
+              width: table ? 72 : 42,
+              child: care.unread > 0
+                  ? Align(
+                      alignment: Alignment.centerLeft,
+                      child: StatusTag('${care.unread} yeni', color: accent),
+                    )
+                  : Icon(
+                      Icons.chevron_right,
+                      color: table ? line : muted,
+                      size: 18,
+                    ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+
+  Widget _pending(List<Care> pending, bool expert) => Panel(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SectionTitle('Katılım istekleri'),
+        const SizedBox(height: 12),
+        ...pending.map(
+          (care) => Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            child: Wrap(
+              spacing: 14,
+              runSpacing: 12,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Avatar(expert ? care.patient : care.expert, size: 36),
+                Text(
+                  expert ? care.patient : care.clinic,
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+                if (expert) ...[
+                  OutlinedButton(
+                    onPressed: approving ? null : () => decide(care, false),
+                    child: const Text('Reddet'),
+                  ),
+                  FilledButton(
+                    onPressed: approving ? null : () => decide(care, true),
+                    child: const Text('Onayla'),
+                  ),
+                ] else
+                  const StatusTag('Onay bekliyor'),
+              ],
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
 }

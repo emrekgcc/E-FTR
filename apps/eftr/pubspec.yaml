@@ -1,7 +1,7 @@
 name: eftr
 description: Özel klinikler için hasta ve uzman takip uygulaması.
 publish_to: none
-version: 0.1.0+1
+version: 0.2.0+2
 environment:
   sdk: ^3.10.1
 dependencies:
@@ -26,3 +26,9 @@ dev_dependencies:
   flutter_lints: ^6.0.0
 flutter:
   uses-material-design: true
+  assets:
+    - assets/fonts/LICENSE-Inter.txt
+  fonts:
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/InterVariable.ttf

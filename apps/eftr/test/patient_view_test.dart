@@ -125,12 +125,15 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
+      await tester.ensureVisible(find.byKey(const ValueKey('care-tab-1')));
+      await tester.tap(find.byKey(const ValueKey('care-tab-1')));
+      await tester.pumpAndSettle();
       expect(find.text('Güncel hareket'), findsOneWidget);
       expect(find.text('Eski hareket'), findsOneWidget);
       await tester.ensureVisible(find.text('Uygulama sonrası ağrı'));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      final measurements = find.widgetWithText(ChoiceChip, 'Ölçümler');
+      final measurements = find.byKey(const ValueKey('care-tab-2'));
       await tester.ensureVisible(measurements);
       await tester.pumpAndSettle();
       await tester.tap(measurements);

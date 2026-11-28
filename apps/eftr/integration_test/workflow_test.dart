@@ -42,17 +42,19 @@ void main() {
         );
         await tester.tap(find.text('Giriş yap'));
         await waitFor(
-          find.text('Takip, kaldığı yerden.').evaluate().isNotEmpty
-              ? find.text('Takip, kaldığı yerden.')
+          find.text('Hastalar').evaluate().isNotEmpty
+              ? find.text('Hastalar')
               : find.byTooltip('Kayıtları yenile'),
         );
       }
 
-      app.main();
+      await app.main();
       await login(accounts['expert_0']);
       await waitFor(find.text('Deniz Örnek'));
-      await tester.tap(find.text('Deniz Örnek'));
+      await tester.tap(find.text('Deniz Örnek').last);
       await waitFor(find.text('Ev programı · Örnek'));
+      await tester.tap(find.byKey(const ValueKey('care-tab-1')));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Ölçümler'));
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('Boyun sağ rotasyonu · °'));
@@ -106,11 +108,15 @@ void main() {
         accounts['patient_1']['password'],
       );
       await tester.tap(find.text('Giriş yap'));
-      await waitFor(find.text('Her adımda, birlikte.'));
+      await waitFor(find.text('Takiplerim'));
       await waitFor(find.text('Denge Fizyoterapi · Örnek'));
-      await tester.tap(find.text('Denge Fizyoterapi · Örnek'));
+      await tester.tap(find.text('Denge Fizyoterapi · Örnek').last);
       await waitFor(find.text('Ev programı · Örnek'));
-      final feedbackButton = find.textContaining(RegExp('Nasıl geçti|Düzenle'));
+      await tester.tap(find.byKey(const ValueKey('care-tab-1')));
+      await tester.pumpAndSettle();
+      final feedbackButton = find.textContaining(
+        RegExp('Geri bildirim ekle|Düzenle'),
+      );
       await tester.ensureVisible(feedbackButton.first);
       await tester.pumpAndSettle();
       await tester.tap(feedbackButton.first);

@@ -68,3 +68,15 @@ Windows'ta hasta özeti ve takip alanı solda, ölçüm/grafik ve yeni değerlen
 Taslakta aynı tarih/yöntemle ikinci değerlendirme engellenir. Üründe aynı gün birden fazla muayene desteklenecek, tekrar gönderim benzersiz işlem kimliğiyle yönetilecektir. Bu prototip kolaylığı ürün kuralı sayılmaz.
 
 Ölçüm taslağındaki notlar hasta tarafından görülebilir örnek notlar olarak sunulmuştur. Özel uzman notunun görünürlüğü ayrıca kararlaştırılacaktır. Veri ilişkileri ve erişim taslağı `VERI_VE_YETKILER.md`, iş sırası `GELISTIRME_PLANI.md` belgesindedir.
+
+## 28 Kasım 2026 - Klinik çalışma ekranları
+
+Güncel Flutter uygulamasında açılış tek giriş formudur. Slogan alanı, karşılama cümleleri ve işlemle ilgisi olmayan alt açıklamalar kaldırılmıştır. Hasta listesi tabloya dönüşür; dar ekranda satırlar alt alta düzenlenir. Arama, mesaj filtresi ve katılım istekleri aynı listede bulunur.
+
+Hasta dosyası Genel bakış, Programlar, Ölçümler, Mesajlar ve Dosyalar bölümlerinden oluşur. Genel bakış son ölçümleri, muayeneyi, programı ve son kayıtları toplar. Ölçüm kartından ilgili yöntemle grafiğe geçilir. Özel uzman notu hasta yanıtına eklenmez. Ölçüm grafiğinde aynı yöntem korunur; eksik değer çizgiyi keser. Ağrı ölçeği 0–10 kalır; kilo gibi diğer seriler verinin aralığında çizilir. Değişim yönü otomatik klinik değerlendirme olarak etiketlenmez.
+
+Arayüzde Inter yazı tipi, nötr yüzeyler, dar kenarlıklar ve sınırlı mavi vurgu kullanılır. Masaüstünde kalıcı gezinme ve kayıt kısayolları vardır; telefon görünümünde alt gezinme ve yatay kaydırılabilir dosya sekmeleri kullanılır. Beslenme görevlerinde ağrı alanı varsayılan olarak gösterilmez; eski bir ağrı kaydı varsa düzenleme olanağı korunur.
+
+Tasarım incelemesinde [Karri Saarinen ve Linear ekibinin yeniden tasarım çalışması](https://karrisaarinen.com/posts/how-we-redesigned-the-linear-ui/), [Rauno Freiberg'in etkileşim örnekleri](https://rauno.me/craft) ve [Jane'in klinik dokümantasyon ekranları](https://jane.app/features/clinical-documentation) referans alınmıştır. Gezinme hiyerarşisi, yoğunluk ve kayıt geçmişinin gruplanması incelenmiş; marka veya ekran varlıkları kopyalanmamıştır. Inter, [resmî kaynağından](https://github.com/rsms/inter) alınmıştır; OFL lisansı uygulamanın font klasöründedir.
+
+Örnek ortamda dört ana hesap açılıştan seçilir. Bu işlem gerçek yerel oturum açma isteği gönderir. Hesap değişiminde oturum, dosya görünümü ve görsel önbellek temizlenir. Normal girişten ayrı kurulan FTR/beslenme örnekleri `.local/scenarios` altında kalır; yukarıdaki eski web taslaklarının sınırlamaları güncel Flutter ekranlarını tanımlamaz.

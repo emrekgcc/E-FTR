@@ -52,8 +52,8 @@ class _PersonAvatarState extends State<PersonAvatar> {
       width: widget.size,
       height: widget.size,
       decoration: BoxDecoration(
-        color: const Color(0xffe1eee6),
-        borderRadius: BorderRadius.circular(widget.size * .32),
+        color: accentSurface,
+        borderRadius: BorderRadius.circular(widget.size * .25),
       ),
       child: widget.symbol == null
           ? Avatar(widget.name, size: widget.size)
@@ -65,7 +65,7 @@ class _PersonAvatarState extends State<PersonAvatar> {
                     'mountain': Icons.landscape_outlined,
                   }[widget.symbol] ??
                   Icons.eco_outlined,
-              color: teal,
+              color: accent,
               size: widget.size * .48,
             ),
     );
@@ -75,7 +75,7 @@ class _PersonAvatarState extends State<PersonAvatar> {
       future: photo,
       builder: (context, snapshot) => snapshot.hasData
           ? ClipRRect(
-              borderRadius: BorderRadius.circular(widget.size * .32),
+              borderRadius: BorderRadius.circular(widget.size * .25),
               child: Image.memory(
                 snapshot.data!,
                 width: widget.size,

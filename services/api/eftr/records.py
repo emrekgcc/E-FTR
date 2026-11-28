@@ -1,4 +1,4 @@
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from . import models as m
 
@@ -49,6 +49,14 @@ def relationship(db, care, user):
                   avatar=patient.avatar, unread=unread)
     if care.status == "approved":
         result["height_cm"] = patient.height_cm
+        latest = db.scalar(select(m.Assessment).where(
+            m.Assessment.relationship_id == care.id,
+        ).order_by(m.Assessment.occurred_at.desc()).limit(1))
+        result["last_assessment_at"] = latest.occurred_at if latest else None
+        result["diagnosis"] = latest.diagnosis if latest else ""
+        result["active_program_count"] = db.scalar(select(func.count()).select_from(m.Program).where(
+            m.Program.relationship_id == care.id, m.Program.active.is_(True),
+        ))
         for role, person in (("patient", patient), ("expert", expert)):
             photo = db.get(m.ProfilePhoto, person.id)
             result[role + "_photo_version"] = photo.updated_at if photo else None

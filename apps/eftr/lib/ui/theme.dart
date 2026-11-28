@@ -1,82 +1,135 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
-const ink = Color(0xff203a39);
-const muted = Color(0xff586f6b);
-const teal = Color(0xff156b60);
-const canvas = Color(0xfff4f7f5);
-const line = Color(0xffdce7e2);
+const ink = Color(0xff20242e);
+const muted = Color(0xff666d7c);
+const accent = Color(0xff355cce);
+const canvas = Color(0xfff6f7f9);
+const line = Color(0xffe3e5eb);
+const sidebar = Color(0xff1c202a);
+const accentSurface = Color(0xffedf1fc);
 
 ThemeData appTheme() {
-  final scheme = ColorScheme.fromSeed(seedColor: teal, surface: Colors.white);
+  final scheme = ColorScheme.fromSeed(
+    seedColor: accent,
+    primary: accent,
+    onPrimary: Colors.white,
+    surface: Colors.white,
+    onSurface: ink,
+    outline: line,
+  );
   return ThemeData(
     useMaterial3: true,
     colorScheme: scheme,
     scaffoldBackgroundColor: canvas,
-    fontFamily: 'Segoe UI',
+    fontFamily: 'Inter',
+    splashFactory: NoSplash.splashFactory,
     textTheme: const TextTheme(
       headlineLarge: TextStyle(
-        fontSize: 34,
-        fontWeight: FontWeight.w700,
-        letterSpacing: -1,
+        fontSize: 28,
+        fontWeight: FontWeight.w600,
+        letterSpacing: -.8,
         color: ink,
       ),
       headlineMedium: TextStyle(
-        fontSize: 28,
-        fontWeight: FontWeight.w700,
+        fontSize: 26,
+        fontWeight: FontWeight.w600,
         letterSpacing: -.7,
         color: ink,
       ),
       titleLarge: TextStyle(
-        fontSize: 20,
+        fontSize: 18,
         fontWeight: FontWeight.w600,
         color: ink,
       ),
       titleMedium: TextStyle(
-        fontSize: 16,
+        fontSize: 14,
         fontWeight: FontWeight.w600,
         color: ink,
       ),
-      bodyLarge: TextStyle(fontSize: 16, color: ink, height: 1.5),
-      bodyMedium: TextStyle(fontSize: 14, color: ink, height: 1.5),
+      bodyLarge: TextStyle(fontSize: 15, color: ink, height: 1.45),
+      bodyMedium: TextStyle(fontSize: 13, color: ink, height: 1.5),
       bodySmall: TextStyle(fontSize: 12, color: muted, height: 1.5),
     ),
     appBarTheme: const AppBarTheme(
-      backgroundColor: canvas,
+      backgroundColor: Colors.white,
       foregroundColor: ink,
       elevation: 0,
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: Colors.white,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
       border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(7),
         borderSide: const BorderSide(color: line),
       ),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(7),
         borderSide: const BorderSide(color: line),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(7),
+        borderSide: const BorderSide(color: accent, width: 1.5),
       ),
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
-        padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 17),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        textStyle: const TextStyle(
+          fontFamily: 'Inter',
+          fontSize: 13,
+          fontWeight: FontWeight.w600,
+        ),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(7)),
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+        foregroundColor: ink,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
         side: const BorderSide(color: line),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(7)),
       ),
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(
+        textStyle: const TextStyle(
+          fontFamily: 'Inter',
+          fontSize: 13,
+          fontWeight: FontWeight.w500,
+        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+      ),
+    ),
+    dialogTheme: DialogThemeData(
+      backgroundColor: Colors.white,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+    ),
+    tooltipTheme: TooltipThemeData(
+      decoration: BoxDecoration(
+        color: sidebar,
+        borderRadius: BorderRadius.circular(5),
+      ),
+    ),
+    navigationBarTheme: const NavigationBarThemeData(
+      backgroundColor: Colors.white,
+      indicatorColor: accentSurface,
+      height: 64,
     ),
     dividerTheme: const DividerThemeData(color: line, thickness: 1),
     chipTheme: ChipThemeData(
-      side: BorderSide.none,
-      backgroundColor: const Color(0xffeaf3ed),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
+      side: const BorderSide(color: line),
+      selectedColor: accentSurface,
+      backgroundColor: canvas,
+      showCheckmark: false,
+      labelStyle: const TextStyle(
+        fontFamily: 'Inter',
+        fontSize: 12,
+        color: ink,
+      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
     ),
   );
 }
@@ -91,7 +144,7 @@ class Panel extends StatelessWidget {
   const Panel({
     super.key,
     required this.child,
-    this.padding = const EdgeInsets.all(24),
+    this.padding = const EdgeInsets.all(20),
   });
   final Widget child;
   final EdgeInsetsGeometry padding;
@@ -101,7 +154,7 @@ class Panel extends StatelessWidget {
     decoration: BoxDecoration(
       color: Colors.white,
       border: Border.all(color: line),
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: BorderRadius.circular(8),
     ),
     child: child,
   );
@@ -153,8 +206,8 @@ class Avatar extends StatelessWidget {
     width: size,
     height: size,
     decoration: BoxDecoration(
-      color: const Color(0xffe1eee6),
-      borderRadius: BorderRadius.circular(size * .32),
+      color: accentSurface,
+      borderRadius: BorderRadius.circular(size * .25),
     ),
     alignment: Alignment.center,
     child: Text(
@@ -168,7 +221,7 @@ class Avatar extends StatelessWidget {
                 .join()
                 .toUpperCase(),
       style: TextStyle(
-        color: teal,
+        color: accent,
         fontSize: size * .32,
         fontWeight: FontWeight.w700,
       ),
@@ -181,7 +234,7 @@ class EmptyState extends StatelessWidget {
     this.title,
     this.description, {
     super.key,
-    this.icon = Icons.spa_outlined,
+    this.icon = Icons.inbox_outlined,
   });
   final String title, description;
   final IconData icon;
@@ -190,23 +243,77 @@ class EmptyState extends StatelessWidget {
     padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 16),
     child: Column(
       children: [
-        Icon(icon, size: 40, color: teal),
+        Icon(icon, size: 32, color: muted),
         const SizedBox(height: 14),
         Text(
           title,
           textAlign: TextAlign.center,
           style: Theme.of(context).textTheme.titleMedium,
         ),
-        const SizedBox(height: 8),
-        ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 380),
-          child: Text(
-            description,
-            textAlign: TextAlign.center,
-            style: const TextStyle(color: muted),
+        if (description.isNotEmpty) const SizedBox(height: 8),
+        if (description.isNotEmpty)
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 380),
+            child: Text(
+              description,
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: muted),
+            ),
           ),
-        ),
       ],
+    ),
+  );
+}
+
+class Brand extends StatelessWidget {
+  const Brand({super.key, this.light = false, this.size = 22});
+  final bool light;
+  final double size;
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Container(
+        width: size + 9,
+        height: size + 9,
+        decoration: BoxDecoration(
+          color: light ? Colors.white : ink,
+          borderRadius: BorderRadius.circular(7),
+        ),
+        child: Icon(
+          Icons.stacked_line_chart_rounded,
+          size: size,
+          color: light ? sidebar : Colors.white,
+        ),
+      ),
+      const SizedBox(width: 10),
+      Text(
+        'E-FTR',
+        style: TextStyle(
+          color: light ? Colors.white : ink,
+          fontSize: size,
+          fontWeight: FontWeight.w600,
+          letterSpacing: -.8,
+        ),
+      ),
+    ],
+  );
+}
+
+class StatusTag extends StatelessWidget {
+  const StatusTag(this.label, {super.key, this.color = muted});
+  final String label;
+  final Color color;
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+    decoration: BoxDecoration(
+      color: color.withValues(alpha: .08),
+      borderRadius: BorderRadius.circular(4),
+    ),
+    child: Text(
+      label,
+      style: TextStyle(fontSize: 11, color: color, fontWeight: FontWeight.w500),
     ),
   );
 }

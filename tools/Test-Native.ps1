@@ -1,4 +1,4 @@
-﻿param([ValidateRange(0,45)][int]$ReviewSeconds = 0)
+﻿param([ValidateRange(0,45)][int]$ReviewSeconds = 0, [switch]$Scenarios)
 $ErrorActionPreference = 'Stop'
 $repoDirectory = Split-Path -Parent $PSScriptRoot
 $apiDirectory = Join-Path $repoDirectory 'services/api'
@@ -20,7 +20,8 @@ try {
     $env:EFTR_DATABASE_URL = 'sqlite:///' + (Join-Path $testDirectory 'data/eftr.db')
     Push-Location $apiDirectory
     try {
-        & $pythonPath -m eftr.cli seed-demo --output $accountPath
+        $seedCommand = if ($Scenarios) { 'seed-scenarios' } else { 'seed-demo' }
+        & $pythonPath -m eftr.cli $seedCommand --output $accountPath
         if ($LASTEXITCODE -ne 0) { throw 'Bağımsız örnek kurulum başarısız.' }
     } finally { Pop-Location }
     & ffmpeg -hide_banner -loglevel error -f lavfi -i 'testsrc2=size=320x180:rate=30' -t 3 -an -c:v libx264 -pix_fmt yuv420p -movflags +faststart -y $videoPath
@@ -40,12 +41,17 @@ try {
     if (!$healthy) { throw 'Bağımsız test servisi yanıt vermedi.' }
     Push-Location $flutterDirectory
     try {
+        if ($Scenarios) {
+            & flutter test integration_test/scenarios_test.dart -d windows "--dart-define=API_BASE_URL=http://127.0.0.1:$port" "--dart-define=DEMO_ACCOUNTS_FILE=$accountPath"
+            if ($LASTEXITCODE -ne 0) { throw 'Dört hesaplı senaryo testi başarısız.' }
+        } else {
         & flutter test integration_test/workflow_test.dart -d windows "--dart-define=API_BASE_URL=http://127.0.0.1:$port" "--dart-define=DEMO_ACCOUNTS_FILE=$accountPath" "--dart-define=REVIEW_SECONDS=$ReviewSeconds"
         if ($LASTEXITCODE -ne 0) { throw 'Uzman/hasta akışı başarısız.' }
         & flutter test integration_test/media_test.dart -d windows "--dart-define=API_BASE_URL=http://127.0.0.1:$port" "--dart-define=DEMO_ACCOUNTS_FILE=$accountPath" "--dart-define=DEMO_VIDEO_FILE=$videoPath"
         if ($LASTEXITCODE -ne 0) { throw 'Video oynatım testi başarısız.' }
+        }
     } finally { Pop-Location }
-    Write-Host 'İki native akış da doğrulandı. Günlük geliştirme veritabanı değiştirilmedi.'
+    Write-Host 'Seçilen native kontroller doğrulandı. Günlük geliştirme veritabanı değiştirilmedi.'
 } finally {
     $env:EFTR_DATA_DIR = $previousDataDirectory
     $env:EFTR_DATABASE_URL = $previousDatabaseUrl

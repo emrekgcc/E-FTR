@@ -81,6 +81,8 @@ def main():
     sub = parser.add_subparsers(dest="command", required=True)
     demo = sub.add_parser("seed-demo")
     demo.add_argument("--output", default="../../.local/demo-accounts.json")
+    scenarios = sub.add_parser("seed-scenarios")
+    scenarios.add_argument("--output", required=True)
     clinic = sub.add_parser("create-clinic")
     clinic.add_argument("--name", required=True)
     clinic.add_argument("--specialty", choices=["physiotherapy", "nutrition"], required=True)
@@ -94,7 +96,13 @@ def main():
     if target.exists():
         raise SystemExit("Çıktı dosyası zaten var; üzerine yazılmadı.")
     with sessions() as db:
-        result = seed(db) if args.command == "seed-demo" else create_clinic(db, args.name, args.specialty, args.email)
+        if args.command == "seed-scenarios":
+            from .scenarios import seed_scenarios
+            result = seed_scenarios(db)
+        elif args.command == "seed-demo":
+            result = seed(db)
+        else:
+            result = create_clinic(db, args.name, args.specialty, args.email)
         # Kimlik bilgileri konsola veya Git'e yazılmaz.
         with target.open("x", encoding="utf-8") as output:
             json.dump(result, output, ensure_ascii=False, indent=2)

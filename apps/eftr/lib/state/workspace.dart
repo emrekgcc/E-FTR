@@ -2,11 +2,14 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
 import '../data/api.dart';
+import '../data/demo_accounts.dart';
 import '../domain/models.dart';
 
 class Workspace extends ChangeNotifier {
-  Workspace(this.api);
+  Workspace(this.api, {this.scenarios = const []});
   final Api api;
+  final List<DemoScenario> scenarios;
+  bool get isDemo => scenarios.isNotEmpty;
   Account? account;
   List<Care> relationships = [];
   List<Json> clinics = [];

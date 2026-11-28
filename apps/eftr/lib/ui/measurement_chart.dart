@@ -11,10 +11,12 @@ class MeasurementChart extends StatelessWidget {
     required this.unit,
     this.minimum,
     this.maximum,
+    this.height = 240,
   });
   final List<MeasurementPoint> points;
   final String unit;
   final double? minimum, maximum;
+  final double height;
   @override
   Widget build(BuildContext context) {
     if (points.every((p) => p.value == null)) {
@@ -32,7 +34,7 @@ class MeasurementChart extends StatelessWidget {
           )
           .join('; '),
       child: SizedBox(
-        height: 240,
+        height: height,
         width: double.infinity,
         child: CustomPaint(
           painter: _MeasurementPainter(
@@ -80,11 +82,27 @@ class _MeasurementPainter extends CustomPainter {
         .toList();
     if (values.isEmpty) return;
     var low = values.reduce(min), high = values.reduce(max);
-    final padding = high == low
-        ? max(high.abs() * .1, 1.0)
-        : (high - low) * .18;
-    low -= padding;
-    high += padding;
+    if (low == high) {
+      final padding = max(high.abs() * .05, 1.0);
+      low -= padding;
+      high += padding;
+    }
+    final roughStep = (high - low) / 4;
+    final magnitude = pow(10, (log(roughStep) / ln10).floor()).toDouble();
+    final normalized = roughStep / magnitude;
+    final step =
+        (normalized <= 1
+            ? 1
+            : normalized <= 2
+            ? 2
+            : normalized <= 2.5
+            ? 2.5
+            : normalized <= 5
+            ? 5
+            : 10) *
+        magnitude;
+    low = (low / step).floor() * step;
+    high = (high / step).ceil() * step;
     low = minimum ?? low;
     high = maximum ?? high;
     final chart = Rect.fromLTRB(52, 18, size.width - 16, size.height - 38);
@@ -106,7 +124,9 @@ class _MeasurementPainter extends CustomPainter {
     final grid = Paint()
       ..color = line
       ..strokeWidth = 1;
-    final intervals = minimum == 0 && maximum == 10 ? 5 : 4;
+    final intervals = minimum == 0 && maximum == 10
+        ? 5
+        : max(1, ((high - low) / step).round());
     for (int i = 0; i <= intervals; i++) {
       final y = chart.top + chart.height * i / intervals;
       canvas.drawLine(Offset(chart.left, y), Offset(chart.right, y), grid);
@@ -118,7 +138,7 @@ class _MeasurementPainter extends CustomPainter {
       );
     }
     final stroke = Paint()
-      ..color = teal
+      ..color = accent
       ..strokeWidth = 2.5
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round;
@@ -131,7 +151,7 @@ class _MeasurementPainter extends CustomPainter {
       final pos = position(p);
       if (previous != null) canvas.drawLine(previous, pos, stroke);
       canvas.drawCircle(pos, 5, Paint()..color = Colors.white);
-      canvas.drawCircle(pos, 4, Paint()..color = teal);
+      canvas.drawCircle(pos, 4, Paint()..color = accent);
       previous = pos;
     }
     label(
