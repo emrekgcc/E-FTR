@@ -88,3 +88,11 @@ Doğrulama: 13 API entegrasyon testi, 6 Flutter birim/yerleşim testi geçti. Uz
 Gerçek hasta yayını yapılmadı. Android lisansları ve iOS derleme ortamı eksiktir; üretim güvenliği ve açık ürün kararları README ve geliştirme planında tutulur.
 
 Kapanış doğrulaması: Kilitli paketlerle temiz Windows release derlemesi geçti. Statik analiz temiz; 13 API ve 6 Flutter testi geçti. Yalıtılmış örnek veritabanında iki native Windows akışı da geçti; gerçek geliştirme veritabanı bu son testlerle değiştirilmedi. Windows grafik/sekme görünümü görsel olarak incelendi. Önceki teknik QA program/mesaj/dosyaları yalnızca ayrılmış örnek kayıtlardan temizlendi, öncesindeki yerel yedek korundu. Başlatıcı dosya kontrolü ve release açılış kontrolü yapıldı. Bilinen gizli anahtar biçimleri, yerel veritabanı/hesap dosyaları ve build çıktılarını stage dışı tutma kontrolü uygulandı. Üçüncü taraf paketin özgün biçimi ve lisansı korunmuştur; upstream kaynakta yalnızca belirtilen HTTP dosyası değiştirilmiştir. GitHub doğrulama sonucu gönderimden sonra ayrıca izlenecektir.
+
+## 28 Kasım 2026 - Mesajın okundu sınırı
+
+Son incelemede, mesajlar yüklenirken araya giren yeni iletinin sunucu saatiyle yanlışlıkla okundu sayılabildiği görüldü. Önce bu durumu gösteren test çalıştırıldı ve hata doğrulandı. Okuma isteği artık ekranda yüklenen son gelen mesajın kimliğini gönderir. Sunucu yalnızca bu mesaja kadar ilerler; eski bir cihaz isteği okuma konumunu geriye alamaz. Mesaj alanı açıkken yeni yüklenen gelen mesajlar da işaretlenir; başarısız isteklerde tekrar denemesi sınırlandırılır.
+
+API testi 14'e çıktı ve geçti. Flutter analiz/yerleşim kontrolleri ve bağımsız native akışlar son kodla yeniden çalıştırılıyor. Önceki commit'in GitHub API/Windows kontrolleri başarılıdır; bu düzeltmenin gönderimi ayrıca doğrulanacaktır.
+
+Bu düzeltmenin son kontrolü: 14 API testi ve 6 Flutter testi geçti; analiz temiz. Ayrı örnek ortamında iki native Windows akışı yeniden geçti ve release derlemesi üretildi. Gönderim öncesinde kayıt sınırı, klinik aidiyeti ve geriye giden okuma isteği kontrol edildi.

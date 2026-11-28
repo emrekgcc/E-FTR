@@ -50,3 +50,5 @@ Testler geçici veritabanlarıyla çalışır. Windows'ta kısıtlı ağ ortamı
 ## Üretimden önce
 
 E-posta doğrulama, parola sıfırlama ve oturum yönetimi ekranları; HTTPS alan adı; yedekleme ve geri yükleme denemesi; veri saklama/silme politikası; mevzuat ve açık rıza incelemesi; dosya taraması; kapasite/rate-limit çalışması; şema göçleri; izleme ve bağımsız güvenlik incelemesi tamamlanmalıdır. SQLite yerel geliştirme içindir; çok kullanıcılı dağıtımda PostgreSQL ve göç planı ayrıca doğrulanacaktır. API şu anda erişilebilir kayıtları tek yanıtta getirir; büyük hasta geçmişi için sayfalama gereklidir.
+
+Okuma konumu `POST /v1/relationships/{id}/seen` isteğindeki `message_id` ile ilerletilir. Kimlik aynı takipteki yüklenmiş bir mesajı göstermelidir. Yeni mesajlar otomatik olarak araya katılmaz; daha eski bir mesajla yapılan istek konumu geriye almaz.

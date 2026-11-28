@@ -123,9 +123,10 @@ def test_messages_unread_files_and_cross_clinic_access(context):
     assert client.get(file_path, headers=auth["other"]).status_code == 404
     assert client.get(file_path).status_code == 401
     body = {"body": "Örnek ileti", "attachment_id": file.json()["id"]}
-    assert post(client, f"/v1/relationships/{care}/messages", body, auth["expert"]).status_code == 201
+    sent = post(client, f"/v1/relationships/{care}/messages", body, auth["expert"])
+    assert sent.status_code == 201
     assert client.get("/v1/relationships", headers=auth["patient"]).json()[0]["unread"] == 1
-    client.post(f"/v1/relationships/{care}/seen", headers=auth["patient"])
+    client.post(f"/v1/relationships/{care}/seen", json={"message_id": sent.json()["id"]}, headers=auth["patient"])
     assert client.get("/v1/relationships", headers=auth["patient"]).json()[0]["unread"] == 0
     assert post(client, f"/v1/relationships/{care}/messages", body, auth["patient"]).status_code == 422
     assert client.post(f"/v1/relationships/{care}/attachments", files={"file": ("x.html", b"<script>bad()</script>", "text/html")}, headers=auth["patient"]).status_code == 415
@@ -258,3 +259,16 @@ def test_custom_exercise_library_keeps_content_without_patient_parameters(contex
     assert len(library) == 1
     assert "sets" not in library[0] and "note" not in library[0]
     assert post(client, "/v1/exercises", body, auth["other"]).status_code == 404
+
+
+def test_read_receipt_does_not_acknowledge_messages_outside_loaded_snapshot(context):
+    client, _, auth, _ = context
+    care = approved(context)
+    path = f"/v1/relationships/{care}"
+    first = post(client, path + "/messages", {"body": "Yüklenen ilk mesaj"}, auth["expert"]).json()
+    second = post(client, path + "/messages", {"body": "Henüz yüklenmeyen mesaj"}, auth["expert"]).json()
+    assert client.post(path + "/seen", json={"message_id": first["id"]}, headers=auth["patient"]).status_code == 200
+    assert client.get("/v1/relationships", headers=auth["patient"]).json()[0]["unread"] == 1
+    assert client.post(path + "/seen", json={"message_id": second["id"]}, headers=auth["patient"]).status_code == 200
+    assert client.post(path + "/seen", json={"message_id": first["id"]}, headers=auth["patient"]).status_code == 200
+    assert client.get("/v1/relationships", headers=auth["patient"]).json()[0]["unread"] == 0

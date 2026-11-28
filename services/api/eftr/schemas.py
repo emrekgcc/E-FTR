@@ -38,6 +38,10 @@ class Decision(Input):
     decision: Literal["approved", "rejected"]
 
 
+class SeenInput(Input):
+    message_id: str = Field(min_length=1, max_length=36)
+
+
 class ExerciseInput(Input):
     clinic_id: str
     name: str = Field(min_length=2, max_length=150)

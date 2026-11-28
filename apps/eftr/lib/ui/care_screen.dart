@@ -32,6 +32,50 @@ class _CareScreenState extends State<CareScreen> {
   final retry = RetryIdentity();
   bool sending = false, transferring = false;
   String? actionError;
+  String? _seenMessageId;
+  DateTime? _seenAttemptAt;
+  bool _seenSucceeded = false;
+
+  @override
+  void didUpdateWidget(covariant CareScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (tab == 2) markVisibleMessages(widget.care);
+  }
+
+  void markVisibleMessages(Care care) {
+    final state = context.read<Workspace>();
+    final accountId = state.account?.id;
+    if (accountId == null) return;
+    final latest = care.messages
+        .where((entry) => entry['sender_id'] != accountId)
+        .lastOrNull;
+    if (latest == null) return;
+    final id = latest['id'] as String;
+    if (_seenMessageId == id &&
+        (_seenSucceeded ||
+            (_seenAttemptAt != null &&
+                DateTime.now().difference(_seenAttemptAt!) <
+                    const Duration(seconds: 12)))) {
+      return;
+    }
+    _seenMessageId = id;
+    _seenSucceeded = false;
+    _seenAttemptAt = DateTime.now();
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      if (tab != 2) {
+        _seenMessageId = null;
+        return;
+      }
+      final ok = await state.write(
+        'POST',
+        '/v1/relationships/${care.id}/seen',
+        {'message_id': id},
+      );
+      if (mounted && _seenMessageId == id) _seenSucceeded = ok;
+    });
+  }
+
   @override
   void dispose() {
     message.dispose();
@@ -222,7 +266,7 @@ class _CareScreenState extends State<CareScreen> {
                 actionError = null;
               });
               if (index == 2) {
-                state.write('POST', '/v1/relationships/${care.id}/seen', {});
+                markVisibleMessages(care);
               }
             },
           ),

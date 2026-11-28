@@ -202,9 +202,14 @@ def create_app(database_url=None, data_directory=None):
         return out.detail(db, care_for_user(db, user, care_id), user)
 
     @app.post("/v1/relationships/{care_id}/seen")
-    def seen(care_id: str, user: User, db: Db):
+    def seen(care_id: str, data: s.SeenInput, user: User, db: Db):
         care = care_for_user(db, user, care_id)
-        setattr(care, "expert_seen_at" if user.role == "expert" else "patient_seen_at", m.timestamp())
+        message = db.get(m.Message, data.message_id)
+        if not message or message.relationship_id != care.id:
+            raise HTTPException(404, "Mesaj bulunamadı.")
+        field = "expert_seen_at" if user.role == "expert" else "patient_seen_at"
+        column = getattr(m.CareRelationship, field)
+        db.execute(update(m.CareRelationship).where(m.CareRelationship.id == care.id, column < message.created_at).values(**{field: message.created_at}))
         db.commit()
         return {"ok": True}
 
