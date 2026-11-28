@@ -49,6 +49,9 @@ def relationship(db, care, user):
                   avatar=patient.avatar, unread=unread)
     if care.status == "approved":
         result["height_cm"] = patient.height_cm
+        for role, person in (("patient", patient), ("expert", expert)):
+            photo = db.get(m.ProfilePhoto, person.id)
+            result[role + "_photo_version"] = photo.updated_at if photo else None
     return result
 
 
@@ -56,9 +59,14 @@ def detail(db, care, user):
     def rows(model, order=None):
         query = select(model).where(model.relationship_id == care.id)
         return db.scalars(query.order_by(order) if order is not None else query).all()
+    programs = []
+    for row in rows(m.Program, m.Program.created_at):
+        serialized = program(row)
+        serialized["history"] = [version.content for version in db.scalars(select(m.ProgramRevision).where(m.ProgramRevision.program_id == row.id).order_by(m.ProgramRevision.revision)).all()]
+        programs.append(serialized)
     result = relationship(db, care, user)
     result.update(
-        programs=[program(row) for row in rows(m.Program, m.Program.created_at)],
+        programs=programs,
         completions=[completion(row) for row in rows(m.Completion, m.Completion.scheduled_on)],
         metrics=[metric(row) for row in db.scalars(select(m.MetricDefinition).where(m.MetricDefinition.clinic_id == care.clinic_id)).all()],
         assessments=[assessment(row, user.role == "expert") for row in rows(m.Assessment, m.Assessment.occurred_at)],

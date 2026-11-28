@@ -43,6 +43,7 @@ class ExerciseInput(Input):
     name: str = Field(min_length=2, max_length=150)
     description: str = Field(min_length=2, max_length=4000)
     source: str = Field(default="Uzman içeriği", max_length=150)
+    media_id: str | None = None
 
 
 class ProgramItem(Input):
@@ -53,6 +54,7 @@ class ProgramItem(Input):
     repetitions: int | None = Field(default=None, ge=1, le=1000)
     duration_seconds: int | None = Field(default=None, ge=1, le=86400)
     note: str = Field(default="", max_length=2000)
+    media_id: str | None = None
 
 
 class ProgramInput(Input):

@@ -1,0 +1,956 @@
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+import 'package:provider/provider.dart';
+import '../domain/models.dart';
+import '../state/workspace.dart';
+import 'assessment_editor.dart';
+import 'editors.dart';
+import 'measurement_chart.dart';
+import 'theme.dart';
+import 'person_avatar.dart';
+import 'media_viewer.dart';
+import 'feedback_history.dart';
+
+const completionLabels = {
+  'completed': 'Tamamlandı',
+  'partial': 'Kısmen yapıldı',
+  'unable': 'Yapılamadı',
+};
+
+class CareScreen extends StatefulWidget {
+  const CareScreen({super.key, required this.care});
+  final Care care;
+  @override
+  State<CareScreen> createState() => _CareScreenState();
+}
+
+class _CareScreenState extends State<CareScreen> {
+  int tab = 0;
+  String? metricId, method;
+  final message = TextEditingController();
+  final retry = RetryIdentity();
+  bool sending = false, transferring = false;
+  String? actionError;
+  @override
+  void dispose() {
+    message.dispose();
+    super.dispose();
+  }
+
+  bool get expert => context.read<Workspace>().account!.isExpert;
+
+  Future<void> send() async {
+    if (message.text.trim().isEmpty) return;
+    setState(() {
+      sending = true;
+      actionError = null;
+    });
+    final state = context.read<Workspace>();
+    final body = <String, dynamic>{'body': message.text.trim()};
+    final ok = await state.write(
+      'POST',
+      '/v1/relationships/${widget.care.id}/messages',
+      body,
+      key: retry.key(body),
+    );
+    if (!mounted) return;
+    setState(() {
+      sending = false;
+      if (ok) {
+        message.clear();
+      } else {
+        actionError = state.error;
+      }
+    });
+  }
+
+  Future<void> upload() async {
+    final state = context.read<Workspace>();
+    final careId = widget.care.id;
+    final accountId = state.account!.id;
+    setState(() {
+      transferring = true;
+      actionError = null;
+    });
+    try {
+      final file = await FilePicker.pickFile(
+        type: FileType.custom,
+        allowedExtensions: ['pdf', 'jpg', 'jpeg', 'png', 'mp4'],
+      );
+      if (file == null || !mounted || state.account?.id != accountId) {
+        return;
+      }
+      final length = await file.length();
+      if (length == null) {
+        throw Exception('Dosyanın boyutu okunamadı. Başka bir dosya seçin.');
+      }
+      if (length > 25 * 1024 * 1024) {
+        throw Exception('Dosya en fazla 25 MB olabilir.');
+      }
+      final bytes = await file.readAsBytes();
+      await state.api.upload(careId, file.name, bytes);
+      await state.refresh();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Dosya takip alanına eklendi.')),
+        );
+      }
+    } catch (e) {
+      if (mounted) setState(() => actionError = e.toString());
+    } finally {
+      if (mounted) setState(() => transferring = false);
+    }
+  }
+
+  Future<void> download(Json attachment) async {
+    final state = context.read<Workspace>();
+    setState(() {
+      transferring = true;
+      actionError = null;
+    });
+    try {
+      final bytes = await state.api.download(attachment['id']);
+      if (!mounted) return;
+      final path = await FilePicker.saveFile(
+        dialogTitle: 'Dosyayı kaydet',
+        fileName: attachment['filename'],
+        bytes: bytes,
+        mimeType: attachment['mime_type'],
+      );
+      if (mounted && path != null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Dosya seçtiğiniz konuma kaydedildi. Paylaşılan cihazlarda dosyayı koruyun.',
+            ),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) setState(() => actionError = e.toString());
+    } finally {
+      if (mounted) setState(() => transferring = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = context.watch<Workspace>();
+    final care = widget.care;
+    final isExpert = state.account!.isExpert;
+    final wide = MediaQuery.sizeOf(context).width >= 900;
+    final tabs = ['Programlar', 'Ölçümler', 'Mesajlar', 'Dosyalar'];
+    return CustomScrollView(
+      slivers: [
+        SliverPadding(
+          padding: EdgeInsets.fromLTRB(
+            wide ? 36 : 20,
+            wide ? 28 : 12,
+            wide ? 36 : 20,
+            16,
+          ),
+          sliver: SliverToBoxAdapter(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    onPressed: () => state.selectCare(null),
+                    icon: const Icon(Icons.arrow_back, size: 17),
+                    label: Text(
+                      isExpert ? 'Hastalarıma dön' : 'Takip ekiplerime dön',
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    PersonAvatar(
+                      name: isExpert ? care.patient : care.expert,
+                      userId: care.data[isExpert ? 'patient_id' : 'expert_id'],
+                      photoVersion:
+                          care.data[isExpert
+                              ? 'patient_photo_version'
+                              : 'expert_photo_version'],
+                      symbol: isExpert ? care.avatar : null,
+                      size: 58,
+                    ),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            isExpert ? care.patient : care.expert,
+                            style: Theme.of(context).textTheme.headlineMedium,
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            care.clinic,
+                            style: const TextStyle(color: muted),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            care.specialty == 'nutrition'
+                                ? 'Beslenme takibi'
+                                : 'Fizyoterapi takibi',
+                            style: const TextStyle(fontSize: 12, color: teal),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+        SliverPersistentHeader(
+          pinned: true,
+          delegate: _CareTabs(
+            extent: MediaQuery.textScalerOf(context).scale(14) + 58,
+            horizontalPadding: wide ? 36 : 20,
+            tabs: tabs,
+            selected: tab,
+            onRefresh: () => state.refresh(),
+            onSelected: (index) {
+              setState(() {
+                tab = index;
+                actionError = null;
+              });
+              if (index == 2) {
+                state.write('POST', '/v1/relationships/${care.id}/seen', {});
+              }
+            },
+          ),
+        ),
+        SliverPadding(
+          padding: EdgeInsets.all(wide ? 36 : 20),
+          sliver: SliverList.list(
+            children: [
+              if (actionError != null) ...[
+                Text(
+                  actionError!,
+                  style: const TextStyle(color: Color(0xffa33a32)),
+                ),
+                const SizedBox(height: 16),
+              ],
+              if (tab == 0) _programs(care, isExpert),
+              if (tab == 1) _measurements(care, isExpert),
+              if (tab == 2) _messages(care, state),
+              if (tab == 3) _files(care),
+              const SizedBox(height: 24),
+              const Text(
+                'Bu takip alanındaki bilgiler yalnızca ilgili hasta ve uzmana açıktır.',
+                style: TextStyle(color: muted, fontSize: 12),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _programs(Care care, bool isExpert) {
+    final today = DateTime.now();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SectionTitle(
+          isExpert ? 'Program ve geri bildirimler' : 'Bugünün programı',
+          subtitle: isExpert
+              ? 'Atadığınız programlar ve hastanın uygulama kayıtları.'
+              : dayLabel(dateOnly(today)),
+          action: isExpert
+              ? FilledButton.icon(
+                  onPressed: () =>
+                      openEditor(context, ProgramEditor(care: care)),
+                  icon: const Icon(Icons.add, size: 18),
+                  label: const Text('Program hazırla'),
+                )
+              : null,
+        ),
+        const SizedBox(height: 20),
+        if (care.programs.isEmpty)
+          const Panel(
+            child: EmptyState(
+              'Henüz program yok.',
+              'Uzman program atadığında burada görünecek.',
+            ),
+          ),
+        ...care.programs.map(
+          (program) => Padding(
+            padding: const EdgeInsets.only(bottom: 20),
+            child: Panel(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SectionTitle(
+                    program.title,
+                    subtitle:
+                        '${dayLabel(program.data['starts_on'])}${program.data['ends_on'] == null ? '' : ' — ${dayLabel(program.data['ends_on'])}'} · Sürüm ${program.revision}',
+                    action: isExpert
+                        ? TextButton.icon(
+                            onPressed: () => openEditor(
+                              context,
+                              ProgramEditor(care: care, program: program),
+                            ),
+                            icon: const Icon(Icons.edit_outlined, size: 17),
+                            label: const Text('Düzenle'),
+                          )
+                        : null,
+                  ),
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 6,
+                    children: [
+                      for (final day in program.data['weekdays'])
+                        Chip(
+                          label: Text(
+                            [
+                              'Pzt',
+                              'Sal',
+                              'Çar',
+                              'Per',
+                              'Cum',
+                              'Cmt',
+                              'Paz',
+                            ][day - 1],
+                          ),
+                          visualDensity: VisualDensity.compact,
+                        ),
+                    ],
+                  ),
+                  if (records(program.data['history']).length > 1)
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton.icon(
+                        onPressed: () => openEditor(
+                          context,
+                          Column(
+                            children: [
+                              Padding(
+                                padding: const EdgeInsets.all(18),
+                                child: Row(
+                                  children: [
+                                    const Expanded(
+                                      child: Text(
+                                        'Programın sürüm geçmişi',
+                                        style: TextStyle(
+                                          fontSize: 18,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ),
+                                    IconButton(
+                                      tooltip: 'Kapat',
+                                      onPressed: () => Navigator.pop(context),
+                                      icon: const Icon(Icons.close),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              Expanded(
+                                child: ListView(
+                                  padding: const EdgeInsets.all(24),
+                                  children: records(program.data['history'])
+                                      .reversed
+                                      .map(
+                                        (version) => Padding(
+                                          padding: const EdgeInsets.only(
+                                            bottom: 20,
+                                          ),
+                                          child: Panel(
+                                            child: Column(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              children: [
+                                                Text(
+                                                  'Sürüm ${version['revision']} · ${version['title']}',
+                                                  style: const TextStyle(
+                                                    fontWeight: FontWeight.w600,
+                                                  ),
+                                                ),
+                                                Text(
+                                                  '${dayLabel(version['starts_on'])} · ${version['ends_on'] == null ? 'Bitiş yok' : dayLabel(version['ends_on'])}',
+                                                  style: const TextStyle(
+                                                    color: muted,
+                                                  ),
+                                                ),
+                                                ...records(
+                                                  version['items'],
+                                                ).map(
+                                                  (item) => Padding(
+                                                    padding:
+                                                        const EdgeInsets.only(
+                                                          top: 12,
+                                                        ),
+                                                    child: Text(
+                                                      '${item['name']}\n${item['description']}',
+                                                    ),
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ),
+                                      )
+                                      .toList(),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        icon: const Icon(Icons.history, size: 17),
+                        label: const Text('Önceki sürümleri gör'),
+                      ),
+                    ),
+                  if ((program.data['note'] as String).isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    Text(program.data['note']),
+                  ],
+                  const SizedBox(height: 18),
+                  if (!isExpert && !program.scheduled(today))
+                    const Padding(
+                      padding: EdgeInsets.only(bottom: 14),
+                      child: Text(
+                        'Bu programda bugün görev planlanmamış.',
+                        style: TextStyle(color: muted),
+                      ),
+                    ),
+                  ...program.items.map((item) {
+                    final feedbacks = care.completions.where(
+                      (entry) =>
+                          entry['program_id'] == program.id &&
+                          entry['item_id'] == item['id'] &&
+                          entry['scheduled_on'] == dateOnly(today),
+                    );
+                    final previous = feedbacks.isEmpty ? null : feedbacks.first;
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 14),
+                      child: Container(
+                        padding: const EdgeInsets.all(18),
+                        decoration: BoxDecoration(
+                          color: canvas,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Text(
+                              item['name'],
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w600,
+                                fontSize: 16,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            if (item['media_id'] != null)
+                              Align(
+                                alignment: Alignment.centerLeft,
+                                child: OutlinedButton.icon(
+                                  onPressed: () => openEditor(
+                                    context,
+                                    MediaViewer(mediaId: item['media_id']),
+                                  ),
+                                  icon: const Icon(
+                                    Icons.play_circle_outline,
+                                    size: 18,
+                                  ),
+                                  label: const Text(
+                                    'Görsel / video içeriğini aç',
+                                  ),
+                                ),
+                              ),
+                            if ((item['description'] as String? ?? '')
+                                .isNotEmpty)
+                              Text(item['description']),
+                            const SizedBox(height: 10),
+                            Text(
+                              [
+                                if (item['sets'] != null) '${item['sets']} set',
+                                if (item['repetitions'] != null)
+                                  '${item['repetitions']} tekrar',
+                                if (item['duration_seconds'] != null)
+                                  '${item['duration_seconds']} saniye',
+                              ].join(' · '),
+                              style: const TextStyle(
+                                color: teal,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            if ((item['note'] as String? ?? '').isNotEmpty)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 8),
+                                child: Text(
+                                  item['note'],
+                                  style: const TextStyle(color: muted),
+                                ),
+                              ),
+                            if (!isExpert && program.scheduled(today)) ...[
+                              const SizedBox(height: 14),
+                              Align(
+                                alignment: Alignment.centerLeft,
+                                child: FilledButton.tonalIcon(
+                                  onPressed: () => openEditor(
+                                    context,
+                                    FeedbackEditor(
+                                      program: program,
+                                      item: item,
+                                      date: today,
+                                      previous: previous,
+                                    ),
+                                  ),
+                                  icon: Icon(
+                                    previous == null
+                                        ? Icons.check_circle_outline
+                                        : Icons.edit_outlined,
+                                    size: 18,
+                                  ),
+                                  label: Text(
+                                    previous == null
+                                        ? 'Nasıl geçti?'
+                                        : '${completionLabels[previous['state']]} · Düzenle',
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    );
+                  }),
+                ],
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        const SectionTitle(
+          'Uygulama geçmişi',
+          subtitle: 'Girilmemiş günler tamamlanmış veya sıfır ağrılı sayılmaz.',
+        ),
+        const SizedBox(height: 16),
+        FeedbackHistory(care: care),
+        if (care.completions.isEmpty)
+          const Text(
+            'Henüz geri bildirim kaydı yok.',
+            style: TextStyle(color: muted),
+          ),
+        ...care.completions.reversed.map(
+          (entry) => Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Panel(
+              padding: const EdgeInsets.all(18),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '${completionLabels[entry['state']]} · ${dayLabel(entry['scheduled_on'])}',
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  Text(
+                    'Ağrı: ${entry['pain'] == null ? 'Belirtilmedi' : '${entry['pain']}/10'} · Program sürümü ${entry['program_revision']}',
+                    style: const TextStyle(color: muted),
+                  ),
+                  Text(
+                    historicalItem(care, entry)?['name'] ?? 'Geçmiş görev',
+                    style: const TextStyle(color: muted),
+                  ),
+                  if ((entry['body_area'] as String).isNotEmpty)
+                    Text(entry['body_area']),
+                  if ((entry['note'] as String).isNotEmpty) Text(entry['note']),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _measurements(Care care, bool isExpert) {
+    final metrics = care.metrics;
+    final metric =
+        metrics.where((m) => m['id'] == metricId).firstOrNull ??
+        metrics.firstOrNull;
+    final id = metric?['id'] as String?;
+    final methods = <String>{};
+    if (id != null) {
+      for (final visit in care.assessments) {
+        for (final reading in records(visit['values'])) {
+          if (reading['metric_id'] == id) methods.add(reading['method']);
+        }
+      }
+    }
+    final selectedMethod = methods.contains(method)
+        ? method
+        : methods.firstOrNull;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SectionTitle(
+          'Ölçüm ve muayeneler',
+          subtitle: 'Aynı ölçüt, aynı yöntem; tarihe göre takip.',
+          action: isExpert
+              ? Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    OutlinedButton(
+                      onPressed: () =>
+                          openEditor(context, MetricEditor(care: care)),
+                      child: const Text('Ölçüt ekle'),
+                    ),
+                    FilledButton(
+                      onPressed: metrics.isEmpty
+                          ? null
+                          : () => openEditor(
+                              context,
+                              AssessmentEditor(care: care),
+                            ),
+                      child: const Text('Muayene ekle'),
+                    ),
+                  ],
+                )
+              : null,
+        ),
+        const SizedBox(height: 20),
+        if (metrics.isEmpty)
+          const Panel(
+            child: EmptyState(
+              'Henüz ölçüt tanımlanmamış.',
+              'Uzman takip edilecek ölçütleri belirlediğinde burada görünecek.',
+              icon: Icons.show_chart,
+            ),
+          ),
+        if (metric != null)
+          Panel(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                DropdownButtonFormField<String>(
+                  key: ValueKey('metric-$id'),
+                  initialValue: id,
+                  isExpanded: true,
+                  decoration: const InputDecoration(labelText: 'Ölçüt'),
+                  items: metrics
+                      .map(
+                        (entry) => DropdownMenuItem<String>(
+                          value: entry['id'],
+                          child: Text(
+                            '${entry['name']} · ${entry['unit']}',
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: (value) => setState(() {
+                    metricId = value;
+                    method = null;
+                  }),
+                ),
+                const SizedBox(height: 16),
+                if (selectedMethod != null)
+                  DropdownButtonFormField<String>(
+                    key: ValueKey('$id-$selectedMethod'),
+                    initialValue: selectedMethod,
+                    isExpanded: true,
+                    decoration: const InputDecoration(
+                      labelText: 'Ölçüm yöntemi',
+                    ),
+                    items: methods
+                        .map(
+                          (entry) => DropdownMenuItem(
+                            value: entry,
+                            child: Text(entry, overflow: TextOverflow.ellipsis),
+                          ),
+                        )
+                        .toList(),
+                    onChanged: (value) => setState(() => method = value),
+                  ),
+                const SizedBox(height: 20),
+                MeasurementChart(
+                  points: selectedMethod == null
+                      ? []
+                      : measurementSeries(care, id!, selectedMethod),
+                  unit: metric['unit'],
+                  minimum:
+                      metric['minimum'] != null && metric['maximum'] != null
+                      ? (metric['minimum'] as num).toDouble()
+                      : null,
+                  maximum:
+                      metric['minimum'] != null && metric['maximum'] != null
+                      ? (metric['maximum'] as num).toDouble()
+                      : null,
+                ),
+                const Text(
+                  'Eksik ölçümlerde çizgi kesilir. Tarih aralıkları gerçek süreye göre çizilir; otomatik klinik yorum yapılmaz.',
+                  style: TextStyle(color: muted, fontSize: 12),
+                ),
+              ],
+            ),
+          ),
+        const SizedBox(height: 28),
+        const SectionTitle('Muayene geçmişi'),
+        const SizedBox(height: 16),
+        if (care.assessments.isEmpty)
+          const Text(
+            'Henüz muayene kaydı yok.',
+            style: TextStyle(color: muted),
+          ),
+        ...care.assessments.reversed.map(
+          (visit) => Padding(
+            padding: const EdgeInsets.only(bottom: 14),
+            child: Panel(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '${dayLabel(visit['occurred_at'])} · ${DateFormat.Hm().format(DateTime.parse(visit['occurred_at']).toLocal())}',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: 14),
+                  ...records(visit['values']).map((reading) {
+                    final definition = metrics
+                        .where((m) => m['id'] == reading['metric_id'])
+                        .firstOrNull;
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '${definition?['name'] ?? 'Ölçüm'}: ${numberLabel(reading['value'])}${reading['value'] == null ? '' : ' ${definition?['unit'] ?? ''}'}',
+                            style: const TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                          Text(
+                            '${reading['method']}${(reading['device'] as String? ?? '').isEmpty ? '' : ' · ${reading['device']}'}',
+                            style: const TextStyle(color: muted, fontSize: 12),
+                          ),
+                        ],
+                      ),
+                    );
+                  }),
+                  if ((visit['diagnosis'] as String).isNotEmpty) ...[
+                    const Divider(),
+                    Text('Tanı: ${visit['diagnosis']}'),
+                  ],
+                  if ((visit['shared_note'] as String).isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    Text(visit['shared_note']),
+                  ],
+                  if (isExpert &&
+                      (visit['private_note'] as String? ?? '').isNotEmpty) ...[
+                    const Divider(),
+                    const Text(
+                      'ÖZEL UZMAN NOTU',
+                      style: TextStyle(
+                        fontSize: 10,
+                        color: muted,
+                        letterSpacing: 1,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(visit['private_note']),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _messages(Care care, Workspace state) => Panel(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SectionTitle(
+          'Görüşme',
+          subtitle:
+              'Bu alandaki mesajlar ilgili hasta ve uzman arasında kalır.',
+        ),
+        const SizedBox(height: 20),
+        if (care.messages.isEmpty)
+          const EmptyState(
+            'İlk mesajı siz yazın.',
+            'Programla ilgili sorularınızı bu takip alanından paylaşabilirsiniz.',
+            icon: Icons.chat_bubble_outline,
+          ),
+        ...care.messages.map((entry) {
+          final own = entry['sender_id'] == state.account!.id;
+          return Align(
+            alignment: own ? Alignment.centerRight : Alignment.centerLeft,
+            child: Container(
+              constraints: const BoxConstraints(maxWidth: 530),
+              margin: const EdgeInsets.only(bottom: 14),
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: own ? const Color(0xffe2eee7) : canvas,
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if ((entry['body'] as String).isNotEmpty)
+                    SelectableText(entry['body']),
+                  if (entry['attachment_id'] != null)
+                    TextButton.icon(
+                      onPressed: transferring
+                          ? null
+                          : () {
+                              final file = care.attachments
+                                  .where(
+                                    (e) => e['id'] == entry['attachment_id'],
+                                  )
+                                  .firstOrNull;
+                              if (file != null) download(file);
+                            },
+                      icon: const Icon(Icons.attach_file, size: 17),
+                      label: const Text('Ekli dosyayı kaydet'),
+                    ),
+                  const SizedBox(height: 7),
+                  Text(
+                    '${own
+                        ? 'Siz'
+                        : state.account!.isExpert
+                        ? care.patient
+                        : care.expert} · ${DateFormat('d MMM, HH:mm', 'tr').format(DateTime.parse(entry['created_at']).toLocal())}',
+                    style: const TextStyle(color: muted, fontSize: 11),
+                  ),
+                ],
+              ),
+            ),
+          );
+        }),
+        const Divider(),
+        const SizedBox(height: 12),
+        TextField(
+          controller: message,
+          maxLines: 3,
+          minLines: 1,
+          maxLength: 8000,
+          decoration: const InputDecoration(hintText: 'Mesajınızı yazın…'),
+        ),
+        const SizedBox(height: 12),
+        Align(
+          alignment: Alignment.centerRight,
+          child: FilledButton.icon(
+            onPressed: sending ? null : send,
+            icon: const Icon(Icons.send_outlined, size: 18),
+            label: Text(sending ? 'Gönderiliyor…' : 'Gönder'),
+          ),
+        ),
+        const SizedBox(height: 12),
+        const Text(
+          'Acil yardım kanalı değildir. Uygulama kapalıyken henüz bildirim gönderilmez.',
+          style: TextStyle(color: muted, fontSize: 12),
+        ),
+      ],
+    ),
+  );
+
+  Widget _files(Care care) => Panel(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SectionTitle(
+          'Takip dosyaları',
+          subtitle: 'PDF, PNG, JPEG, MP4 · En fazla 25 MB',
+          action: FilledButton.icon(
+            onPressed: transferring ? null : upload,
+            icon: const Icon(Icons.upload_file_outlined, size: 18),
+            label: Text(transferring ? 'İşleniyor…' : 'Dosya ekle'),
+          ),
+        ),
+        const SizedBox(height: 20),
+        if (care.attachments.isEmpty)
+          const EmptyState(
+            'Henüz dosya yok.',
+            'Uzmanınızla paylaşmak istediğiniz rapor veya görselleri ekleyebilirsiniz.',
+            icon: Icons.folder_outlined,
+          ),
+        ...care.attachments.map(
+          (file) => ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.insert_drive_file_outlined, color: teal),
+            title: Text(file['filename']),
+            subtitle: Text('${numberLabel(file['size'] / 1024)} KB'),
+            trailing: IconButton(
+              tooltip: 'Dosyayı kaydet',
+              onPressed: transferring ? null : () => download(file),
+              icon: const Icon(Icons.download_outlined),
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+class _CareTabs extends SliverPersistentHeaderDelegate {
+  _CareTabs({
+    required this.extent,
+    required this.horizontalPadding,
+    required this.tabs,
+    required this.selected,
+    required this.onSelected,
+    required this.onRefresh,
+  });
+  final double extent, horizontalPadding;
+  final List<String> tabs;
+  final int selected;
+  final ValueChanged<int> onSelected;
+  final VoidCallback onRefresh;
+  @override
+  double get minExtent => extent;
+  @override
+  double get maxExtent => extent;
+  @override
+  Widget build(
+    BuildContext context,
+    double shrinkOffset,
+    bool overlapsContent,
+  ) => Container(
+    height: extent,
+    decoration: const BoxDecoration(
+      color: canvas,
+      border: Border(bottom: BorderSide(color: line)),
+    ),
+    padding: EdgeInsets.symmetric(horizontal: horizontalPadding, vertical: 8),
+    child: Row(
+      children: [
+        Expanded(
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                for (int index = 0; index < tabs.length; index++)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: ChoiceChip(
+                      label: Text(tabs[index]),
+                      selected: selected == index,
+                      onSelected: (_) => onSelected(index),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        IconButton(
+          tooltip: 'Takibi yenile',
+          onPressed: onRefresh,
+          icon: const Icon(Icons.refresh),
+        ),
+      ],
+    ),
+  );
+  @override
+  bool shouldRebuild(covariant _CareTabs oldDelegate) => true;
+}

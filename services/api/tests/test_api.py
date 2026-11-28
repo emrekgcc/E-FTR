@@ -89,6 +89,7 @@ def test_program_feedback_zero_idempotency_and_revisions(context):
     revised = client.put(f"/v1/programs/{program['id']}", json=revision_body, headers={**auth["expert"], "Idempotency-Key": str(uuid4())})
     assert revised.status_code == 200, revised.text
     assert revised.json()["revision"] == 2
+    assert post(client, path, {**feedback, "program_revision": 2, "expected_revision": 2}, auth["patient"]).status_code == 409
     assert client.put(f"/v1/programs/{program['id']}", json=revision_body, headers={**auth["expert"], "Idempotency-Key": str(uuid4())}).status_code == 409
     with app.state.sessions() as db:
         assert len(db.scalars(select(m.ProgramRevision)).all()) == 2
@@ -169,3 +170,91 @@ def test_one_use_expert_activation(context):
     assert response.status_code == 200, response.text
     assert response.json()["user"]["role"] == "expert"
     assert client.post("/v1/auth/activate", json=body).status_code == 400
+
+
+def test_profile_photo_is_private_reencoded_and_removable(context):
+    from io import BytesIO
+    from PIL import Image
+    client, _, auth, _ = context
+    approved(context)
+    patient = client.get("/v1/auth/me", headers=auth["patient"]).json()
+    image = BytesIO()
+    Image.new("RGB", (800, 800), (60, 120, 100)).save(image, format="PNG")
+    result = client.post("/v1/profile-photo", files={"file": ("avatar.png", image.getvalue(), "image/png")}, headers=auth["patient"])
+    assert result.status_code == 201
+    path = "/v1/profile-photo/" + patient["id"]
+    response = client.get(path, headers=auth["expert"])
+    assert response.status_code == 200
+    with Image.open(BytesIO(response.content)) as output:
+        assert output.format == "JPEG" and output.width == 640
+        assert not output.getexif()
+    assert client.get(path, headers=auth["other"]).status_code == 404
+    assert client.get(path).status_code == 401
+    assert client.get("/v1/auth/me", headers=auth["patient"]).json()["photo_version"]
+    assert client.post("/v1/profile-photo", files={"file": ("fake.png", b"not an image", "image/png")}, headers=auth["patient"]).status_code == 415
+    assert client.delete("/v1/profile-photo", headers=auth["patient"]).status_code == 200
+    assert client.get(path, headers=auth["patient"]).status_code == 404
+
+
+def test_password_whitespace_is_preserved(context):
+    client, _, _, _ = context
+    password = "  " + uuid4().hex + "  "
+    result = client.post("/v1/auth/register", json={"email": "space@example.com", "name": "Örnek Kişi", "password": password})
+    assert result.status_code == 201
+    assert client.post("/v1/auth/login", json={"email": "space@example.com", "password": password}).status_code == 200
+    assert client.post("/v1/auth/login", json={"email": "space@example.com", "password": password.strip()}).status_code == 401
+
+
+def test_library_media_requires_assignment_and_stays_in_clinic(context):
+    from io import BytesIO
+    from PIL import Image
+    client, _, auth, codes = context
+    care = approved(context)
+    image = BytesIO()
+    Image.new("RGB", (12, 12), (20, 110, 80)).save(image, format="PNG")
+    uploaded = client.post(f"/v1/clinics/{codes[0]['clinic_id']}/media", files={"file": ("hareket.png", image.getvalue())}, headers=auth["expert"])
+    assert uploaded.status_code == 201, uploaded.text
+    assert client.post(f"/v1/clinics/{codes[0]['clinic_id']}/media", files={"file": ("broken.png", b"\x89PNG\r\n\x1a\ninvalid")}, headers=auth["expert"]).status_code == 415
+    media = uploaded.json()["id"]
+    path = f"/v1/library-media/{media}"
+    assert client.get(path, headers=auth["patient"]).status_code == 404
+    assert client.get(path, headers=auth["other"]).status_code == 404
+    body = program_body()
+    body["items"][0]["media_id"] = media
+    assert post(client, f"/v1/relationships/{care}/programs", body, auth["expert"]).status_code == 201
+    assert client.get(path, headers=auth["patient"]).status_code == 200
+    assert client.get(path + "/info", headers=auth["patient"]).json()["mime_type"] == "image/png"
+    assert client.get(path, headers={**auth["patient"], "Range": "bytes=0-7"}).status_code == 206
+    other_care = client.post("/v1/relationships/join", json={"code": codes[1]["join_code"]}, headers=auth["patient"]).json()["id"]
+    client.post(f"/v1/relationships/{other_care}/decision", json={"decision": "approved"}, headers=auth["other"])
+    assert post(client, f"/v1/relationships/{other_care}/programs", body, auth["other"]).status_code == 422
+    assert client.get(f"/v1/clinics/{codes[0]['clinic_id']}/media", headers=auth["patient"]).status_code == 404
+
+
+def test_request_size_is_rejected_before_body_parsing(context):
+    client, _, auth, _ = context
+    response = client.post("/v1/profile-photo", content=b"", headers={**auth["patient"], "Content-Length": str(27 * 1024 * 1024)})
+    assert response.status_code == 413
+
+
+def test_parallel_login_attempts_cannot_lose_the_counter(context):
+    client, _, _, _ = context
+    def attempt(_):
+        return client.post("/v1/auth/login", json={"email": "parallel@example.com", "password": "wrong"}).status_code
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        results = list(pool.map(attempt, range(12)))
+    assert results.count(401) == 8
+    assert results.count(429) == 4
+
+
+def test_custom_exercise_library_keeps_content_without_patient_parameters(context):
+    client, _, auth, codes = context
+    body = {"clinic_id": codes[0]["clinic_id"], "name": "Uzmanın hareketi", "description": "Uygulama açıklaması"}
+    key = str(uuid4())
+    first = post(client, "/v1/exercises", body, auth["expert"], key)
+    assert first.status_code == 201
+    assert post(client, "/v1/exercises", body, auth["expert"], key).json()["id"] == first.json()["id"]
+    library = client.get(f"/v1/exercises?clinic_id={codes[0]['clinic_id']}", headers=auth["expert"]).json()
+    assert len(library) == 1
+    assert "sets" not in library[0] and "note" not in library[0]
+    assert post(client, "/v1/exercises", body, auth["other"]).status_code == 404

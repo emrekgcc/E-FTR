@@ -45,7 +45,7 @@ Hastanın iki uzmanla takip ilişkisinin bulunması, uzmanların birbirlerinin k
 | Mesaj/dosya erişimi | İlgili görüşmenin katılımcısı | İlgili görüşmenin katılımcısı | Hayır |
 | Klinik adı/logo yapılandırma | Hayır | Kapsamı ayrıca belirlenecek | Evet |
 
-Tablo hedef davranıştır. Sunucu erişim kuralları henüz uygulanmadı. Klinik kurulumunu yapan teknik yöneticiye sağlık kayıtları için genel okuma yetkisi verilmez.
+Tablo ürünün hedef davranışını gösterir. İlk serviste klinik sahibi uzman ve ilgili hasta için ilişki bazlı kontroller uygulanmıştır. Operatör için genel sağlık okuma uç noktası yoktur; altyapı yöneticisinin disk/veritabanı erişimi ayrı bir üretim güvenliği konusudur. Klinik ekibi için çoklu uzman yetkileri henüz uygulanmamıştır.
 
 ## Ölçüm ve geçmiş kuralları
 
@@ -67,4 +67,6 @@ Tablo hedef davranıştır. Sunucu erişim kuralları henüz uygulanmadı. Klini
 - Program değişikliklerinin gelecekteki uygulama günlerine etkisi ve geçmiş sürümlerin görünümü.
 - Gerçek klinik ölçüm şablonları ve içerik kütüphanesinin kaynağı. Taslak sayısal sınırlar klinik referans aralığı değildir.
 
-Bu konular için öneriler hazırlanacak, ürün davranışı uygulamaya geçirilmeden önce kullanıcıyla netleştirilecektir.
+İlk yerel sürümde boy genel profilde ve onaylı uzmanlara açık; muayene ölçümleri ilgili klinik ilişkisinde tutulur. Hasta tarafından tarihli kilo girişi henüz uygulanmamıştır. Hastaya açık not/tanı ve ayrı özel uzman notu uygulanmış; özel not hasta yanıtından sunucuda çıkarılmıştır. Bu geçici ürün tercihleri kullanıcı/alan uzmanıyla doğrulanmalıdır.
+
+Programın eski sürümleri ve tamamlanma kaydının sürüm bağı saklanır. Muayeneler şu anda eklemelidir; düzeltme ekranı ve düzeltme gerekçesi akışı tamamlanmış değildir. Takip sonlandırma, veri saklama/silme ve klinik içi uzman devri açık işlerdir.

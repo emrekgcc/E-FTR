@@ -64,3 +64,27 @@ Uygulama kodu, gerçek kimlik doğrulama, sunucu yetkileri ve cihazlar arasında
 Doğrulama: 7 API entegrasyon testi geçti. Başka klinik erişimi, onay öncesi erişim, rol yükseltme reddi, özel not filtresi, sıfır/eksik değer, dosya yetkileri, oturum iptali/süresi, giriş denemesi sınırı ve eşzamanlı aynı mesajın tek kayda dönüşmesi kontrol edildi. İlk testte Windows saat dilimi verisi eksikti; `tzdata` eklenerek düzeltildi. Starlette TestClient bağımlılığının httpx geçişi için bir kullanımdan kaldırma uyarısı vardır; test başarısını engellemez. Kısıtlı terminalde Windows yerel soketi engellendiğinden testler izinli yerel süreçte çalıştırıldı.
 
 Flutter Android/iOS/Windows projesi oluşturuldu; istemci çalışması sürüyor. Henüz E-FTR Windows derlemesi doğrulanmadı. Android SDK lisansları kabul edilmemiştir; iOS için macOS/Xcode gerekir. Gerçek hasta kullanımı, uzaktaki barındırma ve üretim güvenliği tamamlanmış değildir.
+
+## 28 Kasım 2026 - Windows uygulaması ve medya
+
+- Android/iOS/Windows Flutter kaynakları ile ortak giriş, hasta/uzman alanları ve responsive yerleşimler geliştirildi.
+- Hasta katılım onayı, program hazırlama/güncelleme, kendi hareketini kütüphaneye kaydetme ve hasta bildirimi servise bağlandı.
+- Hazır içerik, kişisel set/tekrar/süre/gün/not, görsel ve MP4 dosyası ayrı ele alındı. Kütüphane şablonuna hastanın özel parametreleri kopyalanmıyor.
+- Tarihli muayene ve yöntem/cihaz ayrımı, özel ölçütler, muayene ve hasta bildirimi ağrı grafikleri eklendi. Ağrı eksikliği ile 0 farklıdır.
+- Programın eski sürümleri görünür; tamamlanan görevin eski adı kendi sürümünden alınır.
+- Mesajlar, okunmamış sayısı, dosya kaydetme, isteğe bağlı profil fotoğrafı ve simge seçimi eklendi.
+- Profil görselleri sunucuda boyut/biçim kontrolünden ve metadata temizliğinden geçiyor. Atanmamış kütüphane videosu hasta tarafından okunamıyor.
+- Klinik değişiminde ve çıkışta geç gelen istek sonuçları yok sayılıyor; görsel önbelleği temizleniyor. Anahtar kalıcı dosyaya yazılmıyor.
+- Eşzamanlı giriş sınırı atomik veritabanı işlemiyle düzeltildi; SQL hata çıktısında parametre gösterimi kapatıldı.
+- Windows video paketinin URL portu/şema hatası kaynak ve lisans korunarak yerel pakette düzeltildi. Sertifika kontrolü gevşetilmedi.
+- Uzun dosyada sekmelerin kaybolması giderildi; sekmeler ve yenileme kaydırırken görünür kalıyor. Sabit başlığın büyük yazı yüksekliği yerleşim testiyle düzeltildi.
+- Varsayılan Flutter simgeleri E-FTR hareket simgesiyle değiştirildi; vektör kaynak ve üretim aracı eklendi.
+- Yerel başlatıcı, ayrı örnek veritabanında native test aracı ve sürümü sabitlenmiş GitHub Actions kontrolleri eklendi.
+
+Doğrulama: 13 API entegrasyon testi, 6 Flutter birim/yerleşim testi geçti. Uzman/hasta native testinde farklı oturumdan mesaj ve 5'ten 0'a ağrı seçimi doğrulandı. Ayrı native MP4 testi dosyanın 320×180 açıldığını, zamanın ilerlediğini, duraklatmayı ve oynatıcının kapanmasını doğruladı. Windows hasta grafiği ve sabit sekmeler görsel olarak incelendi. Son yalıtılmış test ve release sonuçları aşağıdaki kapanışta kaydedilecektir.
+
+İlk video testleri başarısız oldu; neden oynatıcının her URL'yi HTTPS/443'e yönlendirmesiydi. Bu hata düzeltilmeden başarılı olarak sayılmadı. İlk native tıklama/kaydırma kontrollerindeki uyarılar giderildi; son hasta testi hedefe ulaşmayan tıklamaları hata kabul eder. Starlette TestClient için httpx geçiş uyarısı sürmektedir.
+
+Gerçek hasta yayını yapılmadı. Android lisansları ve iOS derleme ortamı eksiktir; üretim güvenliği ve açık ürün kararları README ve geliştirme planında tutulur.
+
+Kapanış doğrulaması: Kilitli paketlerle temiz Windows release derlemesi geçti. Statik analiz temiz; 13 API ve 6 Flutter testi geçti. Yalıtılmış örnek veritabanında iki native Windows akışı da geçti; gerçek geliştirme veritabanı bu son testlerle değiştirilmedi. Windows grafik/sekme görünümü görsel olarak incelendi. Önceki teknik QA program/mesaj/dosyaları yalnızca ayrılmış örnek kayıtlardan temizlendi, öncesindeki yerel yedek korundu. Başlatıcı dosya kontrolü ve release açılış kontrolü yapıldı. Bilinen gizli anahtar biçimleri, yerel veritabanı/hesap dosyaları ve build çıktılarını stage dışı tutma kontrolü uygulandı. Üçüncü taraf paketin özgün biçimi ve lisansı korunmuştur; upstream kaynakta yalnızca belirtilen HTTP dosyası değiştirilmiştir. GitHub doğrulama sonucu gönderimden sonra ayrıca izlenecektir.

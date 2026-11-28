@@ -4,9 +4,9 @@
 
 ## Mevcut durum
 
-Ürün kararları, kullanıcı akışları ve etkileşimli ekran taslakları hazırlanıyor. Android/iOS/Windows ürün uygulaması ve canlı servis bağlantısı henüz geliştirilmedi. Taslaklarda yalnızca örnek kayıtlar kullanılıyor.
+İlk Flutter istemcisi ve FastAPI ortak servisi geliştirildi. Windows uygulaması derlendi; uzman/hasta akışı ve yetkili MP4 oynatımı native testte çalıştırıldı. Mobil yerleşimler otomatik testte kontrol edildi. Android/iOS cihaz derlemeleri ve gerçek klinik dağıtımı tamamlanmadı. Veriler örnektir.
 
-## İş sırası ve kabul koşulları
+## İlk planın kabul koşulları ve tarihsel durum
 
 | İş | Durum | Kabul koşulu |
 | --- | --- | --- |
@@ -43,3 +43,28 @@ Bu kontroller arayüz taslağına aittir. Ürün uygulamasında sunucu erişim k
 2. Profil alanlarının paylaşımı ile hasta/uzman notlarının görünürlüğünü netleştirmek.
 3. Mesaj/dosya akışını ve beslenme planını ayrıntılandırmak.
 4. Veri modeli ile Android/iOS/Windows teknik seçeneklerini birlikte değerlendirip mimari kararı yazmak.
+
+## İlk çalışan sürümde kapanan işler
+
+- Ortak giriş, hasta kaydı ve operatör davetinden uzman aktivasyonu.
+- Klinik koduyla katılım ve uzman kabul/ret ekranı.
+- İzole bakım ilişkileri ve sunucuda erişim kontrolleri.
+- Egzersiz/beslenme görevi düzenleme, kütüphane, kendi içerik/görsel/video ekleme.
+- Program sürümleri, hastanın tam/kısmi/yapamadı bildirimi ve ağrı 0–10.
+- Tarihli muayene, özel ölçüt, yöntem/cihaz, grafik ve ayrı uzman notu.
+- Mesaj, okunmamış sayısı, yetkili dosya, avatar ve profil fotoğrafı.
+- Klinik değişimi/çıkışta eski yanıtlara karşı koruma; tekrar gönderim ve sürüm kontrolleri.
+- Uzun hasta dosyasında görünür kalan sekmeler ve yenileme.
+- Yerel başlatıcı, yalıtılmış native test aracı ve GitHub doğrulama iş akışı.
+
+## Açık işler
+
+1. Alan uzmanıyla gerçek ölçüm/hareket/beslenme şablonlarını ve not görünürlüğünü doğrulamak.
+2. Çok uzmanlı klinik ekipleri, hasta tarafından tarihli kilo girişi ve muayene düzeltme akışını tasarlamak.
+3. Program revizyonunun geçmiş gün planına etkisini ve program/takip sonlandırmayı netleştirmek.
+4. Android SDK lisansları sonrasında Android cihaz derlemesi; macOS/Xcode ile iOS testi.
+5. E-posta doğrulama, parola sıfırlama, güvenli kalıcı giriş ve oturum ekranları.
+6. HTTPS sunucusu, PostgreSQL/göçler, şifreleme, yedekleme/geri yükleme, veri politikaları ve bağımsız güvenlik incelemesi.
+7. Sayfalama, kapasite, çevrimdışı kuyruk ve push bildirimleri.
+
+Bu sürüm ürün değerlendirmesi için çalışır; klinik üretim kabulü olarak değerlendirilmez. Eski tablo ve taslak kontrolleri kararların geçmişini göstermek için korunmuştur.

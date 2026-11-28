@@ -17,10 +17,15 @@ from . import models as m, records as out, schemas as s
 from .access import care_for_user, clinic_for_expert
 from .database import Base, create_database
 from .security import authenticate, check_login, digest, new_session, passwords, public_user
+from .photos import photo_routes
+from .media import media_routes
+from .files import store_upload
+from .limits import RequestSizeLimit
 
 
 def create_app(database_url=None, data_directory=None):
     app = FastAPI(title="E-FTR ortak servis", version="0.1.0")
+    app.add_middleware(RequestSizeLimit)
     engine, sessions = create_database(database_url)
     Base.metadata.create_all(engine)
     storage = Path(data_directory or os.environ.get("EFTR_DATA_DIR", "data")).resolve() / "files"
@@ -38,6 +43,8 @@ def create_app(database_url=None, data_directory=None):
         return authenticate(db, authorization)
 
     User = Annotated[m.User, Depends(current_user)]
+    app.include_router(photo_routes(database, current_user, storage))
+    app.include_router(media_routes(database, current_user, storage))
 
     @app.middleware("http")
     async def private_responses(request, call_next):
@@ -53,7 +60,7 @@ def create_app(database_url=None, data_directory=None):
         if not key:
             raise HTTPException(400, "İşlem kimliği gerekli.")
         try:
-            UUID(key)
+            key = str(UUID(key))
         except ValueError:
             raise HTTPException(400, "İşlem kimliği geçersiz.")
         identity = digest(f"{user.id}:{request.url.path}:{key}")
@@ -79,7 +86,7 @@ def create_app(database_url=None, data_directory=None):
 
     @app.get("/health")
     def health():
-        return {"status": "ok", "version": app.version}
+        return {"status": "ok", "service": "eftr", "version": app.version}
 
     @app.post("/v1/auth/register", status_code=201)
     def register(data: s.Register, db: Db):
@@ -128,8 +135,8 @@ def create_app(database_url=None, data_directory=None):
         return result
 
     @app.get("/v1/auth/me")
-    def me(user: User):
-        return public_user(user)
+    def me(user: User, db: Db):
+        return public_user(user, db)
 
     @app.post("/v1/auth/logout")
     def logout(user: User, db: Db, authorization: Annotated[str, Header()]):
@@ -142,7 +149,7 @@ def create_app(database_url=None, data_directory=None):
         for name, value in data.model_dump().items():
             setattr(user, name, value)
         db.commit()
-        return public_user(user)
+        return public_user(user, db)
 
     @app.get("/v1/clinics")
     def clinics(user: User, db: Db):
@@ -204,15 +211,29 @@ def create_app(database_url=None, data_directory=None):
     @app.get("/v1/exercises")
     def exercises(clinic_id: str, user: User, db: Db):
         clinic_for_expert(db, user, clinic_id)
-        return [out.fields(row, "id name description source") for row in db.scalars(select(m.Exercise).where((m.Exercise.clinic_id == clinic_id) | m.Exercise.clinic_id.is_(None))).all()]
+        result = []
+        for row in db.scalars(select(m.Exercise).where((m.Exercise.clinic_id == clinic_id) | m.Exercise.clinic_id.is_(None))).all():
+            value = out.fields(row, "id name description source")
+            media = db.get(m.ExerciseMedia, row.id)
+            value["media_id"] = media.media_id if media else None
+            result.append(value)
+        return result
 
     @app.post("/v1/exercises", status_code=201)
-    def add_exercise(data: s.ExerciseInput, user: User, db: Db):
+    def add_exercise(data: s.ExerciseInput, request: Request, user: User, db: Db, idempotency_key: Key = None):
         clinic_for_expert(db, user, data.clinic_id)
-        row = m.Exercise(**data.model_dump())
-        db.add(row)
-        db.commit()
-        return out.fields(row, "id name description source")
+        if data.media_id:
+            media = db.get(m.LibraryMedia, data.media_id)
+            if not media or media.clinic_id != data.clinic_id:
+                raise HTTPException(422, "İçerik bu kliniğe ait değil.")
+        def save():
+            row = m.Exercise(**data.model_dump(exclude={"media_id"}))
+            db.add(row)
+            db.flush()
+            if data.media_id:
+                db.add(m.ExerciseMedia(exercise_id=row.id, media_id=data.media_id))
+            return {**out.fields(row, "id name description source"), "media_id": data.media_id}
+        return mutation(db, user, request, data.model_dump(mode="json"), idempotency_key, save)
 
     def program_values(data):
         values = data.model_dump(mode="json", exclude={"expected_revision"})
@@ -220,9 +241,17 @@ def create_app(database_url=None, data_directory=None):
             item["id"] = item["id"] or m.identifier()
         return values
 
+    def check_media(db, care, data):
+        for item in data.items:
+            if item.media_id:
+                media = db.get(m.LibraryMedia, item.media_id)
+                if not media or media.clinic_id != care.clinic_id:
+                    raise HTTPException(422, "Görsel veya video bu kliniğin kütüphanesine ait değil.")
+
     @app.post("/v1/relationships/{care_id}/programs", status_code=201)
     def add_program(care_id: str, data: s.ProgramInput, request: Request, user: User, db: Db, idempotency_key: Key = None):
-        care_for_user(db, user, care_id, expert_only=True)
+        care = care_for_user(db, user, care_id, expert_only=True)
+        check_media(db, care, data)
         if data.expected_revision != 0:
             raise HTTPException(409, "Yeni programın önceki sürümü olamaz.")
         if any(item.id for item in data.items):
@@ -242,7 +271,8 @@ def create_app(database_url=None, data_directory=None):
         row = db.get(m.Program, program_id)
         if not row:
             raise HTTPException(404, "Program bulunamadı.")
-        care_for_user(db, user, row.relationship_id, expert_only=True)
+        care = care_for_user(db, user, row.relationship_id, expert_only=True)
+        check_media(db, care, data)
         def save():
             known = {item["id"] for item in row.items}
             if any(item.id and item.id not in known for item in data.items):
@@ -278,11 +308,15 @@ def create_app(database_url=None, data_directory=None):
             row = db.scalar(select(m.Completion).where(m.Completion.program_id == program_id, m.Completion.scheduled_on == day, m.Completion.item_id == data.item_id))
             values = data.model_dump(mode="json", exclude={"expected_revision"})
             if row:
+                if data.program_revision != row.program_revision:
+                    raise HTTPException(409, "Geçmiş geri bildirimin program sürümü değiştirilemez.")
                 changed = db.execute(update(m.Completion).where(m.Completion.id == row.id, m.Completion.revision == data.expected_revision).values(**values, revision=data.expected_revision + 1, updated_at=m.timestamp())).rowcount
                 if not changed:
                     raise HTTPException(409, "Geri bildirim başka bir cihazda değişti.")
                 db.refresh(row)
             else:
+                if not program.active:
+                    raise HTTPException(409, "Bu program yeni uygulama kaydına kapalı.")
                 if data.expected_revision:
                     raise HTTPException(409, "Geri bildirim bulunamadı. Yenileyin.")
                 if data.program_revision != program.revision:
@@ -340,37 +374,17 @@ def create_app(database_url=None, data_directory=None):
     @app.post("/v1/relationships/{care_id}/attachments", status_code=201)
     def upload(care_id: str, file: UploadFile, user: User, db: Db):
         care_for_user(db, user, care_id)
-        storage_key = m.identifier()
-        path = storage / storage_key
-        size, signature = 0, b""
+        values = store_upload(file, storage)
         try:
-            with path.open("xb") as output:
-                while chunk := file.file.read(65536):
-                    if not signature:
-                        signature = chunk[:32]
-                    size += len(chunk)
-                    if size > 25 * 1024 * 1024:
-                        raise HTTPException(413, "Dosya 25 MB sınırını aşıyor.")
-                    output.write(chunk)
-            types = [(b"%PDF-", "application/pdf"), (b"\x89PNG\r\n\x1a\n", "image/png"), (b"\xff\xd8\xff", "image/jpeg")]
-            mime = next((mime for prefix, mime in types if signature.startswith(prefix)), None)
-            if len(signature) >= 12 and signature[4:8] == b"ftyp":
-                mime = "video/mp4"
-            if not mime or (file.content_type and file.content_type != mime):
-                raise HTTPException(415, "Yalnızca PDF, PNG, JPEG ve MP4 dosyaları destekleniyor.")
-            filename = (file.filename or "dosya").replace("\\", "/").split("/")[-1]
-            filename = "".join(char for char in filename if ord(char) >= 32)[:200] or "dosya"
-            row = m.Attachment(relationship_id=care_id, uploader_id=user.id, filename=filename, mime_type=mime, size=size, storage_key=storage_key)
+            row = m.Attachment(relationship_id=care_id, uploader_id=user.id, **values)
             db.add(row)
             db.flush()
             audit(db, user, row.id, "attachment.created")
             db.commit()
             return out.attachment(row)
         except Exception:
-            path.unlink(missing_ok=True)
+            (storage / values["storage_key"]).unlink(missing_ok=True)
             raise
-        finally:
-            file.file.close()
 
     @app.get("/v1/attachments/{attachment_id}")
     def download(attachment_id: str, user: User, db: Db):

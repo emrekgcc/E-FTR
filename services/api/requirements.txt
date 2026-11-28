@@ -5,4 +5,4 @@ pwdlib[argon2]>=0.3,<0.4
 pydantic[email]>=2.13,<3
 python-multipart>=0.0.20,<1
 tzdata>=2025.2
-
+pillow>=12,<13

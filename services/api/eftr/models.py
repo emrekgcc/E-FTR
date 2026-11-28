@@ -187,3 +187,26 @@ class AuditEntry(Base):
     action: Mapped[str] = mapped_column(String(50))
     created_at: Mapped[str] = mapped_column(String(40), default=timestamp)
 
+
+class ProfilePhoto(Base):
+    __tablename__ = "profile_photos"
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    storage_key: Mapped[str] = mapped_column(String(40), unique=True)
+    updated_at: Mapped[str] = mapped_column(String(40), default=timestamp)
+
+
+class LibraryMedia(Base):
+    __tablename__ = "library_media"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=identifier)
+    clinic_id: Mapped[str] = mapped_column(ForeignKey("clinics.id"), index=True)
+    uploader_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
+    filename: Mapped[str] = mapped_column(String(200))
+    mime_type: Mapped[str] = mapped_column(String(80))
+    size: Mapped[int] = mapped_column(Integer)
+    storage_key: Mapped[str] = mapped_column(String(40), unique=True)
+
+
+class ExerciseMedia(Base):
+    __tablename__ = "exercise_media"
+    exercise_id: Mapped[str] = mapped_column(ForeignKey("exercises.id"), primary_key=True)
+    media_id: Mapped[str] = mapped_column(ForeignKey("library_media.id"))

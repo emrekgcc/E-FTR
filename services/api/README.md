@@ -41,6 +41,11 @@ Testler geçici veritabanlarıyla çalışır. Windows'ta kısıtlı ağ ortamı
 - `private_note` hasta yanıtından sunucuda çıkarılır. `shared_note` ve tanı ilgili hastaya açıktır. Bu görünürlük ilk sürümün ihtiyatlı ürün kararıdır, uzmanla doğrulanmalıdır.
 - Dosyalar yalnızca yetkili indirme uç noktasından okunur. Genel paylaşım URL'si yoktur. PDF, PNG, JPEG ve MP4 için başlık kontrolü ve 25 MB sınırı vardır; bu kontrol zararlı yazılım taraması değildir.
 - Sağlık verisi ve mesaj içerikleri denetim günlüğüne yazılmaz. API yanıtlarına `no-store` eklenir.
+- Profil fotoğrafı yalnızca hesap sahibi ve onaylı takip ilişkisi üzerinden okunur. JPEG/PNG en fazla 5 MB ve 20 megapikseldir; 640 piksele küçültülüp metadata olmadan yeniden kodlanır.
+- Kütüphane görsel/video dosyası hasta dosyasından ayrıdır. Hasta yalnızca kendisine atanmış programın güncel veya tarihsel sürümünde bulunan içeriğe erişebilir. Medya isteği ve Range istekleri aynı yetki kontrolünden geçer.
+- Kendi hareketini kütüphaneye kaydetme işlemi genel ad/açıklama ve medya bağlantısını alır. Hastaya özel set, tekrar ve notu şablona taşımaz. İşlem kimliği tekrar kaydı önler.
+- Giriş denemesi sınırları veritabanında atomik artırılır. Aynı anda gelen denemeler sayacı sıfırlayamaz. Hesap için 15 dakikada 8, kaynak IP için 60 deneme sınırı vardır; gerçek klinik yüküne göre ayrıca değerlendirilmelidir.
+- İstek gövdesi 26 MB ile sınırlandırılır; dosya içeriği ayrıca 25 MB sınırından geçer. Bu sınırlamalar toplam kullanıcı depolama kotası yerine geçmez.
 
 ## Üretimden önce
 

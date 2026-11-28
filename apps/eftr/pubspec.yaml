@@ -1,0 +1,28 @@
+name: eftr
+description: Özel klinikler için hasta ve uzman takip uygulaması.
+publish_to: none
+version: 0.1.0+1
+environment:
+  sdk: ^3.10.1
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  http: ^1.6.0
+  provider: ^6.1.5+1
+  intl: ^0.20.2
+  file_picker: ^13.4.1
+  video_player: ^2.10.1
+  video_player_win:
+    path: ../../packages/video_player_win
+
+
+dev_dependencies:
+  integration_test:
+    sdk: flutter
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+flutter:
+  uses-material-design: true

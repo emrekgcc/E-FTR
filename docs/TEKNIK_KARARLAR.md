@@ -31,3 +31,11 @@ Kimlik doğrulama ilk yerel sürümde Argon2 parolaları ve sunucuda özeti sakl
 Mesaj ve veri yenilemesi ilk istemcide 12 saniyelik kontrollü sorgulama ile yapılır. Bu yaklaşım anlık WebSocket akışı veya çevrimdışı eşitleme olarak tanıtılmayacaktır. Program/geri bildirim sürümü çakışırsa 409 ile yenileme istenir. Ayrıntılar `services/api/README.md` içindedir.
 
 Geçici ürün kararı: muayenede ayrı hasta notu ve özel uzman notu bulunur. Özel not API'nin hasta yanıtına eklenmez. İlk sürümde klinik başına tek uzman sahibi bulunur; ekip yetkilendirmesi sonraki tasarımdır. Her iki karar kullanıcı/alan uzmanıyla tekrar gözden geçirilebilir.
+
+## Medya ve Windows oynatımı
+
+Hasta takibine yüklenen raporlar ile klinik hareket kütüphanesinin dosyaları ayrı kayıtlardır. Bir hastanın dosyası doğrudan başka hastanın programına bağlanmaz. Kütüphane videosu hastaya ancak program ataması üzerinden açılır. Geçmiş program sürümlerinin içerik erişimi korunur.
+
+Android/iOS için Flutter `video_player`, Windows için Media Foundation kullanan `video_player_win` seçilmiştir. Windows paketinin 3.3.2 sürümü, özel HTTP başlıklı akışta URL portunu yok sayıp her bağlantıyı HTTPS/443'e yönlendirmektedir. `packages/video_player_win` içinde kaynak ve BSD lisansı korunarak port ve şema için iki satırlık düzeltme yapılmıştır. Sertifika kontrolü gevşetilmemiştir. Düzeltilmiş yerel paket MP4'ün gerçek Windows oynatım testiyle kontrol edilmiştir. Kaynak, değişiklik ve kaldırma koşulu paketin `EFTR_PATCH.md` dosyasındadır.
+
+İstemci video için herkese açık URL üretmez ve kendi geçici video dosyasını diske yazmaz. Oynatıcı, yetkili API uç noktasına oturum başlığıyla bağlanır. Uygulama kapanınca/ekran değişince oynatıcı bırakılır. Kullanıcının açıkça dosya indirmesi ise seçtiği yerel konuma kaydeder.
