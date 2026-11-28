@@ -12,6 +12,9 @@ import 'person_avatar.dart';
 import 'media_viewer.dart';
 import 'feedback_history.dart';
 import 'care_overview.dart';
+import 'nutrition_plans.dart';
+import 'exercise_diagram.dart';
+import 'web_link.dart';
 
 const completionLabels = {
   'completed': 'Tamamlandı',
@@ -313,8 +316,14 @@ class _CareScreenState extends State<CareScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (care.specialty == 'nutrition')
+          NutritionPlans(care: care, isExpert: isExpert),
         SectionTitle(
-          isExpert ? 'Programlar' : 'Bugünün programı',
+          care.specialty == 'nutrition'
+              ? 'Günlük takip görevleri'
+              : isExpert
+              ? 'Programlar'
+              : 'Bugünün programı',
           subtitle: isExpert ? null : dayLabel(dateOnly(today)),
           action: isExpert
               ? FilledButton.icon(
@@ -495,6 +504,26 @@ class _CareScreenState extends State<CareScreen> {
                               ),
                             ),
                             const SizedBox(height: 6),
+                            if (item['diagram_key'] != null)
+                              Align(
+                                alignment: Alignment.centerLeft,
+                                child: SizedBox(
+                                  width: 360,
+                                  child: ExerciseDiagram(
+                                    movement: item['diagram_key'],
+                                    height: 150,
+                                  ),
+                                ),
+                              ),
+                            if ((item['video_url'] as String? ?? '').isNotEmpty)
+                              Align(
+                                alignment: Alignment.centerLeft,
+                                child: WebLink(
+                                  item['video_url'],
+                                  'YouTube videosu',
+                                  video: true,
+                                ),
+                              ),
                             if (item['media_id'] != null)
                               Align(
                                 alignment: Alignment.centerLeft,

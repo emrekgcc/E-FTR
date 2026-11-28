@@ -52,3 +52,17 @@ Testler geçici veritabanlarıyla çalışır. Windows'ta kısıtlı ağ ortamı
 E-posta doğrulama, parola sıfırlama ve oturum yönetimi ekranları; HTTPS alan adı; yedekleme ve geri yükleme denemesi; veri saklama/silme politikası; mevzuat ve açık rıza incelemesi; dosya taraması; kapasite/rate-limit çalışması; şema göçleri; izleme ve bağımsız güvenlik incelemesi tamamlanmalıdır. SQLite yerel geliştirme içindir; çok kullanıcılı dağıtımda PostgreSQL ve göç planı ayrıca doğrulanacaktır. API şu anda erişilebilir kayıtları tek yanıtta getirir; büyük hasta geçmişi için sayfalama gereklidir.
 
 Okuma konumu `POST /v1/relationships/{id}/seen` isteğindeki `message_id` ile ilerletilir. Kimlik aynı takipteki yüklenmiş bir mesajı göstermelidir. Yeni mesajlar otomatik olarak araya katılmaz; daha eski bir mesajla yapılan istek konumu geriye almaz.
+
+## Besin kütüphanesi ve öğün planları
+
+- `GET /v1/foods?clinic_id=...&q=...&category=...&offset=0&limit=100` genel 500 referans kaydı ve kliniğin kendi besinlerini arar. Yalnızca beslenme kliniğinin uzmanı erişir; sayfa sınırı en fazla 1000'dir.
+- `POST /v1/clinics/{id}/foods` isim, tarif, toplam baz gram ve o grama ait besin değerlerini alır. 100 grama normalleştirir; makrolar zorunlu, enerji/lif isteğe bağlıdır. Enerji verilmezse yaklaşık 4/4/9 hesabı etiketlenir.
+- `GET/POST /v1/clinics/{id}/meal-templates` kliniğe özel listelerdir. Oluştururken hasta notları, enerji bilgisi ve tamamlandı işaretleri taşınmaz.
+- `POST /v1/relationships/{id}/energy-estimate` manuel veya Mifflin–St Jeor girdisini doğrular; klinik uygunluk uzman onayıyla değerlendirilir. Bu istek tek başına planı kaydetmez.
+- `POST /v1/relationships/{id}/nutrition-plans` pazartesi başlangıçlı haftanın planını oluşturur. Aynı takipte aynı hafta yinelenemez.
+- `PUT /v1/nutrition-plans/{id}` `expected_revision` ile yeni sürüm yazar. Planın hafta tarihi değişmez. Yazmalar `Idempotency-Key` ister.
+- `GET /v1/nutrition-plans/{id}/history` atanmış planın değişmez sürümlerini onaylı hasta veya uzman için döndürür. Güncel planlar takip detayının `nutrition_plans` alanındadır.
+
+Günler 0–6; öğün anahtarları `breakfast`, `morning_snack`, `lunch`, `afternoon_snack`, `dinner`, `evening_snack` şeklindedir. Her giriş `food_id`, `grams`, `meal`, `note` alır. Kaynak besin ve makro bilgisi sunucuda çözülür; başka kliniğin özel besini reddedilir. Boş gün tamamlandı sayılamaz. Yedi gün tamamlanmadan haftalık toplam/açık `null` kalır. Hastanın planı okuması ile planı değiştirmesi ayrı yetkilerdir.
+
+Kaynak lisansı, USDA sürümü, Türkiye verisi ayrımı ve denklem sınırları `docs/KUTUPHANE_KAYNAKLARI.md` içindedir. Özel besin, şablon, plan ve sürümler yeni tablolarda saklanır; eski tabloların kolonları değiştirilmez.

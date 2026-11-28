@@ -7,6 +7,9 @@ import '../domain/models.dart';
 import '../state/workspace.dart';
 import 'theme.dart';
 import 'media_viewer.dart';
+import 'exercise_diagram.dart';
+import 'exercise_picker.dart';
+import 'web_link.dart';
 
 class RetryIdentity {
   String? _body;
@@ -113,6 +116,10 @@ class DraftItem {
   DraftItem({
     this.id,
     this.mediaId,
+    this.exerciseId,
+    this.diagramKey,
+    this.sourceUrl = '',
+    String videoUrl = '',
     String name = '',
     String description = '',
     int? sets,
@@ -124,8 +131,11 @@ class DraftItem {
        sets = TextEditingController(text: sets?.toString() ?? ''),
        repetitions = TextEditingController(text: repetitions?.toString() ?? ''),
        duration = TextEditingController(text: duration?.toString() ?? ''),
-       note = TextEditingController(text: note);
+       note = TextEditingController(text: note),
+       video = TextEditingController(text: videoUrl);
   final String? id;
+  final String? exerciseId, diagramKey;
+  final String sourceUrl;
   String? mediaId;
   final libraryRetry = RetryIdentity();
   final TextEditingController name,
@@ -133,7 +143,8 @@ class DraftItem {
       sets,
       repetitions,
       duration,
-      note;
+      note,
+      video;
   Json serialize() => {
     'id': id,
     'name': name.text.trim(),
@@ -143,9 +154,21 @@ class DraftItem {
     'duration_seconds': int.tryParse(duration.text),
     'note': note.text.trim(),
     'media_id': mediaId,
+    'exercise_id': exerciseId,
+    'diagram_key': diagramKey,
+    'source_url': sourceUrl,
+    'video_url': video.text.trim(),
   };
   void dispose() {
-    for (final c in [name, description, sets, repetitions, duration, note]) {
+    for (final c in [
+      name,
+      description,
+      sets,
+      repetitions,
+      duration,
+      note,
+      video,
+    ]) {
       c.dispose();
     }
   }
@@ -178,6 +201,7 @@ class _ProgramEditorState extends State<ProgramEditor> {
   @override
   void initState() {
     super.initState();
+    kind = widget.care.specialty == 'nutrition' ? 'nutrition' : 'exercise';
     final program = widget.program;
     if (program != null) {
       title.text = program.title;
@@ -191,6 +215,10 @@ class _ProgramEditorState extends State<ProgramEditor> {
           DraftItem(
             id: item['id'],
             mediaId: item['media_id'],
+            exerciseId: item['exercise_id'],
+            diagramKey: item['diagram_key'],
+            sourceUrl: item['source_url'] ?? '',
+            videoUrl: item['video_url'] ?? '',
             name: item['name'],
             description: item['description'] ?? '',
             sets: item['sets'],
@@ -227,6 +255,39 @@ class _ProgramEditorState extends State<ProgramEditor> {
         );
       }
     }
+  }
+
+  Future<void> chooseExercises() async {
+    final chosen = await pickExercises(context, library);
+    if (chosen == null || !mounted) return;
+    setState(() {
+      if (items.length == 1 &&
+          items.first.mediaId == null &&
+          [
+            items.first.name,
+            items.first.description,
+            items.first.sets,
+            items.first.repetitions,
+            items.first.duration,
+            items.first.note,
+            items.first.video,
+          ].every((controller) => controller.text.trim().isEmpty)) {
+        items.removeAt(0).dispose();
+      }
+      for (final item in chosen.take(40 - items.length)) {
+        items.add(
+          DraftItem(
+            name: item['name'],
+            description: item['description'],
+            mediaId: item['media_id'],
+            exerciseId: item['id'],
+            diagramKey: item['diagram_key'],
+            sourceUrl: item['source_url'] ?? '',
+            videoUrl: item['video_url'] ?? '',
+          ),
+        );
+      }
+    });
   }
 
   @override
@@ -309,6 +370,7 @@ class _ProgramEditorState extends State<ProgramEditor> {
       'name': item.name.text.trim(),
       'description': item.description.text.trim(),
       'media_id': item.mediaId,
+      'video_url': item.video.text.trim(),
     };
     setState(() {
       uploading = true;
@@ -464,48 +526,13 @@ class _ProgramEditorState extends State<ProgramEditor> {
           ),
           const SizedBox(height: 24),
           if (library.isNotEmpty && kind == 'exercise') ...[
-            DropdownButtonFormField<String>(
-              isExpanded: true,
-              decoration: const InputDecoration(
-                labelText: 'Hazır kütüphaneden ekle',
-              ),
-              items: library
-                  .map(
-                    (entry) => DropdownMenuItem<String>(
-                      value: entry['id'],
-                      child: Text(
-                        entry['name'],
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  )
-                  .toList(),
-              onChanged: (value) {
-                final item = library.firstWhere(
-                  (entry) => entry['id'] == value,
-                );
-                setState(() {
-                  if (items.length == 1 &&
-                      items.first.mediaId == null &&
-                      [
-                        items.first.name,
-                        items.first.description,
-                        items.first.sets,
-                        items.first.repetitions,
-                        items.first.duration,
-                        items.first.note,
-                      ].every((c) => c.text.trim().isEmpty)) {
-                    items.removeAt(0).dispose();
-                  }
-                  items.add(
-                    DraftItem(
-                      name: item['name'],
-                      description: item['description'],
-                      mediaId: item['media_id'],
-                    ),
-                  );
-                });
-              },
+            OutlinedButton.icon(
+              key: const ValueKey('open-exercise-library'),
+              onPressed: uploading || items.length >= 40
+                  ? null
+                  : chooseExercises,
+              icon: const Icon(Icons.grid_view, size: 18),
+              label: const Text('Hareket kütüphanesi'),
             ),
             const SizedBox(height: 20),
           ],
@@ -542,6 +569,17 @@ class _ProgramEditorState extends State<ProgramEditor> {
                         ? 'Görev adını girin.'
                         : null,
                   ),
+                  if (item.diagramKey != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 12, bottom: 12),
+                      child: SizedBox(
+                        width: 330,
+                        child: ExerciseDiagram(
+                          movement: item.diagramKey!,
+                          height: 145,
+                        ),
+                      ),
+                    ),
                   const SizedBox(height: 12),
                   TextFormField(
                     controller: item.description,
@@ -601,6 +639,29 @@ class _ProgramEditorState extends State<ProgramEditor> {
                           : 'Hastaya özel not',
                     ),
                   ),
+                  if (kind == 'exercise') ...[
+                    const SizedBox(height: 14),
+                    TextFormField(
+                      controller: item.video,
+                      decoration: const InputDecoration(
+                        labelText: 'YouTube video bağlantısı / isteğe bağlı',
+                      ),
+                      validator: (value) =>
+                          (value?.isEmpty ?? true) ||
+                              youtubeVideoUrl(value!) != null
+                          ? null
+                          : 'Video kimliği içeren bir HTTPS YouTube bağlantısı girin.',
+                    ),
+                    if (item.video.text.isNotEmpty)
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: WebLink(
+                          item.video.text,
+                          'YouTube videosu',
+                          video: true,
+                        ),
+                      ),
+                  ],
                   const SizedBox(height: 14),
                   if (mediaLibrary.isNotEmpty)
                     DropdownButtonFormField<String>(

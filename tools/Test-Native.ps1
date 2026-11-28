@@ -1,4 +1,4 @@
-﻿param([ValidateRange(0,45)][int]$ReviewSeconds = 0, [switch]$Scenarios)
+﻿param([ValidateRange(0,45)][int]$ReviewSeconds = 0, [switch]$Scenarios, [switch]$Libraries)
 $ErrorActionPreference = 'Stop'
 $repoDirectory = Split-Path -Parent $PSScriptRoot
 $apiDirectory = Join-Path $repoDirectory 'services/api'
@@ -20,7 +20,7 @@ try {
     $env:EFTR_DATABASE_URL = 'sqlite:///' + (Join-Path $testDirectory 'data/eftr.db')
     Push-Location $apiDirectory
     try {
-        $seedCommand = if ($Scenarios) { 'seed-scenarios' } else { 'seed-demo' }
+        $seedCommand = if ($Scenarios -or $Libraries) { 'seed-scenarios' } else { 'seed-demo' }
         & $pythonPath -m eftr.cli $seedCommand --output $accountPath
         if ($LASTEXITCODE -ne 0) { throw 'Bağımsız örnek kurulum başarısız.' }
     } finally { Pop-Location }
@@ -41,7 +41,10 @@ try {
     if (!$healthy) { throw 'Bağımsız test servisi yanıt vermedi.' }
     Push-Location $flutterDirectory
     try {
-        if ($Scenarios) {
+        if ($Libraries) {
+            & flutter test integration_test/libraries_test.dart -d windows "--dart-define=API_BASE_URL=http://127.0.0.1:$port" "--dart-define=DEMO_ACCOUNTS_FILE=$accountPath" "--dart-define=REVIEW_SECONDS=$ReviewSeconds"
+            if ($LASTEXITCODE -ne 0) { throw 'Hareket ve öğün kütüphanesi akışı başarısız.' }
+        } elseif ($Scenarios) {
             & flutter test integration_test/scenarios_test.dart -d windows "--dart-define=API_BASE_URL=http://127.0.0.1:$port" "--dart-define=DEMO_ACCOUNTS_FILE=$accountPath"
             if ($LASTEXITCODE -ne 0) { throw 'Dört hesaplı senaryo testi başarısız.' }
         } else {

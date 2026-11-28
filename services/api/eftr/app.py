@@ -21,10 +21,12 @@ from .photos import photo_routes
 from .media import media_routes
 from .files import store_upload
 from .limits import RequestSizeLimit
+from .nutrition_routes import nutrition_routes
+from .exercise_catalog import builtin_exercises, exercise_reference
 
 
 def create_app(database_url=None, data_directory=None):
-    app = FastAPI(title="E-FTR ortak servis", version="0.1.0")
+    app = FastAPI(title="E-FTR ortak servis", version="0.3.0")
     app.add_middleware(RequestSizeLimit)
     engine, sessions = create_database(database_url)
     Base.metadata.create_all(engine)
@@ -83,6 +85,7 @@ def create_app(database_url=None, data_directory=None):
         return result
 
     Key = Annotated[str | None, Header(alias="Idempotency-Key")]
+    app.include_router(nutrition_routes(database, current_user, mutation))
 
     @app.get("/health")
     def health():
@@ -216,11 +219,14 @@ def create_app(database_url=None, data_directory=None):
     @app.get("/v1/exercises")
     def exercises(clinic_id: str, user: User, db: Db):
         clinic_for_expert(db, user, clinic_id)
-        result = []
+        result = list(builtin_exercises().values())
         for row in db.scalars(select(m.Exercise).where((m.Exercise.clinic_id == clinic_id) | m.Exercise.clinic_id.is_(None))).all():
             value = out.fields(row, "id name description source")
             media = db.get(m.ExerciseMedia, row.id)
             value["media_id"] = media.media_id if media else None
+            resource = db.get(m.ExerciseResource, row.id)
+            value['video_url'] = resource.video_url if resource else ''
+            value['body_region'] = 'Klinik içeriği'
             result.append(value)
         return result
 
@@ -232,12 +238,14 @@ def create_app(database_url=None, data_directory=None):
             if not media or media.clinic_id != data.clinic_id:
                 raise HTTPException(422, "İçerik bu kliniğe ait değil.")
         def save():
-            row = m.Exercise(**data.model_dump(exclude={"media_id"}))
+            row = m.Exercise(**data.model_dump(exclude={"media_id", "video_url"}))
             db.add(row)
             db.flush()
             if data.media_id:
                 db.add(m.ExerciseMedia(exercise_id=row.id, media_id=data.media_id))
-            return {**out.fields(row, "id name description source"), "media_id": data.media_id}
+            if data.video_url:
+                db.add(m.ExerciseResource(exercise_id=row.id, video_url=data.video_url))
+            return {**out.fields(row, "id name description source"), "media_id": data.media_id, 'video_url': data.video_url}
         return mutation(db, user, request, data.model_dump(mode="json"), idempotency_key, save)
 
     def program_values(data):
@@ -248,6 +256,15 @@ def create_app(database_url=None, data_directory=None):
 
     def check_media(db, care, data):
         for item in data.items:
+            if item.exercise_id:
+                reference = exercise_reference(db, care.clinic_id, item.exercise_id)
+                item.diagram_key = reference.get('diagram_key')
+                if not item.video_url:
+                    item.video_url = reference.get('video_url', '')
+                item.source_url = reference.get('source_url', '') if item.video_url == reference.get('video_url', '') else ''
+            else:
+                item.diagram_key = None
+                item.source_url = ''
             if item.media_id:
                 media = db.get(m.LibraryMedia, item.media_id)
                 if not media or media.clinic_id != care.clinic_id:

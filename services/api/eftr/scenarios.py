@@ -8,7 +8,7 @@ from . import models as m
 from .records import program as serialize_program
 from .security import digest, passwords
 
-DATASET = "clinical-workbench-v1"
+DATASET = "clinical-workbench-v2"
 
 
 def seed_scenarios(db):
@@ -156,6 +156,9 @@ def seed_scenarios(db):
         return row
 
     neck = item("Boyun rotasyon çalışması", "Görüşmede gösterilen hareketin uygulama kaydı.", sets=2, repetitions=8, note="Uzmanın muayenede belirlediği sınırlar esas alınır.")
+    from .exercise_catalog import builtin_exercises
+    resource = builtin_exercises()['eftr-neck-rotation']
+    neck.update(exercise_id=resource['id'], video_url=resource['video_url'], diagram_key=resource['diagram_key'], source_url=resource['source_url'])
     shoulder = item("Skapula kontrolü", "Görüşmede gösterilen kontrol çalışmasının kaydı.", sets=2, repetitions=10)
     pause = item("Masa başı mola kaydı", "Gün içindeki çalışma molalarını not edin.", duration_seconds=60)
     previous_neck = {**neck, "name": "Boyun rotasyonu · başlangıç", "sets": 1, "repetitions": 6}
@@ -217,6 +220,7 @@ def seed_scenarios(db):
     ])
     conversation(mert_ftr, physio, mert, [(2, 16, True, "Bugünkü kayda çalışma sonrası notumu ekledim.")])
     conversation(deniz_nutrition, dietitian, deniz, [(2, 14, False, "Öğün günlüğünü bu takip alanına ekledim. Bir sonraki görüşmede kayıtları birlikte inceleyeceğiz.")])
+    seed_meal_plan(db, elif_nutrition, nutrition, dietitian, now)
     return {
         "dataset": DATASET,
         "notice": "Bütün kişiler, ölçümler, programlar ve görüşmeler kurgusaldır. Tedavi önerisi değildir.",
@@ -224,8 +228,50 @@ def seed_scenarios(db):
         "scenarios": [
             {"title": "Fizyoterapi", "summary": "Deniz Yılmaz · 6 muayene · 2 program sürümü · 4 haftalık geri bildirim",
              "accounts": [{**credentials["selin"], "role": "Fizyoterapist"}, {**credentials["deniz"], "role": "Hasta"}]},
-            {"title": "Beslenme takibi", "summary": "Elif Demir · 5 görüşme · 4 ölçüt · vardiyaya göre güncellenmiş program",
+            {"title": "Beslenme takibi", "summary": "Elif Demir · 5 görüşme · 7 günlük öğün planı · 4 ölçüt",
              "accounts": [{**credentials["arda"], "role": "Diyetisyen"}, {**credentials["elif"], "role": "Hasta"}]},
         ],
         "other_accounts": [credentials["mert"], credentials["ece"]],
     }
+
+
+def seed_meal_plan(db, care, clinic, expert, now):
+    from .nutrition import estimate_energy, food_catalog, serialize_plan, snapshot_days
+    from .nutrition_schemas import EnergyInput, NutritionDayInput
+    catalog = food_catalog()[1]
+    # Aynı USDA kaynak satırları uygulamanın kütüphanesinde de bulunur.
+    menu = [
+        ('breakfast', 'usda-173424', 100), ('breakfast', 'usda-172688', 60),
+        ('breakfast', 'usda-168409', 100), ('morning_snack', 'usda-171688', 150),
+        ('morning_snack', 'usda-170567', 20), ('lunch', 'usda-171477', 120),
+        ('lunch', 'usda-170287', 180), ('lunch', 'usda-171413', 10),
+        ('afternoon_snack', 'usda-173944', 120), ('afternoon_snack', 'usda-171265', 200),
+        ('dinner', 'usda-172421', 200), ('dinner', 'usda-168463', 150),
+        ('dinner', 'usda-171284', 150), ('dinner', 'usda-172688', 50),
+        ('evening_snack', 'usda-170187', 20),
+    ]
+    ingredients = [('usda-171284', 150), ('usda-169705', 50), ('usda-173944', 100)]
+    nutrients = {}
+    for field in ('kcal', 'protein_g', 'carbohydrate_g', 'fat_g', 'fiber_g'):
+        values = [catalog[identifier]['nutrients'][field] for identifier, _ in ingredients]
+        nutrients[field] = None if any(value is None for value in values) else round(sum(catalog[identifier]['nutrients'][field] * grams / 100 for identifier, grams in ingredients) / 3, 5)
+    recipe = m.ClinicFood(clinic_id=clinic.id, author_id=expert.id, name='Yoğurtlu yulaf kasesi · örnek tarif', category='Özel ürün ve tarifler',
+        nutrients=nutrients, yield_grams=300, energy_method='recipe_ingredients',
+        recipe='150 g sade tam yağlı yoğurt, 50 g yulaf ve 100 g muzu birleştirin. Örnek tarifin 300 g toplam ağırlığı üzerinden USDA içerik değerleriyle hesaplanmıştır. Kişisel beslenme önerisi değildir.')
+    db.add(recipe)
+    db.flush()
+    days = []
+    for index in range(7):
+        entries = [{'food_id': identifier, 'grams': grams, 'meal': meal} for meal, identifier, grams in menu]
+        if index in {2, 5}:
+            entries = [entry for entry in entries if entry['meal'] != 'breakfast']
+            entries.append({'food_id': recipe.id, 'grams': 300, 'meal': 'breakfast'})
+        days.append(NutritionDayInput(day=index, complete=True, entries=entries))
+    snapshots = snapshot_days(db, clinic.id, days)
+    row = m.NutritionPlan(relationship_id=care.id, title='Örnek haftalık öğün planı',
+        week_start=(now.date() - timedelta(days=now.weekday())).isoformat(), days=snapshots,
+        energy=estimate_energy(EnergyInput(method='manual', maintenance_kcal=2200, note='Kurgusal ürün senaryosu için uzman tarafından girilen örnek değer.')))
+    db.add(row)
+    db.flush()
+    db.add(m.NutritionRevision(plan_id=row.id, revision=1, content=serialize_plan(row)))
+    db.add(m.MealTemplate(clinic_id=clinic.id, author_id=expert.id, title='Örnek temel öğün listesi', days=snapshot_days(db, clinic.id, days, template=True)))

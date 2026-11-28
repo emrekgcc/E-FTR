@@ -39,3 +39,17 @@ Hasta takibine yüklenen raporlar ile klinik hareket kütüphanesinin dosyaları
 Android/iOS için Flutter `video_player`, Windows için Media Foundation kullanan `video_player_win` seçilmiştir. Windows paketinin 3.3.2 sürümü, özel HTTP başlıklı akışta URL portunu yok sayıp her bağlantıyı HTTPS/443'e yönlendirmektedir. `packages/video_player_win` içinde kaynak ve BSD lisansı korunarak port ve şema için iki satırlık düzeltme yapılmıştır. Sertifika kontrolü gevşetilmemiştir. Düzeltilmiş yerel paket MP4'ün gerçek Windows oynatım testiyle kontrol edilmiştir. Kaynak, değişiklik ve kaldırma koşulu paketin `EFTR_PATCH.md` dosyasındadır.
 
 İstemci video için herkese açık URL üretmez ve kendi geçici video dosyasını diske yazmaz. Oynatıcı, yetkili API uç noktasına oturum başlığıyla bağlanır. Uygulama kapanınca/ekran değişince oynatıcı bırakılır. Kullanıcının açıkça dosya indirmesi ise seçtiği yerel konuma kaydeder.
+
+## 28 Kasım 2026 - Kütüphaneler ve beslenme planları
+
+Referans besin ve hareket katalogları sürümlü JSON olarak API kaynaklarıyla dağıtılır; uygulama kullanılırken USDA veya başka bir besin servisine hasta bilgisi gönderilmez. Besinlerin ham kaynağı ve yeniden üretim işlemi `KUTUPHANE_KAYNAKLARI.md` içindedir. Kullanıcı YouTube bağlantısına basarsa dış tarayıcıya geçer; videolar API'ye indirilmez. URL açma için `url_launcher` 6.3.2 kilitli bağımlılığı eklenmiştir.
+
+Mevcut veritabanı tablolarına kolon eklemek yerine `ExerciseResource`, `ClinicFood`, `NutritionPlan`, `NutritionRevision` ve `MealTemplate` tabloları eklenmiştir. Eski program, medya, muayene ve geri bildirim kayıtları korunur. Genel üretim göç sistemi ihtiyacı devam eder.
+
+Beslenme planında takip ilişkisi ve pazartesi tarihi birlikte benzersizdir. Değişiklikler beklenen sürüm ve atomik idempotans anahtarıyla yazılır. Her sürüm, besinin kaynak açıklamasını ve besin değerlerini anlık görüntü olarak saklar. Böylece yeni referans katalog eski planın makrolarını değiştirmez. Hesap sunucuda da yapılır; istemci toplamları yetkili kabul edilmez. Eksik değer `null` olarak korunur.
+
+Klinik ürün/tarifleri ve hazır listeleri yalnızca o kliniğin uzmanı okuyup oluşturabilir. Hastalar yalnızca onaylı takiplerine atanmış planı ve sürüm geçmişini okur. Şablona hasta notu, enerji ihtiyacı veya tamamlandı işareti aktarılmaz. Başka kliniğin özel besin/hareket kimliğiyle atama sunucuda reddedilir. Egzersizin çizim ve kaynak kimliği de istemciden güvenilir sayılmaz; sunucu seçilen kayıtla eşleştirir.
+
+Enerji tahmini ayrı girdidir; manuel uzman değeri veya uygun yetişkinde gerekli bilgileri tamamlanmış denklem hesabı alınır. Cinsiyet, yaş ve aktivite bilgisi çıkarımla doldurulmaz. Yedi gün tamamlanmadan haftalık enerji açığı üretilmez. Hesaplama otomatik tedavi/kalori önerisi veya kilo kaybı tahmini olarak sunulmaz.
+
+`clinical-workbench-v2` örnek ortamında yedi günlük plan, klinik tarif ve hazır liste bulunur. Eski v1 ve günlük geliştirme veritabanı değiştirilmez. Pencere kapanışındaki metin alanı yaşam döngüsü için ayrı StatefulWidget ve regresyon testi kullanılmıştır.

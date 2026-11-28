@@ -256,9 +256,38 @@ def test_custom_exercise_library_keeps_content_without_patient_parameters(contex
     assert first.status_code == 201
     assert post(client, "/v1/exercises", body, auth["expert"], key).json()["id"] == first.json()["id"]
     library = client.get(f"/v1/exercises?clinic_id={codes[0]['clinic_id']}", headers=auth["expert"]).json()
-    assert len(library) == 1
-    assert "sets" not in library[0] and "note" not in library[0]
+    custom = [entry for entry in library if entry['id'] == first.json()['id']]
+    assert len(custom) == 1
+    assert "sets" not in custom[0] and "note" not in custom[0]
     assert post(client, "/v1/exercises", body, auth["other"]).status_code == 404
+
+
+def test_exercise_resources_are_validated_scoped_and_versioned(context):
+    client, _, auth, codes = context
+    care = approved(context)
+    body = program_body()
+    body['items'] = [{'name': 'Boyun rotasyonu', 'exercise_id': 'eftr-neck-rotation', 'diagram_key': 'untrusted', 'source_url': 'https://invalid.example/'}]
+    created = post(client, f'/v1/relationships/{care}/programs', body, auth['expert'])
+    assert created.status_code == 201, created.text
+    program = created.json()
+    item = program['items'][0]
+    assert item['diagram_key'] == 'neck_rotation'
+    assert item['video_url'] == 'https://www.youtube.com/watch?v=bDx2vHLjtWI'
+    assert item['source_url'].startswith('https://www.southwest-burncare-network.nhs.uk/')
+    invalid = {**body, 'items': [{'name': 'Hareket', 'video_url': 'https://youtube.com.evil.example/watch?v=bDx2vHLjtWI'}]}
+    assert post(client, f'/v1/relationships/{care}/programs', invalid, auth['expert']).status_code == 422
+    custom = post(client, '/v1/exercises', {'clinic_id': codes[0]['clinic_id'], 'name': 'Özel hareket', 'description': 'Örnek açıklama', 'video_url': 'https://youtu.be/24Qy51fu-TU'}, auth['expert'])
+    assert custom.status_code == 201
+    assert custom.json()['video_url'] == 'https://www.youtube.com/watch?v=24Qy51fu-TU'
+    other_care = client.post('/v1/relationships/join', json={'code': codes[1]['join_code']}, headers=auth['patient']).json()['id']
+    assert client.post(f'/v1/relationships/{other_care}/decision', json={'decision': 'approved'}, headers=auth['other']).status_code == 200
+    foreign = {**body, 'items': [{'name': 'Yetkisiz hareket', 'exercise_id': custom.json()['id']}]}
+    assert post(client, f'/v1/relationships/{other_care}/programs', foreign, auth['other']).status_code == 422
+    revised = {**body, 'expected_revision': 1, 'items': [{**item, 'video_url': 'https://www.youtube.com/watch?v=24Qy51fu-TU'}]}
+    assert client.put(f'/v1/programs/{program["id"]}', json=revised, headers={**auth['expert'], 'Idempotency-Key': str(uuid4())}).status_code == 200
+    detail = client.get(f'/v1/relationships/{care}', headers=auth['patient']).json()
+    saved = next(row for row in detail['programs'] if row['id'] == program['id'])
+    assert saved['history'][0]['items'][0]['video_url'] == 'https://www.youtube.com/watch?v=bDx2vHLjtWI'
 
 
 def test_read_receipt_does_not_acknowledge_messages_outside_loaded_snapshot(context):

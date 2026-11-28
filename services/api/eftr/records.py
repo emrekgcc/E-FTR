@@ -57,6 +57,7 @@ def relationship(db, care, user):
         result["active_program_count"] = db.scalar(select(func.count()).select_from(m.Program).where(
             m.Program.relationship_id == care.id, m.Program.active.is_(True),
         ))
+        result['nutrition_plan_count'] = db.scalar(select(func.count()).select_from(m.NutritionPlan).where(m.NutritionPlan.relationship_id == care.id))
         for role, person in (("patient", patient), ("expert", expert)):
             photo = db.get(m.ProfilePhoto, person.id)
             result[role + "_photo_version"] = photo.updated_at if photo else None
@@ -81,4 +82,6 @@ def detail(db, care, user):
         messages=[message(row) for row in rows(m.Message, m.Message.created_at)],
         attachments=[attachment(row) for row in rows(m.Attachment)],
     )
+    from .nutrition import plans_for_care
+    result['nutrition_plans'] = plans_for_care(db, care.id)
     return result

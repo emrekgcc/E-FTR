@@ -14,6 +14,9 @@ Uygulamayı Flutter ve Dart ile geliştirdim. Mobil ve masaüstü uygulamaların
 - Klinik koduyla katılım isteği göndermeyi ekledim. İsteği kabul etme veya reddetme kararını uzmana bıraktım.
 - Aynı hastanın farklı kliniklerdeki takip alanlarını ayrı tuttum.
 - Uzmanın hazır hareketlerden veya kendi eklediği görsel ve MP4’lerden program hazırlamasını sağladım.
+- 14 tane 2D hareket şeması hazırladım. İsim veya bölgeye göre arama, birden fazla hareket seçme ve sürükleyerek ekleme kısmını yaptım. Hazır hareketlere NHS kaynak sayfalarındaki YouTube bağlantılarını ekledim.
+- USDA verisinden seçtiğim 500 besini kütüphaneye ekledim. Gram veya porsiyonla öğün hazırlama, yedi günlük plan ve hazır liste kaydetme kısmını yaptım. Günlük enerji ve makroları planda gösterdim.
+- Uzmanın kendi ürününü veya tarifini besin değerleriyle ekleyebilmesini sağladım. Enerji ihtiyacı girilmiş ve haftanın tamamı planlanmışsa tahmini enerji farkını da hesaplattım.
 - Egzersiz ve beslenme görevlerini ekledim. Set, tekrar, süre, gün ve açıklama alanlarını hastaya göre düzenlenebilir yaptım.
 - Programın önceki sürümlerini ve tarihli hasta geri bildirimlerini sakladım. Ağrı için 0–10 seçimini ekledim; hasta değer girmemişse bunu sıfır saymadım.
 - Muayene ölçümlerine bölge, taraf, birim, yöntem ve cihaz bilgilerini ekledim. Eski ölçümlerin grafik üzerinden karşılaştırılmasını sağladım.
@@ -28,10 +31,10 @@ Uygulama açıkken verileri 12 saniyede bir yenilettim; elle yenileme düğmesi 
 Denemeyi kolaylaştırmak için köke **`EFTR-Demo.cmd`** dosyasını ekledim. Kurulum ve Windows derlemesi hazırsa bu dosyayı açmak yeterli. FTR ve beslenme örneklerini ayrı servis ve veritabanında çalıştırdım. Açılışta Selin Aydın, Deniz Yılmaz, Arda Ergin veya Elif Demir hesabı seçilebiliyor. Parola kopyalamaya gerek bırakmadım; üstteki hesap değiştirme düğmesiyle diğer hesaba geçilebiliyor.
 
 - FTR örneğinde Deniz için altı muayene, hareket açıklığı ve ağrı ölçümleri hazırladım. İki program sürümü, dört haftalık tamamlandı/kısmen/yapılamadı kayıtları ve mesajlar ekledim. Uzman hesabına ikinci hasta olarak Mert’i, bekleyen katılım isteği olarak da Ece’yi koydum.
-- Beslenme: Elif için beş görüşme, kilo/yağ oranı/kas kütlesi/bel çevresi, vardiyaya göre güncellenen görevler ve öğün geri bildirimleri. Deniz'in ayrı beslenme takibi klinikler arasındaki ayrımı gösterir.
+- Beslenme örneğinde Elif için beş görüşme, kilo, yağ oranı, kas kütlesi ve bel çevresi ölçümleri girdim. Yedi günlük öğün planı, örnek tarif, hazır liste ve geri bildirimler ekledim. Kliniklerin ayrımını denemek için Deniz’e ayrıca bir beslenme takibi açtım.
 - Örneklerdeki bütün kişileri ve kayıtları kurmaca olarak hazırladım. Bunlar tedavi veya beslenme önerisi değil. Eksik değerleri, ağrı 0 kaydını ve eski program sürümlerini de denemelere dahil ettim.
 
-Örnek ortam `.local/scenarios/clinical-workbench-v1` altında tutulur; deneme sırasında yaptığınız değişiklikler sonraki açılışta kalır. Hesap dosyaları ve rastgele parolalar GitHub'a veya uygulama paketine eklenmez. Başlatıcı her açılışta boş bir yerel port kullanır, yalnızca kendi servisini kapatır ve günlük geliştirme veritabanına dokunmaz.
+Yeni örnekleri `.local/scenarios/clinical-workbench-v2` klasörüne aldım. Deneme sırasında yapılan değişiklikler sonraki açılışta da kalıyor. Eski `clinical-workbench-v1` klasörünü ve kayıtlarını silmedim. Hesap dosyalarını ve rastgele parolaları GitHub’a ya da uygulama paketine koymadım. Başlatıcıya boş bir yerel port seçtirdim; yalnızca kendi açtığı servisi kapatmasını sağladım. Günlük kullandığım geliştirme veritabanını ayrı tuttum.
 
 Eski hesaplarla giriş yapabilmek için **`EFTR-Baslat.cmd`** dosyasını da bıraktım. Bu dosya `services/api/data` ortamını açıyor. Eski örnek hesapların erişim bilgileri `.local/demo-accounts.json` içinde.
 
@@ -75,7 +78,7 @@ GitHub Actions’a API testlerini, Flutter analizini, arayüz testlerini ve Wind
 
 Şu an yerel geliştirme ve deneme sürümü üzerinde çalışıyorum. Gerçek hasta verisiyle klinikte kullanıma hazır hâle getirmedim. E-posta doğrulama, parola sıfırlama, güvenli sunucu kurulumu, kalıcı güvenli oturum, veritabanı sürüm geçişleri ve yedekleme/geri yükleme işleri duruyor. Veri saklama-silme kurallarını ve bağımsız güvenlik incelemesini de tamamlamam gerekiyor. Yerel veritabanını ve dosyaları uygulama içinde disk üzerinde şifrelemedim. Klinik şablonların ve not görünürlüğünün de alan uzmanı tarafından kontrol edilmesi gerekiyor.
 
-İlk uygulamada klinik başına bir uzman sahibi vardır. Çok uzmanlı klinik ekipleri, tedavi grupları/duyurular, grup atamaları, eski verilerin kontrollü aktarımı, ayrıntılı beslenme planı şablonları, çevrimdışı kuyruk, push bildirimleri ve sona erdirilen takiplerin yetkileri sonraki çalışmalardır. Önceki belgelerdeki Firebase/web planı bu yeni native uygulamada kullanılmamıştır.
+İlk sürümde her kliniği bir uzman hesabına bağladım. Birden fazla uzmanla klinik yönetimi, tedavi grupları, duyurular, grup ataması, eski kayıtların kontrollü aktarımı, çevrimdışı kuyruk, push bildirimleri ve biten takiplerin yetkileri sonraki işlerim arasında. Önceki belgelerde geçen Firebase/web planını bu yeni uygulamada kullanmadım.
 
 Bu bilgisayarda Android SDK lisanslarını henüz tamamlamadım. iOS derlemesi için macOS ve Xcode gerekiyor. Dosya seçici nedeniyle alt sınırı iOS 14 yaptım. Windows’ta MP4 oynatımı sistemin codec desteğine bağlı; uygulamaya otomatik codec kurma işlemi eklemedim.
 
@@ -85,6 +88,7 @@ Bu bilgisayarda Android SDK lisanslarını henüz tamamlamadım. iOS derlemesi i
 - [Arayüz akışları](docs/ARAYUZ_AKISLARI.md)
 - [Veri ve yetkiler](docs/VERI_VE_YETKILER.md)
 - [Teknik kararlar](docs/TEKNIK_KARARLAR.md)
+- [Besin ve hareket kaynakları](docs/KUTUPHANE_KAYNAKLARI.md)
 - [Geliştirme planı](docs/GELISTIRME_PLANI.md)
 - [Çalışma kaydı](docs/CALISMA_KAYDI.md)
 - [Önceki arayüz Word belgesi](docs/E_FTR_Kullanici_Arayuzu_ve_Istemci_Tarafi_Dokumani.docx)
@@ -96,3 +100,15 @@ Güncellemelerde yaptığım işi kontrol edip çalışma kaydına ekliyorum. Co
 Depo kökünde `tools/Test-Native.ps1` çalıştırılır. Python API ortamı, Flutter, Windows derleme araçları ve ffmpeg gerekir. Araç `.local/qa` altında ayrı bir veritabanı, rastgele hesaplar ve yalnızca renk desenlerinden oluşan teknik video oluşturur. Ayrı yerel portta kendi servisini açar, iki Windows testini sırayla çalıştırır ve kendi servisini kapatır. Günlük örnek veritabanına bağlanmaz. Test dosyaları Git'e eklenmez. Grafik ve form yerleşimleri `flutter test` ile ayrıca kontrol edilir.
 
 `tools/Test-Native.ps1 -Scenarios` dört demo kimliğiyle gerçek Windows arayüzünde hesap değiştirme, klinik ayrımı, özel not görünürlüğü ve beslenme geri bildirimi kaydetme akışını ayrı bir ortamda dener.
+
+`tools/Test-Native.ps1 -Libraries` besini öğüne sürükleme, plan güncelleme, hazır liste kaydetme, hastanın planı okuması ve FTR hareketi atama akışını ayrı veritabanında dener.
+
+## Kütüphaneleri kullanma
+
+Selin hesabında Deniz → Programlar → Program hazırla → Hareket kütüphanesi yolunu izleyin. Hareketleri seçin veya seçilenler alanına sürükleyin; programa ekledikten sonra set, tekrar, gün ve hasta açıklamasını düzenleyin. Kaynak video kullanıcının isteğiyle dış tarayıcıda açılır; videolar yeniden barındırılmaz. Çizimler özgün şemalardır; klinik teknik doğrulamasının yerine geçmez.
+
+Arda hesabında Elif → Programlar → Düzenle yolunu izleyin. Yeni hafta için Öğün planı hazırla kullanılır. Soldaki aramadan besin seçin; masaüstünde öğüne sürükleyin veya + düğmesine basın. Telefonda öğünün + düğmesi kütüphaneyi açar. Gram/porsiyon değişince enerji, protein, karbonhidrat, yağ ve lif yeniden hesaplanır. Günler kopyalanabilir; Liste olarak kaydet ve Hazır liste yükle ile klinik şablonları kullanılır. Ürün / tarif ekle alanında besin değerlerinin hangi toplam gram ağırlığına ait olduğu belirtilir; sistem 100 grama çevirir.
+
+500 besini USDA FoodData Central SR Legacy verisinden seçip Türkçe aranabilir hâle getirdim. Bunları Türkiye’de yapılmış laboratuvar analizi veya TürKomp verisi olarak kullanmadım. Her besinde özgün açıklamayı, çiğ/pişmiş ayrımını, kaynak kimliğini ve sürümünü sakladım. Türk yemeklerinin tarif değerlerini uzman ayrıca girebiliyor. Kaynakta lif değeri yoksa sıfır yazmadım. Ayrıntıları [kaynak belgesinde](docs/KUTUPHANE_KAYNAKLARI.md) anlattım.
+
+Enerji ihtiyacını uzmanın girebileceği şekilde hazırladım. Uygun yetişkinler için Mifflin–St Jeor denklemi ve seçilen aktivite katsayısıyla tahmin seçeneği de ekledim; yalnızca boy ve kiloyu yeterli saymadım. Haftalık açığı, uzman yedi günün tamamını planlandı olarak işaretlediğinde gösterdim. Bu hesap planlanan alımın tahmini dengesi; gerçek tüketim veya kesin kilo kaybı değil.

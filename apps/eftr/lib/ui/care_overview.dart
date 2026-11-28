@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../domain/models.dart';
 import 'feedback_history.dart';
 import 'measurement_chart.dart';
+import 'nutrition_forms.dart';
 import 'theme.dart';
 
 class CareOverview extends StatelessWidget {
@@ -73,7 +74,9 @@ class CareOverview extends StatelessWidget {
             final wide = size.maxWidth >= 720;
             final sections = [
               _visit(context, latest),
-              _programs(context, programs),
+              care.specialty == 'nutrition' && care.nutritionPlans.isNotEmpty
+                  ? _mealPlan(context)
+                  : _programs(context, programs),
             ];
             return Wrap(
               spacing: 18,
@@ -320,6 +323,55 @@ class CareOverview extends StatelessWidget {
       ],
     ),
   );
+
+  Widget _mealPlan(BuildContext context) {
+    final today = DateUtils.dateOnly(DateTime.now());
+    final plan =
+        care.nutritionPlans.where((plan) {
+          final start = DateTime.parse(plan['week_start']);
+          return !today.isBefore(start) && today.difference(start).inDays < 7;
+        }).firstOrNull ??
+        care.nutritionPlans.first;
+    final index = today
+        .difference(DateTime.parse(plan['week_start']))
+        .inDays
+        .clamp(0, 6);
+    final summary = records(
+      plan['summary']['days'],
+    ).where((entry) => entry['day'] == index).firstOrNull;
+    return Panel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SectionTitle(
+            'Öğün planı',
+            action: TextButton(onPressed: onPrograms, child: const Text('Aç')),
+          ),
+          const SizedBox(height: 16),
+          Text(
+            plan['title'],
+            style: const TextStyle(fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            '${dayLabel(plan['week_start'])} haftası · Sürüm ${plan['revision']}',
+            style: const TextStyle(color: muted, fontSize: 12),
+          ),
+          const SizedBox(height: 18),
+          if (summary != null)
+            NutrientStrip(
+              Map<String, dynamic>.from(summary['totals']),
+              compact: true,
+            ),
+          const SizedBox(height: 14),
+          Text(
+            '${plan['summary']['complete_days']}/7 gün planlandı',
+            style: const TextStyle(color: muted, fontSize: 12),
+          ),
+        ],
+      ),
+    );
+  }
 
   Widget _programs(BuildContext context, List<Program> programs) => Panel(
     child: Column(

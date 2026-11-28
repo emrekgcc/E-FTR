@@ -1,0 +1,319 @@
+pattern	name
+^Egg, whole	Yumurta
+^Egg, white	Yumurta beyazı
+^Egg, yolk	Yumurta sarısı
+^Egg, duck	Ördek yumurtası
+^Egg, quail	Bıldırcın yumurtası
+^Yogurt, Greek, plain	Süzme yoğurt tipi, sade
+^Yogurt, plain	Yoğurt, sade
+^Yogurt, fruit	Meyveli yoğurt
+^Milk, whole	Süt, tam yağlı
+^Milk, reduced fat	Süt, az yağlı
+^Milk, lowfat	Süt, düşük yağlı
+^Milk, nonfat	Süt, yağsız
+^Milk, dry	Süt tozu
+^Milk, buttermilk	Yayık altı sütü
+^Milk, goat	Keçi sütü
+^Milk, sheep	Koyun sütü
+^Milk, canned	Süt, konserve
+^Kefir	Kefir
+^Cheese, feta	Feta peyniri
+^Cheese, cottage	Cottage peyniri
+^Cheese, ricotta	Ricotta peyniri
+^Cheese, mozzarella	Mozzarella
+^Cheese, cheddar	Cheddar peyniri
+^Cheese, cream	Krem peynir
+^Cheese, parmesan	Parmesan peyniri
+^Cheese, swiss	İsviçre tipi peynir
+^Cheese, goat	Keçi peyniri
+^Cheese, blue	Küflü peynir
+^Cream, fluid	Krema
+^Sour cream	Ekşi krema
+^Butter, without salt	Tereyağı, tuzsuz
+^Butter, salted	Tereyağı, tuzlu
+^Oil, olive	Zeytinyağı
+^Oil, sunflower	Ayçiçek yağı
+^Oil, canola	Kanola yağı
+^Oil, corn	Mısırözü yağı
+^Oil, sesame	Susam yağı
+^Oil, soybean	Soya yağı
+^Oil, coconut	Hindistan cevizi yağı
+^Oil, walnut	Ceviz yağı
+^Oil, flaxseed	Keten tohumu yağı
+^Oil, avocado	Avokado yağı
+^Margarine	Margarin
+^Chicken, broilers or fryers, breast, meat only	Tavuk göğsü, derisiz
+^Chicken, broilers or fryers, thigh, meat only	Tavuk üst but, derisiz
+^Chicken, broilers or fryers, drumstick, meat only	Tavuk baget, derisiz
+^Chicken, broilers or fryers, wing, meat and skin	Tavuk kanat, derili
+^Chicken, broilers or fryers, breast, meat and skin	Tavuk göğsü, derili
+^Chicken, broilers or fryers, leg, meat only	Tavuk but, derisiz
+^Chicken, liver	Tavuk ciğeri
+^Chicken, heart	Tavuk yüreği
+^Chicken, gizzard	Tavuk taşlığı
+^Turkey, whole, breast, meat only	Hindi göğsü, derisiz
+^Turkey, retail parts, breast, meat only	Hindi göğüs eti
+^Turkey, ground	Hindi kıyması
+^Turkey, whole, leg, meat only	Hindi but, derisiz
+^Turkey, all classes, breast, meat only	Hindi göğsü
+^Duck, domesticated, meat only	Ördek eti, derisiz
+^Goose, domesticated, meat only	Kaz eti, derisiz
+^Beef, ground, 95% lean	Dana kıyma, yüzde 95 yağsız
+^Beef, ground, 90% lean	Dana kıyma, yüzde 90 yağsız
+^Beef, ground, 85% lean	Dana kıyma, yüzde 85 yağsız
+^Beef, ground, 80% lean	Dana kıyma, yüzde 80 yağsız
+^Beef, variety meats and by-products, liver	Dana ciğeri
+^Beef, variety meats and by-products, heart	Dana yüreği
+^Beef, variety meats and by-products, kidney	Dana böbreği
+^Beef, variety meats and by-products, tongue	Dana dili
+^Beef, top sirloin	Dana üst kontrfile
+^Beef, tenderloin	Dana bonfile
+^Beef, round, eye of round	Dana nuar
+^Beef, chuck	Dana kol eti
+^Veal, leg	Dana süt eti, but
+^Veal, loin	Dana süt eti, sırt
+^Lamb, domestic, leg	Kuzu but
+^Lamb, domestic, shoulder	Kuzu kol
+^Lamb, domestic, loin	Kuzu sırt
+^Lamb, variety meats and by-products, liver	Kuzu ciğeri
+^Game meat, rabbit	Tavşan eti
+^Fish, tuna, light	Ton balığı, açık renk etli
+^Fish, tuna, white	Ton balığı, beyaz etli
+^Fish, tuna, yellowfin	Sarı yüzgeçli ton balığı
+^Fish, salmon, Atlantic	Atlantik somonu
+^Fish, salmon, pink	Pembe somon
+^Fish, salmon, sockeye	Kırmızı somon
+^Fish, sardine	Sardalya
+^Fish, mackerel, Atlantic	Atlantik uskumrusu
+^Fish, mackerel, king	Kral uskumru
+^Fish, anchovy	Hamsi
+^Fish, trout	Alabalık
+^Fish, sea bass	Levrek türü
+^Fish, bass, striped	Çizgili levrek
+^Fish, cod, Atlantic	Atlantik morinası
+^Fish, cod, Pacific	Pasifik morinası
+^Fish, haddock	Mezgit türü
+^Fish, whiting	Mezgit
+^Fish, mullet	Kefal
+^Fish, herring, Atlantic	Atlantik ringası
+^Fish, halibut	Halibut
+^Fish, tilapia	Tilapya
+^Crustaceans, shrimp	Karides
+^Crustaceans, crab	Yengeç
+^Mollusks, mussel	Midye
+^Mollusks, oyster	İstiridye
+^Mollusks, squid	Kalamar
+^Mollusks, octopus	Ahtapot
+^Lentils	Mercimek
+^Chickpeas	Nohut
+^Beans, white	Beyaz kuru fasulye
+^Beans, kidney, red	Kırmızı barbunya
+^Beans, kidney	Barbunya türü
+^Beans, black	Siyah fasulye
+^Beans, pinto	Pinto fasulyesi
+^Beans, navy	Küçük beyaz fasulye
+^Beans, mung	Maş fasulyesi
+^Beans, lima	Lima fasulyesi
+^Broadbeans	Bakla
+^Soybeans	Soya fasulyesi
+^Edamame	Edamame
+^Peas, split	Kuru bezelye
+^Peas, green	Bezelye
+^Peanuts, all types	Yer fıstığı
+^Peanut butter	Yer fıstığı ezmesi
+^Tofu	Tofu
+^Tempeh	Tempeh
+^Hummus	Humus
+^Falafel	Falafel
+^Bulgur	Bulgur
+^Rice, white, long-grain	Beyaz uzun taneli pirinç
+^Rice, white, medium-grain	Beyaz orta taneli pirinç
+^Rice, white, short-grain	Beyaz kısa taneli pirinç
+^Rice, brown, long-grain	Esmer uzun taneli pirinç
+^Rice, brown, medium-grain	Esmer orta taneli pirinç
+^Rice, wild	Yabani pirinç
+^Oats	Yulaf
+^Oat bran	Yulaf kepeği
+^Oat flour	Yulaf unu
+^Barley, pearled	Arpa, kabuksuz
+^Barley, hulled	Arpa
+^Quinoa	Kinoa
+^Buckwheat groats	Karabuğday tanesi
+^Buckwheat flour	Karabuğday unu
+^Buckwheat	Karabuğday
+^Millet	Darı
+^Couscous	Kuskus
+^Amaranth grain	Amarant
+^Wheat, durum	Durum buğdayı
+^Wheat, soft	Yumuşak buğday
+^Wheat bran	Buğday kepeği
+^Wheat germ	Buğday ruşeymi
+^Wheat flour, whole-grain	Tam buğday unu
+^Wheat flour, white	Beyaz buğday unu
+^Corn flour, whole-grain	Tam mısır unu
+^Cornmeal	Mısır irmiği
+^Semolina	İrmik
+^Spaghetti, whole-wheat	Tam buğday spagetti
+^Spaghetti, cooked	Spagetti, pişmiş
+^Spaghetti, dry	Spagetti, kuru
+^Macaroni, cooked	Makarna, pişmiş
+^Macaroni, dry	Makarna, kuru
+^Noodles, egg	Yumurtalı erişte
+^Bread, whole-wheat	Tam buğday ekmeği
+^Bread, rye	Çavdar ekmeği
+^Bread, white	Beyaz ekmek
+^Bread, pita	Pita ekmeği
+^Bread, multi-grain	Çok tahıllı ekmek
+^Bread crumbs	Ekmek kırıntısı
+^Nuts, almonds	Badem
+^Nuts, walnuts	Ceviz
+^Nuts, hazelnuts	Fındık
+^Nuts, pistachio	Antep fıstığı
+^Nuts, cashew	Kaju
+^Nuts, pine nuts	Çam fıstığı
+^Nuts, pecans	Pekan cevizi
+^Nuts, brazilnuts	Brezilya cevizi
+^Nuts, macadamia	Makademya
+^Nuts, coconut	Hindistan cevizi
+^Nuts, chestnuts	Kestane
+^Seeds, sesame butter, tahini	Tahin
+^Seeds, sesame seeds	Susam
+^Seeds, flaxseed	Keten tohumu
+^Seeds, chia	Chia tohumu
+^Seeds, pumpkin and squash	Kabak çekirdeği
+^Seeds, sunflower seed	Ay çekirdeği
+^Seeds, poppy seed	Haşhaş tohumu
+^Tomatoes	Domates
+^Tomato products	Domates ürünü
+^Cucumber	Salatalık
+^Lettuce	Marul
+^Spinach	Ispanak
+^Broccoli	Brokoli
+^Cauliflower	Karnabahar
+^Cabbage, red	Kırmızı lahana
+^Cabbage, chinese	Çin lahanası
+^Cabbage	Lahana
+^Brussels sprouts	Brüksel lahanası
+^Kale	Kara lahana türü
+^Chard, swiss	Pazı
+^Arugula	Roka
+^Watercress	Su teresi
+^Parsley	Maydanoz
+^Dill weed	Dereotu
+^Mint	Nane
+^Basil	Fesleğen
+^Coriander	Kişniş
+^Celery	Kereviz sapı
+^Celeriac	Kereviz kökü
+^Carrots	Havuç
+^Beets	Pancar
+^Radishes	Turp
+^Turnips	Şalgam
+^Parsnips	Yabani havuç
+^Potatoes	Patates
+^Sweet potato	Tatlı patates
+^Onions, spring	Taze soğan
+^Onions	Soğan
+^Garlic	Sarımsak
+^Leeks	Pırasa
+^Peppers, sweet, red	Kırmızı tatlı biber
+^Peppers, sweet, green	Yeşil tatlı biber
+^Peppers, sweet, yellow	Sarı tatlı biber
+^Peppers, hot chili	Acı biber
+^Eggplant	Patlıcan
+^Squash, summer, zucchini	Kabak
+^Squash, winter	Kış kabağı
+^Pumpkin	Bal kabağı
+^Okra	Bamya
+^Artichokes	Enginar
+^Asparagus	Kuşkonmaz
+^Beans, snap, green	Yeşil taze fasulye
+^Beans, snap, yellow	Sarı taze fasulye
+^Corn, sweet	Tatlı mısır
+^Mushrooms, white	Beyaz kültür mantarı
+^Mushrooms, brown	Kahverengi mantar
+^Mushrooms, portabella	Portobello mantarı
+^Mushrooms, shiitake	Şiitake mantarı
+^Mushrooms, oyster	İstiridye mantarı
+^Mushrooms, chanterelle	Sarıkız mantarı
+^Apples	Elma
+^Pears	Armut
+^Bananas	Muz
+^Oranges	Portakal
+^Tangerines	Mandalina
+^Clementines	Klementin
+^Grapefruit	Greyfurt
+^Lemons	Limon
+^Limes	Misket limonu
+^Grapes	Üzüm
+^Strawberries	Çilek
+^Cherries, sweet	Kiraz
+^Cherries, sour	Vişne
+^Peaches	Şeftali
+^Nectarines	Nektarin
+^Apricots	Kayısı
+^Plums	Erik
+^Prunes	Kuru erik
+^Figs	İncir
+^Dates	Hurma
+^Raisins	Kuru üzüm
+^Melons, cantaloupe	Kavun
+^Melons, honeydew	Bal kavunu
+^Watermelon	Karpuz
+^Kiwifruit	Kivi
+^Pineapple	Ananas
+^Mangos	Mango
+^Avocados	Avokado
+^Pomegranates	Nar
+^Persimmons	Trabzon hurması
+^Quinces	Ayva
+^Mulberries	Dut
+^Blackberries	Böğürtlen
+^Raspberries	Ahududu
+^Blueberries	Yaban mersini
+^Cranberries	Turna yemişi
+^Currants	Frenk üzümü
+^Gooseberries	Bektaşi üzümü
+^Olives	Zeytin
+^Grape leaves	Asma yaprağı
+^Spices, cinnamon	Tarçın
+^Spices, cumin	Kimyon
+^Spices, pepper, black	Karabiber
+^Spices, pepper, red	Kırmızı biber baharatı
+^Spices, paprika	Toz kırmızı biber
+^Spices, oregano	Kekik
+^Spices, thyme	Dağ kekiği
+^Spices, turmeric	Zerdeçal
+^Spices, ginger	Toz zencefil
+^Spices, cloves	Karanfil
+^Spices, coriander	Kişniş tohumu
+^Spices, caraway	Karaman kimyonu
+^Spices, fennel	Rezene tohumu
+^Spices, anise	Anason
+^Spices, cardamom	Kakule
+^Spices, curry	Köri
+^Spices, basil	Kuru fesleğen
+^Spices, mint	Kuru nane
+^Spices, parsley	Kuru maydanoz
+^Spices, dill	Kuru dereotu
+^Spices, rosemary	Biberiye
+^Spices, sage	Adaçayı
+^Spices, bay leaf	Defne yaprağı
+^Honey	Bal
+^Molasses	Melas
+^Sugars, granulated	Toz şeker
+^Sugars, brown	Esmer şeker
+^Sugars, powdered	Pudra şekeri
+^Chocolate, dark	Bitter çikolata
+^Cocoa, dry powder, unsweetened	Kakao, şekersiz
+^Chocolate, milk	Sütlü çikolata
+^Jams and preserves	Reçel
+^Tea, brewed	Demlenmiş çay
+^Coffee, brewed	Demlenmiş kahve
+^Beverages, water	Su
+^Beverages, almond milk	Badem içeceği
+^Beverages, coconut milk	Hindistan cevizi içeceği
+^Soymilk	Soya içeceği
+^Vinegar, cider	Elma sirkesi
+^Vinegar, distilled	Damıtılmış sirke
+^Vinegar, balsamic	Balzamik sirke

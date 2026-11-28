@@ -49,6 +49,7 @@ class Care {
   List<Json> get completions => records(data['completions']);
   List<Json> get messages => records(data['messages']);
   List<Json> get attachments => records(data['attachments']);
+  List<Json> get nutritionPlans => records(data['nutrition_plans']);
 }
 
 class Program {

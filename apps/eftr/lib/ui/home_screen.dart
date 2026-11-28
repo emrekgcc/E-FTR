@@ -680,7 +680,9 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      '${care.specialty == 'nutrition' ? 'Beslenme' : 'Fizyoterapi'} · ${care.data['active_program_count'] ?? 0} program',
+                      care.specialty == 'nutrition'
+                          ? 'Beslenme · ${care.data['nutrition_plan_count'] ?? 0} öğün planı'
+                          : 'Fizyoterapi · ${care.data['active_program_count'] ?? 0} program',
                       style: const TextStyle(color: muted, fontSize: 11),
                     ),
                   ],

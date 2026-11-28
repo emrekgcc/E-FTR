@@ -27,7 +27,7 @@ def healthy(port=8765):
 
 
 def run_scenarios():
-    directory = LOCAL / "scenarios" / "clinical-workbench-v1"
+    directory = LOCAL / "scenarios" / "clinical-workbench-v2"
     directory.mkdir(parents=True, exist_ok=True)
     database = directory / "eftr.db"
     accounts = directory / "accounts.json"

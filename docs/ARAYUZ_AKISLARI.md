@@ -80,3 +80,13 @@ Arayüzde Inter yazı tipi, nötr yüzeyler, dar kenarlıklar ve sınırlı mavi
 Tasarım incelemesinde [Karri Saarinen ve Linear ekibinin yeniden tasarım çalışması](https://karrisaarinen.com/posts/how-we-redesigned-the-linear-ui/), [Rauno Freiberg'in etkileşim örnekleri](https://rauno.me/craft) ve [Jane'in klinik dokümantasyon ekranları](https://jane.app/features/clinical-documentation) referans alınmıştır. Gezinme hiyerarşisi, yoğunluk ve kayıt geçmişinin gruplanması incelenmiş; marka veya ekran varlıkları kopyalanmamıştır. Inter, [resmî kaynağından](https://github.com/rsms/inter) alınmıştır; OFL lisansı uygulamanın font klasöründedir.
 
 Örnek ortamda dört ana hesap açılıştan seçilir. Bu işlem gerçek yerel oturum açma isteği gönderir. Hesap değişiminde oturum, dosya görünümü ve görsel önbellek temizlenir. Normal girişten ayrı kurulan FTR/beslenme örnekleri `.local/scenarios` altında kalır; yukarıdaki eski web taslaklarının sınırlamaları güncel Flutter ekranlarını tanımlamaz.
+
+## 28 Kasım 2026 - Hareket seçimi ve öğün planı
+
+FTR program düzenleyicisindeki Hareket kütüphanesi, bölge ve isim aramasıyla açılır. Hareketler + ile ya da masaüstünde seçilenler alanına sürüklenerek toplanır. Seçilenler sıralanabilir ve çıkarılabilir. Programa eklendikten sonra set, tekrar, süre, gün ve hasta açıklaması ayrı düzenlenir. Hazır hareketlerin şeması ve kaynak YouTube bağlantısı hasta programında da görünür. Uzmanın kendi görsel/MP4 yükleme akışı devam eder.
+
+Beslenme takiplerinde Programlar sekmesi yedi günlük öğün planlarını da gösterir. Uzman haftayı seçer; kahvaltı, iki gündüz ara öğünü, öğle, akşam ve gece öğünü alanlarına besin ekler. Masaüstünde soldaki kütüphaneden sürüklenebilir; telefonda öğünün + düğmesi seçim panelini açar. Satırda gram, kaynakta varsa porsiyon ve hastaya açıklama bulunur. Besin veya miktar değişince günlük toplamlar yenilenir ve günün tamamlandı işareti kaldırılır.
+
+Günü kopyala aynı haftanın seçilen günlerine aktarır. Liste olarak kaydet kliniğe özel şablon oluşturur; hasta açıklamalarını, enerji gereksinimini ve tamamlandı işaretlerini taşımaz. Hazır liste yükle mevcut taslak doluysa değiştirme onayı ister. Atanan planın hasta görünümü salt okunurdur. Önceki sürümler görülebilir; farklı cihazda eski sürümle kaydetme 409 ile reddedilir.
+
+Ürün / tarif ekle ile isim, hazırlanış, toplam gram ve makrolar girilir. Referans besin açıklaması ve uzman girdisi birbirinden ayırt edilir. Enerji ihtiyacı ayrı formdadır; manuel uzman değeri veya gerekli bilgilerle denklem tahmini alınır. Yedi gün tamamlanmadan haftalık açık hesaplanmaz. Kaynak ve hesap ayrıntıları `KUTUPHANE_KAYNAKLARI.md` içindedir.

@@ -210,3 +210,56 @@ class ExerciseMedia(Base):
     __tablename__ = "exercise_media"
     exercise_id: Mapped[str] = mapped_column(ForeignKey("exercises.id"), primary_key=True)
     media_id: Mapped[str] = mapped_column(ForeignKey("library_media.id"))
+
+
+class ExerciseResource(Base):
+    __tablename__ = "exercise_resources"
+    exercise_id: Mapped[str] = mapped_column(ForeignKey("exercises.id"), primary_key=True)
+    video_url: Mapped[str] = mapped_column(String(300), default="")
+
+
+class ClinicFood(Base):
+    __tablename__ = "clinic_foods"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=identifier)
+    clinic_id: Mapped[str] = mapped_column(ForeignKey("clinics.id"), index=True)
+    author_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
+    name: Mapped[str] = mapped_column(String(160))
+    category: Mapped[str] = mapped_column(String(80))
+    nutrients: Mapped[dict] = mapped_column(JSON)
+    recipe: Mapped[str] = mapped_column(Text, default="")
+    energy_method: Mapped[str] = mapped_column(String(30))
+    yield_grams: Mapped[float] = mapped_column(Float, default=100)
+    created_at: Mapped[str] = mapped_column(String(40), default=timestamp)
+
+
+class NutritionPlan(Base):
+    __tablename__ = "nutrition_plans"
+    __table_args__ = (UniqueConstraint("relationship_id", "week_start"),)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=identifier)
+    relationship_id: Mapped[str] = mapped_column(ForeignKey("care_relationships.id"), index=True)
+    title: Mapped[str] = mapped_column(String(150))
+    week_start: Mapped[str] = mapped_column(String(10))
+    days: Mapped[list] = mapped_column(JSON)
+    energy: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    revision: Mapped[int] = mapped_column(Integer, default=1)
+    created_at: Mapped[str] = mapped_column(String(40), default=timestamp)
+    updated_at: Mapped[str] = mapped_column(String(40), default=timestamp)
+
+
+class NutritionRevision(Base):
+    __tablename__ = "nutrition_revisions"
+    __table_args__ = (UniqueConstraint("plan_id", "revision"),)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=identifier)
+    plan_id: Mapped[str] = mapped_column(ForeignKey("nutrition_plans.id"))
+    revision: Mapped[int] = mapped_column(Integer)
+    content: Mapped[dict] = mapped_column(JSON)
+
+
+class MealTemplate(Base):
+    __tablename__ = "meal_templates"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=identifier)
+    clinic_id: Mapped[str] = mapped_column(ForeignKey("clinics.id"), index=True)
+    author_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
+    title: Mapped[str] = mapped_column(String(150))
+    days: Mapped[list] = mapped_column(JSON)
+    created_at: Mapped[str] = mapped_column(String(40), default=timestamp)

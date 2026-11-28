@@ -48,6 +48,13 @@ class ExerciseInput(Input):
     description: str = Field(min_length=2, max_length=4000)
     source: str = Field(default="Uzman içeriği", max_length=150)
     media_id: str | None = None
+    video_url: str = Field(default='', max_length=300)
+
+    @field_validator('video_url')
+    @classmethod
+    def valid_video(cls, value):
+        from .exercise_catalog import youtube_url
+        return youtube_url(value)
 
 
 class ProgramItem(Input):
@@ -59,6 +66,16 @@ class ProgramItem(Input):
     duration_seconds: int | None = Field(default=None, ge=1, le=86400)
     note: str = Field(default="", max_length=2000)
     media_id: str | None = None
+    exercise_id: str | None = Field(default=None, max_length=80)
+    video_url: str = Field(default='', max_length=300)
+    diagram_key: str | None = Field(default=None, max_length=50)
+    source_url: str = Field(default='', max_length=500)
+
+    @field_validator('video_url')
+    @classmethod
+    def valid_video(cls, value):
+        from .exercise_catalog import youtube_url
+        return youtube_url(value)
 
 
 class ProgramInput(Input):

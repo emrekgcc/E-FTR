@@ -1,7 +1,7 @@
 name: eftr
 description: Özel klinikler için hasta ve uzman takip uygulaması.
 publish_to: none
-version: 0.2.0+2
+version: 0.3.0+3
 environment:
   sdk: ^3.10.1
 dependencies:
@@ -16,6 +16,7 @@ dependencies:
   video_player: ^2.10.1
   video_player_win:
     path: ../../packages/video_player_win
+  url_launcher: ^6.3.2
 
 
 dev_dependencies:

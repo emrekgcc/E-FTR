@@ -51,7 +51,10 @@ class LocalOptions {
     }
     final content =
         jsonDecode(await file.readAsString()) as Map<String, dynamic>;
-    if (content['dataset'] != 'clinical-workbench-v1') {
+    if (![
+      'clinical-workbench-v1',
+      'clinical-workbench-v2',
+    ].contains(content['dataset'])) {
       throw const FormatException('Örnek ortam sürümü desteklenmiyor.');
     }
     final scenarios = <DemoScenario>[];
