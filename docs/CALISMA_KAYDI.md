@@ -138,8 +138,12 @@ Kod örneklerinin uygulama kaynağıyla aynı olduğu Python sözdizimi ağacı 
 
 ## 30 Kasım 2026 - Arayüz güncellemesi
 
-Hasta ve uzman için hazırlanan 36 ekranlık tasarım seti kullanıcı tarafından onaylandı. Ortak Flutter teması, beyaz sol menü, mobil kısayollar, hasta klinik kartları ve uzman panelindeki sayımlar yenilendi. Egzersiz kütüphanesi geniş ekranda atama formunun yanına alındı; ekleme ve sürükleme mevcut kayıt akışına bağlandı. Dar ekranda ayrı kütüphane kullanılmaya devam ediyor. Beslenme toplamları geniş ekranda sağ sütuna taşındı. Büyük yazıda gün tamamlama satırının taşması ve hareket şemasının geniş alanda bozulması düzeltildi.
+Hasta ve uzman için hazırlanan 36 ekranlık tasarımı netleştirip Flutter uygulamasına aktardım. Ortak temayı, beyaz sol menüyü, mobil kısayolları ve hasta klinik kartlarını düzenledim. Uzman paneline kayıt sayılarını ekledim. Egzersiz kütüphanesini geniş ekranda atama formunun yanına aldım; hareket eklemeyi ve sürüklemeyi mevcut kayıt akışına bağladım. Telefonda kütüphaneyi ayrı açılacak şekilde bıraktım. Beslenme toplamlarını bilgisayarda sağ sütuna taşıdım. Yazı büyüyünce taşan gün tamamlama satırını ve geniş alanda oranı bozulan hareket şemasını düzelttim.
 
-Mevcut 14 Flutter testi geçti. Kurmaca servis kayıtlarıyla altı güncel görünüm ayrıca render edildi; bu çalışma fiziksel telefon denemesi değildir. Dart analizi temiz ve Windows release derlemesi başarılı. Sunumun 16–19. sayfalarındaki görüntüler güncel Flutter bileşenleriyle değiştirildi; rol tablosu ve son durum metni yenilendi. Sunum 23 slayt olarak kaldı.
+14 Flutter testi geçti. Kurmaca servis kayıtlarıyla altı güncel görünümü ayrıca render edip kontrol ettim. Bu işlem fiziksel telefon testi değil. Dart analizinde hata kalmadı ve Windows release derlemesini aldım. Sunumun 16–19. sayfalarındaki görüntüleri yeni Flutter ekranlarıyla değiştirdim. Rol tablosunu ve son durum açıklamasını da güncelledim; sunumu 23 slaytta tuttum.
 
-Uzak sunucu kurulumu, gerçek Android/iOS cihaz denemeleri ve üretim yayını bu turda yapılmadı. Yerel örnek servis ve mevcut kullanıcı kayıtları korundu.
+Uzak sunucu kurulumunu, gerçek Android/iOS cihaz denemelerini ve üretim yayınını henüz yapmadım. Yerel örnek servisi ve mevcut kullanıcı kayıtlarını korudum.
+
+## 30 Kasım 2026 - Proje açıklamaları
+
+README’deki açıklamaları, neyi yaptığımı daha doğrudan anlatacak şekilde düzenledim. Uzun ve resmî cümleleri sadeleştirdim. Kurulum komutlarını, bağlantıları, kaynak bilgilerini ve tamamlamadığım işleri korudum. Commit başlıklarını da “ekle” ve “yenile” yerine “ekledim” ve “yeniledim” gibi yazdım.
