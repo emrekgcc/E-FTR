@@ -8,6 +8,14 @@ Geliştirici: **Emre Küçükgöçer** · Sivas Cumhuriyet Üniversitesi Bilgisa
 
 [Vize sunumu](docs/E_FTR_Vize_Sunumu.pptx)
 
+## Güncel arayüz
+
+Hasta ve uzman ekranlarında aynı açık temayı kullandım. Bilgisayarda egzersiz kütüphanesini atama formunun yanına, öğün toplamlarını da planın sağına yerleştirdim. Telefon ekranında menüyü ve kütüphaneyi daha rahat kullanılacak şekilde düzenledim.
+
+![Egzersiz atama ekranı](docs/ekranlar/native-exercise-assignment.png)
+
+![Öğün planlama ekranı](docs/ekranlar/native-nutrition-editor.png)
+
 ## Çalışan ilk sürüm
 
 Uygulamayı Flutter ve Dart ile geliştirdim. Mobil ve masaüstü uygulamalarının aynı veriye erişmesi için FastAPI ile ortak bir servis yazdım. Windows sürümünü derledim; telefon boyutlarındaki ekranları otomatik testlerle kontrol ettim. Gerçek Android ve iOS cihaz denemelerini henüz tamamlamadım.

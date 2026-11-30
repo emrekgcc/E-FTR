@@ -6,6 +6,7 @@ import 'care_screen.dart';
 import 'profile_screen.dart';
 import 'theme.dart';
 import 'person_avatar.dart';
+import 'workspace_summary.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -135,10 +136,30 @@ class _HomeScreenState extends State<HomeScreen> {
     final account = state.account!;
     final wide = MediaQuery.sizeOf(context).width >= 900;
     final selected = state.selected;
-    final body = page == 1
+    final body = page == 5
+        ? SingleChildScrollView(
+            padding: EdgeInsets.all(wide ? 32 : 20),
+            child: _pending(
+              state.relationships
+                  .where((care) => care.status == 'pending')
+                  .toList(),
+              account.isExpert,
+            ),
+          )
+        : page == 1
         ? const ProfileScreen()
         : selected != null
-        ? CareScreen(key: ValueKey(selected.id), care: selected)
+        ? CareScreen(
+            key: ValueKey('${selected.id}:$page'),
+            care: selected,
+            initialTab: page == 2 || page == 7
+                ? 1
+                : page == 3
+                ? 2
+                : page == 4
+                ? 3
+                : 0,
+          )
         : _list(state, wide);
     return Scaffold(
       body: SafeArea(
@@ -161,6 +182,41 @@ class _HomeScreenState extends State<HomeScreen> {
                     child: Row(
                       children: [
                         if (!wide) ...[
+                          PopupMenuButton<int>(
+                            tooltip: 'Menü',
+                            onSelected: _navigate,
+                            itemBuilder: (_) => [
+                              const PopupMenuItem(
+                                value: 0,
+                                child: Text('Ana Sayfa'),
+                              ),
+                              const PopupMenuItem(
+                                value: 2,
+                                child: Text('Egzersizler'),
+                              ),
+                              const PopupMenuItem(
+                                value: 7,
+                                child: Text('Öğünler'),
+                              ),
+                              const PopupMenuItem(
+                                value: 3,
+                                child: Text('Gelişim'),
+                              ),
+                              const PopupMenuItem(
+                                value: 4,
+                                child: Text('Mesajlar'),
+                              ),
+                              if (account.isExpert)
+                                const PopupMenuItem(
+                                  value: 5,
+                                  child: Text('Katılım İstekleri'),
+                                ),
+                              const PopupMenuItem(
+                                value: 1,
+                                child: Text('Profil'),
+                              ),
+                            ],
+                          ),
                           const Brand(size: 16),
                           const SizedBox(width: 14),
                         ],
@@ -221,12 +277,28 @@ class _HomeScreenState extends State<HomeScreen> {
       bottomNavigationBar: wide
           ? null
           : NavigationBar(
-              selectedIndex: page,
-              onDestinationSelected: (value) => _navigate(value),
+              selectedIndex: (account.isExpert ? [0, 2, 4, 1] : [0, 3, 4, 1])
+                  .indexOf(page)
+                  .clamp(0, 3),
+              onDestinationSelected: (value) => _navigate(
+                (account.isExpert ? [0, 2, 4, 1] : [0, 3, 4, 1])[value],
+              ),
               destinations: [
                 NavigationDestination(
-                  icon: const Icon(Icons.people_outline),
-                  label: account.isExpert ? 'Hastalar' : 'Takiplerim',
+                  icon: const Icon(Icons.home_outlined),
+                  label: account.isExpert ? 'Panel' : 'Bugün',
+                ),
+                NavigationDestination(
+                  icon: Icon(
+                    account.isExpert
+                        ? Icons.fitness_center
+                        : Icons.insights_outlined,
+                  ),
+                  label: account.isExpert ? 'Programlar' : 'Gelişim',
+                ),
+                const NavigationDestination(
+                  icon: Icon(Icons.chat_bubble_outline),
+                  label: 'Mesajlar',
                 ),
                 const NavigationDestination(
                   icon: Icon(Icons.person_outline),
@@ -238,127 +310,133 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _navigate(int value) {
-    setState(() => page = value);
-    context.read<Workspace>().selectCare(null);
+    setState(() {
+      page = value;
+      filter = 'all';
+      query = '';
+    });
+    if ([0, 1, 5, 6].contains(value)) {
+      context.read<Workspace>().selectCare(null);
+    }
+    final selected = context.read<Workspace>().selected;
+    if ((value == 7 && selected?.specialty != 'nutrition') ||
+        (value == 2 && selected?.specialty == 'nutrition')) {
+      context.read<Workspace>().selectCare(null);
+    }
   }
 
   Widget _sidebar(Workspace state) {
-    final account = state.account!;
+    final expert = state.account!.isExpert;
     return Container(
-      width: 210,
-      color: sidebar,
-      padding: const EdgeInsets.fromLTRB(14, 24, 14, 12),
+      width: 246,
+      padding: const EdgeInsets.fromLTRB(18, 28, 18, 14),
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        border: Border(right: BorderSide(color: line)),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const Padding(
-            padding: EdgeInsets.only(left: 10, bottom: 34),
-            child: Brand(light: true, size: 20),
+            padding: EdgeInsets.only(left: 10, bottom: 32),
+            child: Brand(size: 23),
+          ),
+          _nav(Icons.home_outlined, expert ? 'Uzman Paneli' : 'Ana Sayfa', 0),
+          if (expert) _nav(Icons.people_outline, 'Hasta Takibi', 6),
+          _nav(
+            Icons.fitness_center,
+            expert ? 'Egzersiz Atama' : 'Egzersizler',
+            2,
           ),
           _nav(
-            Icons.people_outline,
-            account.isExpert ? 'Hastalar' : 'Takiplerim',
-            0,
+            Icons.restaurant_outlined,
+            expert ? 'Öğün Planları' : 'Öğünlerim',
+            7,
           ),
-          _nav(Icons.tune_outlined, 'Profil', 1),
-          if (page == 0 &&
-              state.relationships.any((care) => care.approved)) ...[
-            const Padding(
-              padding: EdgeInsets.fromLTRB(12, 30, 12, 10),
-              child: Text(
-                'KAYITLAR',
-                style: TextStyle(
-                  color: Color(0xff949bac),
-                  fontSize: 10,
-                  letterSpacing: 1.2,
+          _nav(
+            Icons.insights_outlined,
+            expert ? 'Muayene ve Ölçümler' : 'Gelişim',
+            3,
+          ),
+          _nav(Icons.chat_bubble_outline, 'Mesajlar', 4),
+          if (expert) _nav(Icons.person_add_alt, 'Katılım İstekleri', 5),
+          if (!expert)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: ListTile(
+                leading: const Icon(Icons.add_business_outlined, size: 20),
+                title: const Text(
+                  'Kliniğe Katıl',
+                  style: TextStyle(fontSize: 13),
                 ),
+                onTap: join,
               ),
             ),
-            Expanded(
-              child: ListView(
-                children: state.relationships
-                    .where((care) => care.approved)
-                    .map((care) {
-                      final selected = state.selected?.id == care.id;
-                      return Padding(
-                        padding: const EdgeInsets.only(bottom: 3),
-                        child: Material(
-                          color: selected
-                              ? const Color(0xff323948)
-                              : Colors.transparent,
-                          borderRadius: BorderRadius.circular(6),
-                          child: ListTile(
-                            dense: true,
-                            minLeadingWidth: 18,
-                            horizontalTitleGap: 10,
-                            contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                            ),
-                            leading: Icon(
-                              care.specialty == 'nutrition'
-                                  ? Icons.restaurant_outlined
-                                  : Icons.accessibility_new,
-                              size: 16,
-                              color: const Color(0xffa3abba),
-                            ),
-                            title: Text(
-                              account.isExpert ? care.patient : care.clinic,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: selected
-                                    ? Colors.white
-                                    : const Color(0xffb9bfcd),
-                              ),
-                            ),
-                            trailing: care.unread > 0
-                                ? Text(
-                                    '${care.unread}',
-                                    style: const TextStyle(
-                                      fontSize: 11,
-                                      color: Colors.white,
-                                    ),
-                                  )
-                                : null,
-                            onTap: () => state.selectCare(care),
-                          ),
-                        ),
-                      );
-                    })
-                    .toList(),
-              ),
+          const SizedBox(height: 16),
+          Expanded(
+            child: ListView(
+              children: state.relationships
+                  .where((care) => care.approved)
+                  .map(
+                    (care) => ListTile(
+                      dense: true,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(9),
+                      ),
+                      selected: state.selected?.id == care.id,
+                      selectedTileColor: accentSurface,
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                      ),
+                      leading: Icon(
+                        care.specialty == 'nutrition'
+                            ? Icons.restaurant_outlined
+                            : Icons.person_outline,
+                        size: 18,
+                        color: muted,
+                      ),
+                      title: Text(
+                        expert ? care.patient : care.clinic,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                      trailing: care.unread > 0
+                          ? StatusTag('${care.unread}', color: accent)
+                          : null,
+                      onTap: () {
+                        if ([1, 5].contains(page)) setState(() => page = 0);
+                        state.selectCare(care);
+                      },
+                    ),
+                  )
+                  .toList(),
             ),
-          ] else
-            const Spacer(),
-          const Divider(color: Color(0xff343a46)),
+          ),
+          const Divider(),
           ListTile(
+            dense: true,
             contentPadding: const EdgeInsets.symmetric(horizontal: 8),
-            minLeadingWidth: 28,
-            horizontalTitleGap: 10,
-            leading: Avatar(account.name, size: 30),
+            leading: Avatar(state.account!.name, size: 34),
             title: Text(
-              account.name,
+              state.account!.name,
+              maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 12,
-                color: Colors.white,
-                fontWeight: FontWeight.w500,
-              ),
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
             ),
             subtitle: Text(
-              account.isExpert ? 'Uzman' : 'Hasta',
-              style: const TextStyle(fontSize: 11, color: Color(0xffa3abba)),
+              expert ? 'Uzman' : 'Hasta',
+              style: const TextStyle(fontSize: 11, color: muted),
             ),
             onTap: () => _navigate(1),
           ),
           TextButton.icon(
             style: TextButton.styleFrom(
-              foregroundColor: const Color(0xffb9bfcd),
               alignment: Alignment.centerLeft,
+              foregroundColor: muted,
             ),
             onPressed: state.signOut,
-            icon: const Icon(Icons.logout, size: 16),
+            icon: const Icon(Icons.logout, size: 17),
             label: const Text('Çıkış yap'),
           ),
         ],
@@ -367,29 +445,27 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _nav(IconData icon, String title, int index) => Padding(
-    padding: const EdgeInsets.only(bottom: 4),
-    child: ListTile(
-      dense: true,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
-      selected: page == index,
-      selectedTileColor: const Color(0xff323948),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 12),
-      minLeadingWidth: 20,
-      horizontalTitleGap: 10,
-      leading: Icon(
-        icon,
-        size: 18,
-        color: page == index ? Colors.white : const Color(0xffa3abba),
-      ),
-      title: Text(
-        title,
-        style: TextStyle(
-          fontSize: 13,
-          fontWeight: FontWeight.w500,
-          color: page == index ? Colors.white : const Color(0xffa3abba),
+    padding: const EdgeInsets.only(bottom: 5),
+    child: Material(
+      color: page == index ? accent : Colors.transparent,
+      borderRadius: BorderRadius.circular(9),
+      child: ListTile(
+        minTileHeight: 46,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
+        selected: page == index,
+        selectedTileColor: Colors.transparent,
+        selectedColor: Colors.white,
+        textColor: muted,
+        iconColor: muted,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14),
+        minLeadingWidth: 20,
+        leading: Icon(icon, size: 20),
+        title: Text(
+          title,
+          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
         ),
+        onTap: () => _navigate(index),
       ),
-      onTap: () => _navigate(index),
     ),
   );
 
@@ -406,6 +482,8 @@ class _HomeScreenState extends State<HomeScreen> {
             .where(
               (care) =>
                   (clinicFilter == null || care.clinicId == clinicFilter) &&
+                  (page != 7 || care.specialty == 'nutrition') &&
+                  (page != 2 || care.specialty != 'nutrition') &&
                   (filter != 'unread' || care.unread > 0) &&
                   '${care.patient} ${care.expert} ${care.clinic} ${care.data['diagnosis'] ?? ''}'
                       .toLowerCase()
@@ -423,7 +501,17 @@ class _HomeScreenState extends State<HomeScreen> {
         padding: EdgeInsets.all(wide ? 28 : 16),
         children: [
           SectionTitle(
-            expert ? 'Hastalar' : 'Takiplerim',
+            page == 4
+                ? 'Mesajlar · Takip Seç'
+                : page == 3
+                ? 'Gelişim · Takip Seç'
+                : page == 2
+                ? 'Egzersizler · Takip Seç'
+                : page == 7
+                ? 'Öğünler · Takip Seç'
+                : expert
+                ? 'Hasta Takibi'
+                : 'Bugün',
             action: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -437,13 +525,22 @@ class _HomeScreenState extends State<HomeScreen> {
                   FilledButton.icon(
                     onPressed: join,
                     icon: const Icon(Icons.add, size: 17),
-                    label: const Text('Ekibe katıl'),
+                    label: const Text('Kod ile katıl'),
                   ),
                 ],
               ],
             ),
           ),
           const SizedBox(height: 22),
+          if (page == 0 && expert) ...[
+            WorkspaceSummary(
+              relationships: state.relationships,
+              expert: expert,
+              onMessages: () => _navigate(4),
+              onRequests: () => _navigate(5),
+            ),
+            const SizedBox(height: 26),
+          ],
           Wrap(
             spacing: 8,
             runSpacing: 8,
@@ -525,6 +622,35 @@ class _HomeScreenState extends State<HomeScreen> {
             LayoutBuilder(
               builder: (context, size) {
                 final table = size.maxWidth >= 720;
+                if (!expert && active.isNotEmpty) {
+                  return Wrap(
+                    spacing: 18,
+                    runSpacing: 18,
+                    children: [
+                      for (final care in active)
+                        SizedBox(
+                          width: size.maxWidth >= 700
+                              ? (size.maxWidth - 18) / 2
+                              : size.maxWidth,
+                          child: PatientClinicCard(
+                            care: care,
+                            onProgram: () {
+                              setState(
+                                () => page = care.specialty == 'nutrition'
+                                    ? 7
+                                    : 2,
+                              );
+                              state.selectCare(care);
+                            },
+                            onMessages: () {
+                              setState(() => page = 4);
+                              state.selectCare(care);
+                            },
+                          ),
+                        ),
+                    ],
+                  );
+                }
                 return Panel(
                   padding: EdgeInsets.zero,
                   child: Column(

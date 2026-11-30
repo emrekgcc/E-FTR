@@ -750,7 +750,7 @@ class _NutritionEditorState extends State<NutritionEditor> {
                         : (value) =>
                               setState(() => complete[selectedDay] = value!),
                   ),
-                  const Text('Gün planlandı'),
+                  const Flexible(child: Text('Gün planlandı')),
                 ],
               ),
               Text(
@@ -865,16 +865,47 @@ class _NutritionEditorState extends State<NutritionEditor> {
               builder: (context, size) => size.maxWidth >= 850
                   ? Row(
                       children: [
-                        SizedBox(width: 335, child: library()),
+                        SizedBox(
+                          width: size.maxWidth >= 1100 ? 280 : 300,
+                          child: library(),
+                        ),
                         const VerticalDivider(width: 1),
                         Expanded(child: dayContent(true)),
+                        if (size.maxWidth >= 1100) ...[
+                          const VerticalDivider(width: 1),
+                          SizedBox(
+                            width: 240,
+                            child: SingleChildScrollView(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  const Padding(
+                                    padding: EdgeInsets.fromLTRB(16, 24, 16, 0),
+                                    child: Text(
+                                      'Günlük Toplam',
+                                      style: TextStyle(
+                                        fontSize: 18,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
+                                  footer(true),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
                       ],
                     )
                   : dayContent(false),
             ),
           ),
         ),
-        LayoutBuilder(builder: (context, size) => footer(size.maxWidth >= 850)),
+        LayoutBuilder(
+          builder: (context, size) => size.maxWidth >= 1100
+              ? const SizedBox.shrink()
+              : footer(size.maxWidth >= 850),
+        ),
       ],
     ),
   );

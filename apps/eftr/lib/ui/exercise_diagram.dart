@@ -129,8 +129,9 @@ class _ExercisePainter extends CustomPainter {
     final half = size.width / 2;
     for (final end in [false, true]) {
       canvas.save();
-      canvas.translate(end ? half : 0, 0);
-      canvas.scale(half / 110, (size.height - 18) / 102);
+      final scale = min(half / 110, (size.height - 18) / 102);
+      canvas.translate((end ? half : 0) + (half - 110 * scale) / 2, 0);
+      canvas.scale(scale);
       final p = pose(end);
       final background = Paint()
         ..color = line

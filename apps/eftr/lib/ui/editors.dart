@@ -31,7 +31,10 @@ Future<void> openEditor(BuildContext context, Widget child) => showDialog(
     ),
     clipBehavior: Clip.antiAlias,
     child: ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 820, maxHeight: 850),
+      constraints: BoxConstraints(
+        maxWidth: child is ProgramEditor ? 1240 : 820,
+        maxHeight: 900,
+      ),
       child: child,
     ),
   ),
@@ -45,7 +48,9 @@ class EditorFrame extends StatelessWidget {
     required this.onSave,
     required this.saving,
     this.error,
+    this.sidePanel,
   });
+  final Widget? sidePanel;
   final String title;
   final Widget child;
   final VoidCallback onSave;
@@ -76,9 +81,22 @@ class EditorFrame extends StatelessWidget {
         ),
         const Divider(height: 1),
         Expanded(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: child,
+          child: LayoutBuilder(
+            builder: (context, size) {
+              final content = SingleChildScrollView(
+                padding: const EdgeInsets.all(24),
+                child: child,
+              );
+              if (sidePanel == null || size.maxWidth < 940) return content;
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SizedBox(width: 390, child: sidePanel),
+                  const VerticalDivider(width: 1),
+                  Expanded(child: content),
+                ],
+              );
+            },
           ),
         ),
         if (error != null)
@@ -194,6 +212,7 @@ class _ProgramEditorState extends State<ProgramEditor> {
   String kind = 'exercise';
   List<Json> library = [];
   List<Json> mediaLibrary = [];
+  String libraryQuery = '';
   bool uploading = false;
   bool saving = false;
   String? error;
@@ -256,6 +275,135 @@ class _ProgramEditorState extends State<ProgramEditor> {
       }
     }
   }
+
+  void addLibraryItem(Json item) {
+    if (items.length >= 40 || saving || uploading) return;
+    setState(() {
+      if (items.length == 1 &&
+          items.first.mediaId == null &&
+          [
+            items.first.name,
+            items.first.description,
+            items.first.sets,
+            items.first.repetitions,
+            items.first.duration,
+            items.first.note,
+            items.first.video,
+          ].every((c) => c.text.trim().isEmpty)) {
+        items.removeAt(0).dispose();
+      }
+      items.add(
+        DraftItem(
+          name: item['name'],
+          description: item['description'],
+          mediaId: item['media_id'],
+          exerciseId: item['id'],
+          diagramKey: item['diagram_key'],
+          sourceUrl: item['source_url'] ?? '',
+          videoUrl: item['video_url'] ?? '',
+        ),
+      );
+    });
+  }
+
+  Widget inlineLibrary() => ColoredBox(
+    color: canvas,
+    child: Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'Hareket kütüphanesi',
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              const SizedBox(height: 16),
+              TextField(
+                decoration: const InputDecoration(
+                  hintText: 'Hareket veya bölge ara',
+                  prefixIcon: Icon(Icons.search),
+                ),
+                onChanged: (v) => setState(() => libraryQuery = v),
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+            children: [
+              for (final item in library.where(
+                (i) => '${i['name']} ${i['body_region'] ?? ''}'
+                    .toLowerCase()
+                    .contains(libraryQuery.toLowerCase()),
+              ))
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 14),
+                  child: Draggable<Json>(
+                    data: item,
+                    feedback: Material(
+                      elevation: 4,
+                      borderRadius: BorderRadius.circular(10),
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Text(item['name']),
+                      ),
+                    ),
+                    child: Panel(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (item['diagram_key'] != null)
+                            ExerciseDiagram(
+                              movement: item['diagram_key'],
+                              height: 110,
+                            ),
+                          const SizedBox(height: 10),
+                          Text(
+                            item['name'],
+                            style: const TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                          const SizedBox(height: 5),
+                          Text(
+                            item['body_region'] ?? 'Klinik içeriği',
+                            style: const TextStyle(color: muted, fontSize: 12),
+                          ),
+                          const SizedBox(height: 12),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [
+                              if ((item['video_url'] as String? ?? '')
+                                  .isNotEmpty)
+                                WebLink(
+                                  item['video_url'],
+                                  'Video',
+                                  video: true,
+                                ),
+                              FilledButton.icon(
+                                onPressed:
+                                    saving || uploading || items.length >= 40
+                                    ? null
+                                    : () => addLibraryItem(item),
+                                icon: const Icon(Icons.add, size: 17),
+                                label: const Text('Ekle'),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
 
   Future<void> chooseExercises() async {
     final chosen = await pickExercises(context, library);
@@ -456,304 +604,316 @@ class _ProgramEditorState extends State<ProgramEditor> {
 
   @override
   Widget build(BuildContext context) => EditorFrame(
-    title: widget.program == null ? 'Program hazırla' : 'Programın yeni sürümü',
+    title: widget.program == null ? 'Egzersiz Atama' : 'Programın yeni sürümü',
+    sidePanel: kind == 'exercise' && library.isNotEmpty
+        ? inlineLibrary()
+        : null,
     onSave: save,
     saving: saving || uploading,
     error: error,
-    child: Form(
-      key: form,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            '${widget.care.patient} · ${widget.care.clinic}',
-            style: const TextStyle(color: muted),
-          ),
-          const SizedBox(height: 20),
-          TextFormField(
-            controller: title,
-            maxLength: 150,
-            decoration: const InputDecoration(labelText: 'Program adı'),
-            validator: (value) =>
-                (value?.trim().length ?? 0) < 2 ? 'Program adını girin.' : null,
-          ),
-          const SizedBox(height: 12),
-          DropdownButtonFormField<String>(
-            initialValue: kind,
-            decoration: const InputDecoration(labelText: 'Program türü'),
-            items: const [
-              DropdownMenuItem(value: 'exercise', child: Text('Egzersiz')),
-              DropdownMenuItem(value: 'nutrition', child: Text('Beslenme')),
-            ],
-            onChanged: (value) => setState(() => kind = value!),
-          ),
-          const SizedBox(height: 20),
-          Wrap(
-            spacing: 12,
-            runSpacing: 12,
-            children: [
-              OutlinedButton.icon(
-                onPressed: () => chooseDate(true),
-                icon: const Icon(Icons.calendar_today_outlined, size: 17),
-                label: Text('Başlangıç ${dayLabel(dateOnly(start))}'),
-              ),
-              OutlinedButton.icon(
-                onPressed: () => chooseDate(false),
-                icon: const Icon(Icons.event_outlined, size: 17),
-                label: Text('Bitiş ${dayLabel(dateOnly(end))}'),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          const Text(
-            'Uygulama günleri',
-            style: TextStyle(fontWeight: FontWeight.w600),
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 6,
-            children: [
-              for (int i = 1; i <= 7; i++)
-                FilterChip(
-                  label: Text(
-                    ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'][i - 1],
-                  ),
-                  selected: days.contains(i),
-                  onSelected: (selected) =>
-                      setState(() => selected ? days.add(i) : days.remove(i)),
-                ),
-            ],
-          ),
-          const SizedBox(height: 24),
-          if (library.isNotEmpty && kind == 'exercise') ...[
-            OutlinedButton.icon(
-              key: const ValueKey('open-exercise-library'),
-              onPressed: uploading || items.length >= 40
-                  ? null
-                  : chooseExercises,
-              icon: const Icon(Icons.grid_view, size: 18),
-              label: const Text('Hareket kütüphanesi'),
+    child: DragTarget<Json>(
+      onAcceptWithDetails: (d) => addLibraryItem(d.data),
+      builder: (context, candidates, rejected) => Form(
+        key: form,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              '${widget.care.patient} · ${widget.care.clinic}',
+              style: const TextStyle(color: muted),
             ),
             const SizedBox(height: 20),
-          ],
-          for (final (index, item) in items.indexed) ...[
-            Panel(
-              padding: const EdgeInsets.all(18),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          '${index + 1}. ${kind == 'nutrition' ? 'Öğün / görev' : 'Hareket'}',
-                          style: const TextStyle(fontWeight: FontWeight.w600),
-                        ),
-                      ),
-                      IconButton(
-                        tooltip: 'Görevi çıkar',
-                        onPressed: () => setState(() {
-                          items.remove(item);
-                          item.dispose();
-                        }),
-                        icon: const Icon(Icons.delete_outline, size: 20),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    controller: item.name,
-                    decoration: const InputDecoration(labelText: 'Adı'),
-                    maxLength: 150,
-                    validator: (value) => (value?.trim().length ?? 0) < 2
-                        ? 'Görev adını girin.'
-                        : null,
-                  ),
-                  if (item.diagramKey != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 12, bottom: 12),
-                      child: SizedBox(
-                        width: 330,
-                        child: ExerciseDiagram(
-                          movement: item.diagramKey!,
-                          height: 145,
-                        ),
-                      ),
+            TextFormField(
+              controller: title,
+              maxLength: 150,
+              decoration: const InputDecoration(labelText: 'Program adı'),
+              validator: (value) => (value?.trim().length ?? 0) < 2
+                  ? 'Program adını girin.'
+                  : null,
+            ),
+            const SizedBox(height: 12),
+            DropdownButtonFormField<String>(
+              initialValue: kind,
+              decoration: const InputDecoration(labelText: 'Program türü'),
+              items: const [
+                DropdownMenuItem(value: 'exercise', child: Text('Egzersiz')),
+                DropdownMenuItem(value: 'nutrition', child: Text('Beslenme')),
+              ],
+              onChanged: (value) => setState(() => kind = value!),
+            ),
+            const SizedBox(height: 20),
+            Wrap(
+              spacing: 12,
+              runSpacing: 12,
+              children: [
+                OutlinedButton.icon(
+                  onPressed: () => chooseDate(true),
+                  icon: const Icon(Icons.calendar_today_outlined, size: 17),
+                  label: Text('Başlangıç ${dayLabel(dateOnly(start))}'),
+                ),
+                OutlinedButton.icon(
+                  onPressed: () => chooseDate(false),
+                  icon: const Icon(Icons.event_outlined, size: 17),
+                  label: Text('Bitiş ${dayLabel(dateOnly(end))}'),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            const Text(
+              'Uygulama günleri',
+              style: TextStyle(fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 6,
+              children: [
+                for (int i = 1; i <= 7; i++)
+                  FilterChip(
+                    label: Text(
+                      ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'][i - 1],
                     ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    controller: item.description,
-                    maxLines: 3,
-                    maxLength: 4000,
-                    decoration: const InputDecoration(
-                      labelText: 'Uygulama açıklaması',
-                    ),
+                    selected: days.contains(i),
+                    onSelected: (selected) =>
+                        setState(() => selected ? days.add(i) : days.remove(i)),
                   ),
-                  const SizedBox(height: 12),
-                  if (kind == 'exercise') ...[
-                    Wrap(
-                      spacing: 12,
-                      runSpacing: 12,
+              ],
+            ),
+            const SizedBox(height: 24),
+            if (library.isNotEmpty && kind == 'exercise') ...[
+              OutlinedButton.icon(
+                key: const ValueKey('open-exercise-library'),
+                onPressed: uploading || items.length >= 40
+                    ? null
+                    : chooseExercises,
+                icon: const Icon(Icons.grid_view, size: 18),
+                label: const Text('Hareket kütüphanesi'),
+              ),
+              const SizedBox(height: 20),
+            ],
+            for (final (index, item) in items.indexed) ...[
+              Panel(
+                padding: const EdgeInsets.all(18),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
                       children: [
-                        SizedBox(
-                          width: 120,
-                          child: TextFormField(
-                            controller: item.sets,
-                            keyboardType: TextInputType.number,
-                            decoration: const InputDecoration(labelText: 'Set'),
-                            validator: (v) => positive(v, 100),
+                        Expanded(
+                          child: Text(
+                            '${index + 1}. ${kind == 'nutrition' ? 'Öğün / görev' : 'Hareket'}',
+                            style: const TextStyle(fontWeight: FontWeight.w600),
                           ),
                         ),
-                        SizedBox(
-                          width: 120,
-                          child: TextFormField(
-                            controller: item.repetitions,
-                            keyboardType: TextInputType.number,
-                            decoration: const InputDecoration(
-                              labelText: 'Tekrar',
-                            ),
-                            validator: (v) => positive(v, 1000),
-                          ),
-                        ),
-                        SizedBox(
-                          width: 145,
-                          child: TextFormField(
-                            controller: item.duration,
-                            keyboardType: TextInputType.number,
-                            decoration: const InputDecoration(
-                              labelText: 'Süre / saniye',
-                            ),
-                            validator: (v) => positive(v, 86400),
-                          ),
+                        IconButton(
+                          tooltip: 'Görevi çıkar',
+                          onPressed: () => setState(() {
+                            items.remove(item);
+                            item.dispose();
+                          }),
+                          icon: const Icon(Icons.delete_outline, size: 20),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 14),
-                  ],
-                  TextFormField(
-                    controller: item.note,
-                    maxLength: 2000,
-                    decoration: InputDecoration(
-                      labelText: kind == 'nutrition'
-                          ? 'Miktar, saat ve özel not'
-                          : 'Hastaya özel not',
-                    ),
-                  ),
-                  if (kind == 'exercise') ...[
-                    const SizedBox(height: 14),
+                    const SizedBox(height: 12),
                     TextFormField(
-                      controller: item.video,
-                      decoration: const InputDecoration(
-                        labelText: 'YouTube video bağlantısı / isteğe bağlı',
-                      ),
-                      validator: (value) =>
-                          (value?.isEmpty ?? true) ||
-                              youtubeVideoUrl(value!) != null
-                          ? null
-                          : 'Video kimliği içeren bir HTTPS YouTube bağlantısı girin.',
+                      controller: item.name,
+                      decoration: const InputDecoration(labelText: 'Adı'),
+                      maxLength: 150,
+                      validator: (value) => (value?.trim().length ?? 0) < 2
+                          ? 'Görev adını girin.'
+                          : null,
                     ),
-                    if (item.video.text.isNotEmpty)
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: WebLink(
-                          item.video.text,
-                          'YouTube videosu',
-                          video: true,
+                    if (item.diagramKey != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 12, bottom: 12),
+                        child: SizedBox(
+                          width: 330,
+                          child: ExerciseDiagram(
+                            movement: item.diagramKey!,
+                            height: 145,
+                          ),
                         ),
                       ),
-                  ],
-                  const SizedBox(height: 14),
-                  if (mediaLibrary.isNotEmpty)
-                    DropdownButtonFormField<String>(
-                      key: ValueKey(
-                        '${identityHashCode(item)}-${item.mediaId}',
-                      ),
-                      initialValue: item.mediaId,
-                      isExpanded: true,
+                    const SizedBox(height: 12),
+                    TextFormField(
+                      controller: item.description,
+                      maxLines: 3,
+                      maxLength: 4000,
                       decoration: const InputDecoration(
-                        labelText: 'Görsel veya video / isteğe bağlı',
+                        labelText: 'Uygulama açıklaması',
                       ),
-                      items: mediaLibrary
-                          .map(
-                            (media) => DropdownMenuItem<String>(
-                              value: media['id'],
-                              child: Text(
-                                media['filename'],
-                                overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 12),
+                    if (kind == 'exercise') ...[
+                      Wrap(
+                        spacing: 12,
+                        runSpacing: 12,
+                        children: [
+                          SizedBox(
+                            width: 120,
+                            child: TextFormField(
+                              controller: item.sets,
+                              keyboardType: TextInputType.number,
+                              decoration: const InputDecoration(
+                                labelText: 'Set',
                               ),
+                              validator: (v) => positive(v, 100),
                             ),
-                          )
-                          .toList(),
-                      onChanged: (value) =>
-                          setState(() => item.mediaId = value),
-                    ),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      TextButton.icon(
-                        onPressed: uploading ? null : () => addMedia(item),
-                        icon: const Icon(Icons.upload_outlined, size: 17),
-                        label: Text(
-                          uploading
-                              ? 'Yükleniyor…'
-                              : 'Kendi görselimi / videomu ekle',
-                        ),
+                          ),
+                          SizedBox(
+                            width: 120,
+                            child: TextFormField(
+                              controller: item.repetitions,
+                              keyboardType: TextInputType.number,
+                              decoration: const InputDecoration(
+                                labelText: 'Tekrar',
+                              ),
+                              validator: (v) => positive(v, 1000),
+                            ),
+                          ),
+                          SizedBox(
+                            width: 145,
+                            child: TextFormField(
+                              controller: item.duration,
+                              keyboardType: TextInputType.number,
+                              decoration: const InputDecoration(
+                                labelText: 'Süre / saniye',
+                              ),
+                              validator: (v) => positive(v, 86400),
+                            ),
+                          ),
+                        ],
                       ),
-                      if (item.mediaId != null)
-                        TextButton(
-                          onPressed: () => openEditor(
-                            context,
-                            MediaViewer(mediaId: item.mediaId!),
-                          ),
-                          child: const Text('Önizle'),
+                      const SizedBox(height: 14),
+                    ],
+                    TextFormField(
+                      controller: item.note,
+                      maxLength: 2000,
+                      decoration: InputDecoration(
+                        labelText: kind == 'nutrition'
+                            ? 'Miktar, saat ve özel not'
+                            : 'Hastaya özel not',
+                      ),
+                    ),
+                    if (kind == 'exercise') ...[
+                      const SizedBox(height: 14),
+                      TextFormField(
+                        controller: item.video,
+                        decoration: const InputDecoration(
+                          labelText: 'YouTube video bağlantısı / isteğe bağlı',
                         ),
-                      if (item.mediaId != null)
-                        TextButton(
-                          onPressed: () => setState(() => item.mediaId = null),
-                          child: const Text('Bağlantıyı çıkar'),
-                        ),
-                      if (kind == 'exercise')
-                        TextButton.icon(
-                          onPressed: uploading ? null : () => saveLibrary(item),
-                          icon: const Icon(
-                            Icons.library_add_outlined,
-                            size: 17,
+                        validator: (value) =>
+                            (value?.isEmpty ?? true) ||
+                                youtubeVideoUrl(value!) != null
+                            ? null
+                            : 'Video kimliği içeren bir HTTPS YouTube bağlantısı girin.',
+                      ),
+                      if (item.video.text.isNotEmpty)
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: WebLink(
+                            item.video.text,
+                            'YouTube videosu',
+                            video: true,
                           ),
-                          label: const Text('Klinik kütüphanesine kaydet'),
                         ),
                     ],
-                  ),
-                ],
+                    const SizedBox(height: 14),
+                    if (mediaLibrary.isNotEmpty)
+                      DropdownButtonFormField<String>(
+                        key: ValueKey(
+                          '${identityHashCode(item)}-${item.mediaId}',
+                        ),
+                        initialValue: item.mediaId,
+                        isExpanded: true,
+                        decoration: const InputDecoration(
+                          labelText: 'Görsel veya video / isteğe bağlı',
+                        ),
+                        items: mediaLibrary
+                            .map(
+                              (media) => DropdownMenuItem<String>(
+                                value: media['id'],
+                                child: Text(
+                                  media['filename'],
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            )
+                            .toList(),
+                        onChanged: (value) =>
+                            setState(() => item.mediaId = value),
+                      ),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        TextButton.icon(
+                          onPressed: uploading ? null : () => addMedia(item),
+                          icon: const Icon(Icons.upload_outlined, size: 17),
+                          label: Text(
+                            uploading
+                                ? 'Yükleniyor…'
+                                : 'Kendi görselimi / videomu ekle',
+                          ),
+                        ),
+                        if (item.mediaId != null)
+                          TextButton(
+                            onPressed: () => openEditor(
+                              context,
+                              MediaViewer(mediaId: item.mediaId!),
+                            ),
+                            child: const Text('Önizle'),
+                          ),
+                        if (item.mediaId != null)
+                          TextButton(
+                            onPressed: () =>
+                                setState(() => item.mediaId = null),
+                            child: const Text('Bağlantıyı çıkar'),
+                          ),
+                        if (kind == 'exercise')
+                          TextButton.icon(
+                            onPressed: uploading
+                                ? null
+                                : () => saveLibrary(item),
+                            icon: const Icon(
+                              Icons.library_add_outlined,
+                              size: 17,
+                            ),
+                            label: const Text('Klinik kütüphanesine kaydet'),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+            ],
+            OutlinedButton.icon(
+              onPressed: items.length >= 40
+                  ? null
+                  : () => setState(() => items.add(DraftItem())),
+              icon: const Icon(Icons.add),
+              label: const Text('Kendi içeriğimi ekle'),
+            ),
+            const SizedBox(height: 24),
+            TextFormField(
+              controller: note,
+              maxLines: 3,
+              maxLength: 4000,
+              decoration: const InputDecoration(
+                labelText: 'Programın genel notu',
               ),
             ),
-            const SizedBox(height: 16),
+            if (widget.program != null)
+              const Padding(
+                padding: EdgeInsets.only(top: 12),
+                child: Text(
+                  'Yeni sürüm kaydedilir. Önceki sürüme bağlı tamamlanma kayıtları korunur.',
+                  style: TextStyle(color: muted),
+                ),
+              ),
           ],
-          OutlinedButton.icon(
-            onPressed: items.length >= 40
-                ? null
-                : () => setState(() => items.add(DraftItem())),
-            icon: const Icon(Icons.add),
-            label: const Text('Kendi içeriğimi ekle'),
-          ),
-          const SizedBox(height: 24),
-          TextFormField(
-            controller: note,
-            maxLines: 3,
-            maxLength: 4000,
-            decoration: const InputDecoration(
-              labelText: 'Programın genel notu',
-            ),
-          ),
-          if (widget.program != null)
-            const Padding(
-              padding: EdgeInsets.only(top: 12),
-              child: Text(
-                'Yeni sürüm kaydedilir. Önceki sürüme bağlı tamamlanma kayıtları korunur.',
-                style: TextStyle(color: muted),
-              ),
-            ),
-        ],
+        ),
       ),
     ),
   );

@@ -23,14 +23,21 @@ const completionLabels = {
 };
 
 class CareScreen extends StatefulWidget {
-  const CareScreen({super.key, required this.care});
+  const CareScreen({super.key, required this.care, this.initialTab = 0});
   final Care care;
+  final int initialTab;
   @override
   State<CareScreen> createState() => _CareScreenState();
 }
 
 class _CareScreenState extends State<CareScreen> {
-  int tab = 0;
+  late int tab;
+  @override
+  void initState() {
+    super.initState();
+    tab = widget.initialTab;
+  }
+
   bool fullHistory = false;
   final scroll = ScrollController();
   String? metricId, method;

@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
-const ink = Color(0xff20242e);
-const muted = Color(0xff666d7c);
-const accent = Color(0xff355cce);
-const canvas = Color(0xfff6f7f9);
-const line = Color(0xffe3e5eb);
-const sidebar = Color(0xff1c202a);
-const accentSurface = Color(0xffedf1fc);
+const ink = Color(0xff172b24);
+const muted = Color(0xff66766e);
+const accent = Color(0xff008260);
+const canvas = Color(0xfff7faf8);
+const line = Color(0xffe4ebe6);
+const sidebar = Color(0xffffffff);
+const accentSurface = Color(0xffe6f6ed);
 
 ThemeData appTheme() {
   final scheme = ColorScheme.fromSeed(
@@ -26,8 +26,8 @@ ThemeData appTheme() {
     splashFactory: NoSplash.splashFactory,
     textTheme: const TextTheme(
       headlineLarge: TextStyle(
-        fontSize: 28,
-        fontWeight: FontWeight.w600,
+        fontSize: 30,
+        fontWeight: FontWeight.w700,
         letterSpacing: -.8,
         color: ink,
       ),
@@ -61,15 +61,15 @@ ThemeData appTheme() {
       fillColor: Colors.white,
       contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
       border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(7),
+        borderRadius: BorderRadius.circular(10),
         borderSide: const BorderSide(color: line),
       ),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(7),
+        borderRadius: BorderRadius.circular(10),
         borderSide: const BorderSide(color: line),
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(7),
+        borderRadius: BorderRadius.circular(10),
         borderSide: const BorderSide(color: accent, width: 1.5),
       ),
     ),
@@ -81,7 +81,7 @@ ThemeData appTheme() {
           fontWeight: FontWeight.w600,
         ),
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(7)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
@@ -89,7 +89,7 @@ ThemeData appTheme() {
         foregroundColor: ink,
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
         side: const BorderSide(color: line),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(7)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       ),
     ),
     textButtonTheme: TextButtonThemeData(
@@ -109,7 +109,7 @@ ThemeData appTheme() {
     ),
     tooltipTheme: TooltipThemeData(
       decoration: BoxDecoration(
-        color: sidebar,
+        color: ink,
         borderRadius: BorderRadius.circular(5),
       ),
     ),
@@ -154,7 +154,7 @@ class Panel extends StatelessWidget {
     decoration: BoxDecoration(
       color: Colors.white,
       border: Border.all(color: line),
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(14),
     ),
     child: child,
   );
@@ -277,11 +277,11 @@ class Brand extends StatelessWidget {
         width: size + 9,
         height: size + 9,
         decoration: BoxDecoration(
-          color: light ? Colors.white : ink,
-          borderRadius: BorderRadius.circular(7),
+          color: light ? Colors.white : accent,
+          borderRadius: BorderRadius.circular(10),
         ),
         child: Icon(
-          Icons.stacked_line_chart_rounded,
+          Icons.accessibility_new_rounded,
           size: size,
           color: light ? sidebar : Colors.white,
         ),
@@ -290,7 +290,7 @@ class Brand extends StatelessWidget {
       Text(
         'E-FTR',
         style: TextStyle(
-          color: light ? Colors.white : ink,
+          color: light ? Colors.white : accent,
           fontSize: size,
           fontWeight: FontWeight.w600,
           letterSpacing: -.8,

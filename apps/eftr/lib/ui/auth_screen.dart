@@ -56,43 +56,83 @@ class _AuthScreenState extends State<AuthScreen> {
     final state = context.watch<Workspace>();
     final demoPicker = state.isDemo && !manualLogin && mode == 'login';
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: canvas,
       body: SafeArea(
-        child: Column(
-          children: [
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 20),
-              decoration: const BoxDecoration(
-                border: Border(bottom: BorderSide(color: line)),
-              ),
-              child: Row(
-                children: [
-                  const Brand(size: 20),
-                  const Spacer(),
-                  if (state.isDemo)
-                    const StatusTag('ÖRNEK ORTAM', color: accent),
-                ],
-              ),
-            ),
-            Expanded(
-              child: Center(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(24),
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(
-                      maxWidth: demoPicker ? 840 : 360,
-                    ),
-                    child: demoPicker ? _scenarios(state) : _form(state),
+        child: LayoutBuilder(
+          builder: (context, size) {
+            final wide = size.maxWidth >= 900 && !demoPicker;
+            final content = Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(28),
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: demoPicker ? 880 : 400),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (!wide) ...[
+                        Row(
+                          children: [
+                            const Brand(size: 22),
+                            const Spacer(),
+                            if (state.isDemo)
+                              const StatusTag('ÖRNEK ORTAM', color: accent),
+                          ],
+                        ),
+                        const SizedBox(height: 44),
+                      ],
+                      demoPicker ? _scenarios(state) : _form(state),
+                    ],
                   ),
                 ),
               ),
-            ),
-            if (!state.isDemo)
-              const Padding(
-                padding: EdgeInsets.all(16),
-                child: StatusTag('Geliştirme sürümü · Yalnızca örnek veriler'),
-              ),
-          ],
+            );
+            if (!wide) return content;
+            return Row(
+              children: [
+                Expanded(
+                  flex: 4,
+                  child: Container(
+                    color: accentSurface,
+                    padding: const EdgeInsets.all(56),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Brand(size: 28),
+                        const Spacer(),
+                        for (final entry in [
+                          (Icons.fitness_center, 'Egzersiz programları'),
+                          (Icons.insights_outlined, 'Muayene ve ölçümler'),
+                          (Icons.restaurant_outlined, 'Beslenme planları'),
+                        ])
+                          Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 14),
+                            child: Row(
+                              children: [
+                                Icon(entry.$1, color: accent, size: 25),
+                                const SizedBox(width: 16),
+                                Expanded(
+                                  child: Text(
+                                    entry.$2,
+                                    style: const TextStyle(
+                                      fontSize: 17,
+                                      color: ink,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        const Spacer(),
+                        if (state.isDemo)
+                          const StatusTag('ÖRNEK ORTAM', color: accent),
+                      ],
+                    ),
+                  ),
+                ),
+                Expanded(flex: 5, child: content),
+              ],
+            );
+          },
         ),
       ),
     );

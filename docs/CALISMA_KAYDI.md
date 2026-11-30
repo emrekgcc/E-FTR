@@ -134,3 +134,12 @@ Kapanış: Windows 0.3.0 release derlemesi ve başlatıcının dosya kontrolü g
 Vize şablonundaki başlıklar E-FTR'ye göre dolduruldu. Sunumda 10 veri gereksinimi, 10 işlevsel gereksinim ve beş senaryo akışı bulunuyor. Beş örnek fonksiyon servis kodundan gövdeleriyle alındı; girdi, sonuç ve örnek kullanım eklendi. Fizyoterapist ve diyetisyen aynı uzman rolünün ayrı kullanımları olarak listelendi. Üç arayüz sayfası ve bir mobil görünüm örneği kullanıldı. Toplam 23 slayt var.
 
 Kod örneklerinin uygulama kaynağıyla aynı olduğu Python sözdizimi ağacı karşılaştırmasıyla kontrol edildi. Besin hesabı ve Türkçe arama örnekleri çalıştırıldı. PowerPoint paket, font ve yerleşim kontrolleri geçti. Uygulama ekranları kurmaca verilerle alındı. Masaüstü uygulamasının kodu bu turda değişmedi. Sunum bağlantısı README'ye eklendi. Commit başlıklarının kısa Türkçe yazılması çalışma kuralına işlendi; geçmiş commit'ler değiştirilmedi.
+
+
+## 30 Kasım 2026 - Arayüz güncellemesi
+
+Hasta ve uzman için hazırlanan 36 ekranlık tasarım seti kullanıcı tarafından onaylandı. Ortak Flutter teması, beyaz sol menü, mobil kısayollar, hasta klinik kartları ve uzman panelindeki sayımlar yenilendi. Egzersiz kütüphanesi geniş ekranda atama formunun yanına alındı; ekleme ve sürükleme mevcut kayıt akışına bağlandı. Dar ekranda ayrı kütüphane kullanılmaya devam ediyor. Beslenme toplamları geniş ekranda sağ sütuna taşındı. Büyük yazıda gün tamamlama satırının taşması ve hareket şemasının geniş alanda bozulması düzeltildi.
+
+Mevcut 14 Flutter testi geçti. Kurmaca servis kayıtlarıyla altı güncel görünüm ayrıca render edildi; bu çalışma fiziksel telefon denemesi değildir. Dart analizi temiz ve Windows release derlemesi başarılı. Sunumun 16–19. sayfalarındaki görüntüler güncel Flutter bileşenleriyle değiştirildi; rol tablosu ve son durum metni yenilendi. Sunum 23 slayt olarak kaldı.
+
+Uzak sunucu kurulumu, gerçek Android/iOS cihaz denemeleri ve üretim yayını bu turda yapılmadı. Yerel örnek servis ve mevcut kullanıcı kayıtları korundu.
