@@ -60,7 +60,7 @@ Bu kontroller arayüz taslağına aittir. Ürün uygulamasında sunucu erişim k
 ## Açık işler
 
 1. Alan uzmanıyla gerçek ölçüm/hareket/beslenme şablonlarını ve not görünürlüğünü doğrulamak.
-2. Kapalı takibin sorumlusunun, takibi yeniden açmadan devredilmesini tamamlamak. Hasta tarafından tarihli kilo girişi ayrıca açık.
+2. Klinik sahipliği değişikliğini ve hasta tarafından tarihli kilo girişini ayrıca tasarlamak.
 3. Program revizyonunun geçmiş gün planına etkisini ve program sonlandırma kurallarını netleştirmek. Kapalı takipler için üretim saklama süreleri ayrıca belirlenmeli.
 4. Android SDK lisansları sonrasında Android cihaz derlemesi; macOS/Xcode ile iOS testi.
 5. E-posta doğrulama, parola sıfırlama, güvenli kalıcı giriş ve oturum ekranları.
@@ -100,11 +100,13 @@ Mevcut uzman hesabı kendi e-postasına bağlı daveti kabul ederek başka bir F
 
 Hasta devrinde mevcut uzman isteği dosyadan başlatıyor. Hasta ve hedef uzman **Hasta devirleri** ekranından sırasıyla onaylıyor. Devirde paylaşılan kayıtlar korunuyor, eski uzmanın dosya erişimi sona eriyor ve yeni uzman önceki özel notlara erişemiyor.
 
-Uzman ekipten ayrılabiliyor veya klinik sahibi üyeliğini kaldırabiliyor. Bekleyen hasta isteği, açık veya kapalı takip uzmana bağlıysa ayrılma engellenir. Ayrılma tamamlanınca üyelik, hasta katılım kodu ve uzmana yönelen açık devir istekleri kapanır. Diğer kliniklerdeki üyelikler korunur. Kapalı takibin sorumlusunu sağlık kaydını yeniden açmadan değiştirmek sıradaki klinik işidir.
+Uzman ekipten ayrılabiliyor veya klinik sahibi üyeliğini kaldırabiliyor. Bekleyen hasta isteği, açık veya kapalı takip uzmana bağlıysa ayrılma engellenir. Kapalı takip hasta ve yeni uzmanın onayıyla devredilebilir ve salt okunur kalır. Ayrılma tamamlanınca üyelik, hasta katılım kodu ve uzmana yönelen açık devir istekleri kapanır. Diğer kliniklerdeki üyelikler korunur.
 
 Devir için kabul ölçütleri:
 
 1. Yalnızca atanmış uzman, aynı kliniğin etkin uzmanlarından birine devir isteği başlatabilir. İstek beklerken hasta dosyasının mevcut yetkileri korunur.
 2. Hasta hedef uzmanı görüp devri kabul edebilir veya reddedebilir. Hedef uzman da devri üstlenmeyi onaylar. İki onay gelmeden dosya açılmaz.
-3. Başarılı devirde tek takip kaydı ve geçmiş sürümler korunur. Eski uzmanın dosya erişimi kapanır. Yeni uzman, paylaşılan geçmişi görür ve yeni kayıt açabilir. Önceki özel notlar ve bu notları içeren düzeltme geçmişi erişim dışında kalır.
+3. Başarılı devirde tek takip kaydı ve geçmiş sürümler korunur. Eski uzmanın dosya erişimi kapanır. Yeni uzman paylaşılan geçmişi görür. Takip açıksa yeni kayıt ekleyebilir. Önceki özel notlar ve bu notları içeren düzeltme geçmişi erişim dışında kalır.
 4. İptal, ret, tekrarlı istek, kapanan takip ve ekipten ayrılmış hedef uzman ayrı ayrı sınanır. Eski mesajların yazarı devirden sonra da doğru gösterilir.
+
+Sonraki üretim adımı PostgreSQL için açık şema geçiş komutu ve sürüm kontrolüdür. Mevcut yerel SQLite kayıtları korunmalı. PostgreSQL kullanan servis beklenen şema sürümüyle açılmalı, testler boş ve kurmaca veriyle doldurulmuş ayrı ortamlarda çalışmalıdır.

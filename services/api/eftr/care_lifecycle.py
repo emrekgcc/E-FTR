@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from . import models as m, records as out, schemas as s
 from .access import care_for_user
-from .care_transfers import cancel_on_close
+from .care_transfers import cancel_pending_transfer
 
 
 def lifecycle_routes(database, current_user, mutation):
@@ -34,8 +34,7 @@ def lifecycle_routes(database, current_user, mutation):
             ).values(status=data.status)).rowcount
             if not changed:
                 raise HTTPException(409, "Takip durumu değişti. Kaydı yenileyin.")
-            if data.status == "closed":
-                cancel_on_close(db, care, user)
+            cancel_pending_transfer(db, care, user)
             db.add(m.CareStateEvent(
                 relationship_id=care_id, revision=revision + 1, expert_id=user.id,
                 status=data.status, reason=data.reason,

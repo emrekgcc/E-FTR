@@ -314,12 +314,16 @@ class _CareScreenState extends State<CareScreen> {
                       if (care.closed)
                         const StatusTag('Kapalı takip · Salt okunur'),
                       if (isExpert &&
-                          care.approved &&
+                          care.canOpen &&
                           care.specialty == 'physiotherapy')
                         TextButton.icon(
                           onPressed: () => showTransferStart(context, care),
                           icon: const Icon(Icons.swap_horiz),
-                          label: const Text('Hasta devri başlat'),
+                          label: Text(
+                            care.closed
+                                ? 'Kapalı takibi devret'
+                                : 'Hasta devri başlat',
+                          ),
                         ),
                       if (isExpert && care.canOpen)
                         TextButton.icon(

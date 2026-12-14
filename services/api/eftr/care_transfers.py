@@ -24,7 +24,7 @@ def close_transfer(db, row, user, status):
     db.add(m.AuditEntry(actor_id=user.id, entity_id=row.id, action=f"transfer.{status}"))
 
 
-def cancel_on_close(db, care, user):
+def cancel_pending_transfer(db, care, user):
     row = db.scalar(select(m.CareTransfer).where(
         m.CareTransfer.relationship_id == care.id, m.CareTransfer.open_slot == 1,
     ))
@@ -46,7 +46,7 @@ def lock_target(db, target, clinic):
 
 
 def permitted_actions(transfer, care, user):
-    if transfer.open_slot != 1 or care.status != "approved" or care.expert_id != transfer.source_id:
+    if transfer.open_slot != 1 or care.status not in ("approved", "closed") or care.expert_id != transfer.source_id:
         return []
     if user.id == transfer.source_id:
         return ["cancel"]
@@ -71,7 +71,7 @@ def transfer_routes(database, current_user, mutation):
 
     @router.get("/relationships/{care_id}/transfer-targets")
     def transfer_targets(care_id: str, user: User, db: Db):
-        care = care_for_user(db, user, care_id, expert_only=True)
+        care = care_for_user(db, user, care_id, expert_only=True, allow_closed=True)
         clinic = current_clinic(db, care, user)
         return [{"id": member.id, "name": member.name} for member in active_members(db, clinic)
                 if member.id != user.id]
@@ -79,7 +79,7 @@ def transfer_routes(database, current_user, mutation):
     @router.post("/relationships/{care_id}/transfers", status_code=201)
     def request_transfer(care_id: str, data: TransferInput, request: Request,
                          user: User, db: Db, idempotency_key: Key = None):
-        care = care_for_user(db, user, care_id, expert_only=True, write=True)
+        care = care_for_user(db, user, care_id, expert_only=True, allow_closed=True, write=True)
         clinic = current_clinic(db, care, user)
 
         def save():
@@ -117,6 +117,7 @@ def transfer_routes(database, current_user, mutation):
             result.append({
                 "id": row.id,
                 "status": row.status,
+                "care_closed": care.status == "closed",
                 "clinic_name": clinic.name,
                 "source_name": db.get(m.User, row.source_id).name,
                 "target_name": db.get(m.User, row.target_id).name,
@@ -147,7 +148,7 @@ def transfer_routes(database, current_user, mutation):
         db.refresh(row, with_for_update=True)
 
         def save():
-            if row.open_slot != 1 or care.status != "approved" or care.expert_id != row.source_id:
+            if row.open_slot != 1 or care.status not in ("approved", "closed") or care.expert_id != row.source_id:
                 raise HTTPException(409, "Devir isteği artık beklemiyor.")
             if data.decision not in permitted_actions(row, care, user):
                 raise HTTPException(403, "Bu devir işlemi için yetkiniz yok.")

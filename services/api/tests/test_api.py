@@ -340,6 +340,56 @@ def test_clinic_departure_blocks_open_or_archived_assignments(context):
     assert client.get(path, headers=auth["other"]).json()["status"] == "closed"
 
 
+def test_archived_followup_can_transfer_without_restoring_writes_then_member_can_leave(context):
+    client, app, auth, codes = context
+    clinic_id = codes[0]["clinic_id"]
+    with app.state.sessions() as db:
+        member_id = db.scalar(select(m.User.id).where(m.User.email == "other@example.com"))
+        owner_id = db.scalar(select(m.User.id).where(m.User.email == "expert@example.com"))
+        db.add(m.ClinicMember(clinic_id=clinic_id, expert_id=member_id))
+        db.commit()
+    base = f"/v1/clinics/{clinic_id}"
+    code = client.post(base + "/join-code", headers=auth["other"]).json()["code"]
+    care = client.post("/v1/relationships/join", json={"code": code}, headers=auth["patient"]).json()
+    path = f"/v1/relationships/{care['id']}"
+    assert client.post(path + "/decision", json={"decision": "approved"}, headers=auth["other"]).status_code == 200
+    message = post(client, path + "/messages", {"body": "Kurmaca geçmiş mesaj"}, auth["other"]).json()
+
+    def state_transition(status, revision):
+        return post(client, path + "/status", {
+            "status": status, "reason": "Kurmaca durum güncellemesi", "expected_revision": revision,
+        }, auth["other"])
+
+    def request_archived_transfer():
+        created = post(client, path + "/transfers", {"target_id": owner_id}, auth["other"])
+        assert created.status_code == 201, created.text
+        return f"/v1/care-transfers/{created.json()['id']}/decision"
+
+    assert state_transition("closed", 0).status_code == 200
+    stale = request_archived_transfer()
+    assert post(client, stale, {"decision": "accept"}, auth["patient"]).status_code == 200
+    assert state_transition("approved", 1).status_code == 200
+    assert post(client, stale, {"decision": "accept"}, auth["expert"]).status_code == 409
+    assert state_transition("closed", 2).status_code == 200
+
+    current = request_archived_transfer()
+    assert post(client, current, {"decision": "accept"}, auth["patient"]).status_code == 200
+    inbox = client.get("/v1/care-transfers", headers=auth["expert"]).json()
+    assert inbox[0]["status"] == "pending_expert" and inbox[0]["care_closed"] is True
+    assert client.get(path, headers=auth["expert"]).status_code == 404
+    assert post(client, current, {"decision": "accept"}, auth["expert"]).json()["status"] == "completed"
+    assert client.get(path, headers=auth["other"]).status_code == 404
+    for party in ("patient", "expert"):
+        detail = client.get(path, headers=auth[party]).json()
+        assert detail["id"] == care["id"] and detail["status"] == "closed" and detail["expert_id"] == owner_id
+        assert detail["messages"][0]["id"] == message["id"] and detail["messages"][0]["sender_name"] == "other"
+        assert "closed_reason" not in detail
+        assert post(client, path + "/messages", {"body": "Kurmaca yeni mesaj"}, auth[party]).status_code == 409
+    assert post(client, base + "/team/remove", {
+        "expert_id": member_id, "reason": "Kurmaca ayrılış",
+    }, auth["other"]).status_code == 200
+
+
 def test_member_can_leave_and_a_rejected_patient_can_request_the_remaining_expert(context):
     client, app, auth, codes = context
     clinic_id = codes[0]["clinic_id"]

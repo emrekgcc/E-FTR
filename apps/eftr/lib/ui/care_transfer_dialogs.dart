@@ -72,7 +72,9 @@ class _TransferStartState extends State<_TransferStart> {
   Widget build(BuildContext context) => PopScope(
     canPop: !_saving,
     child: AlertDialog(
-      title: const Text('Hasta devri başlat'),
+      title: Text(
+        widget.care.closed ? 'Kapalı takibi devret' : 'Hasta devri başlat',
+      ),
       scrollable: true,
       content: SizedBox(
         width: 400,
@@ -96,6 +98,10 @@ class _TransferStartState extends State<_TransferStart> {
                 const Text(
                   'Yeni uzman ancak hasta ve kendisi onay verdikten sonra paylaşılan takip kayıtlarına erişebilir.',
                 ),
+                if (widget.care.closed)
+                  const Text(
+                    'Takip kapalı kalır ve yeni klinik kayıt eklenemez.',
+                  ),
                 const SizedBox(height: 12),
                 DropdownButtonFormField<String>(
                   initialValue: _target,
@@ -183,6 +189,7 @@ class _TransferInboxState extends State<_TransferInbox> {
   Future<void> _respond(Json row, String action) async {
     final state = context.read<Workspace>();
     final isExpert = state.account?.isExpert ?? false;
+    final closed = row['care_closed'] == true;
     final text = switch (action) {
       'accept' when isExpert =>
         'Onayınızdan sonra paylaşılan takip kayıtlarına erişebileceksiniz. Önceki uzmanın özel notları size açılmaz.',
@@ -195,7 +202,11 @@ class _TransferInboxState extends State<_TransferInbox> {
       context: context,
       builder: (context) => AlertDialog(
         title: Text(_labels[action]!),
-        content: Text(text),
+        content: Text(
+          closed && action == 'accept'
+              ? '$text Takip kapalı ve salt okunur kalacak.'
+              : text,
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -263,6 +274,7 @@ class _TransferInboxState extends State<_TransferInbox> {
                     style: Theme.of(context).textTheme.titleSmall,
                   ),
                   Text('${row['source_name']} → ${row['target_name']}'),
+                  if (row['care_closed'] == true) const Text('Kapalı takip'),
                   Text(
                     '${_states[row['status']] ?? 'Devir isteği'} · ${dayLabel(row['created_at'])}',
                   ),

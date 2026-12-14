@@ -79,7 +79,7 @@ Klinik ekip üyeliği, diğer uzmanların hasta kayıtlarına veya onay bekleyen
 
 ### Hasta devri
 
-Atanmış fizyoterapist, açık bir takibi aynı klinikteki etkin uzmana devretmeyi isteyebilir. Hasta onayı gelmeden hedef uzman isteği görmez. Ardından hedef uzman dosyayı görmeden devri üstlenebilir. İki onayla aynı takip kaydı yeni uzmana geçer. Önceki uzman dosyayı artık açamaz. Yeni uzman paylaşılan muayeneleri, programları, mesajları ve dosyaları görebilir. Önceki uzmanın özel notları, düzeltme gerekçeleri ve önceki kapatma gerekçeleri paylaşılmaz. Önceki uzmanın muayenesi yeni uzman tarafından değiştirilemez. Eski mesajı gönderen hesap adı korunur. Takibin kapanması açık devir isteğini iptal eder.
+Atanmış fizyoterapist, açık veya kapalı takibin sorumluluğunu aynı klinikteki etkin uzmana devretmeyi isteyebilir. Hasta onayı gelmeden hedef uzman isteği görmez. Ardından hedef uzman dosyayı görmeden devri üstlenebilir. İki onayla aynı takip kaydı yeni uzmana geçer. Önceki uzman dosyayı artık açamaz. Yeni uzman paylaşılan muayeneleri, programları, mesajları ve dosyaları görebilir. Önceki uzmanın özel notları, düzeltme gerekçeleri ve önceki kapatma gerekçeleri paylaşılmaz. Önceki uzmanın muayenesi yeni uzman tarafından değiştirilemez. Eski mesajı gönderen hesap adı korunur. Kapalı takip devirden sonra da salt okunur kalır. Takibi kapatmak veya yeniden açmak bekleyen devri iptal eder.
 
 ### Uzman ayrılığı
 

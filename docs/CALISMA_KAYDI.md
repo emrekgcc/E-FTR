@@ -209,3 +209,9 @@ Doğrulama: 31 API ve 23 Flutter testi geçti. İki onay, klinik ayrımı, ret v
 Uzmanın klinikten ayrılmasını ve klinik sahibinin bir ekip üyesinin üyeliğini kaldırmasını ekledim. Hasta takibi veya bekleyen isteği bulunan üyede işlemi engelledim. Ayrılış tamamlandığında klinik erişimi ve katılım kodu kapanıyor, üyeye yönelen bekleyen devirler iptal ediliyor. Diğer klinik üyelikleri korunuyor. Reddedilmiş başvuru sahibi yeni yetkili uzmanın koduyla aynı klinikte yeniden başvurabiliyor.
 
 Doğrulama: 34 API ve 24 Flutter testi geçti. Gerekçeli ayrılış, açık ve kapalı kayıtlar ile bekleyen istekler için engel, önceki kodun iptali, klinik ayrımı, bekleyen devrin iptali ve reddedilmiş başvurunun yeniden açılması sınandı. Dart biçim ve analiz kontrolleri temiz. Windows release derlendi. Fiziksel cihaz testi açık.
+
+## 14 Aralık 2026 - Kapalı takip devri
+
+Kapalı takibin, hasta ve yeni uzman onayından sonra salt okunur kalarak devredilmesini ekledim. Takip durumu değişirse bekleyen onaylar geçersiz olur. Devir tamamlanınca eski uzmanın erişimi kapanır. Başka takip veya bekleyen istek kendisine bağlı değilse uzman klinikten ayrılabilir.
+
+Doğrulama: 35 API ve 24 Flutter testi geçti. Önceki uzmanın erişimi, eski mesajın göndereni ve kapalı takipte yazma engeli denendi. Dart analizi temiz. Windows release derlendi. Ayrı kurulum isteyen ekran yakalama testi atlandı. Fiziksel cihaz testi açık.

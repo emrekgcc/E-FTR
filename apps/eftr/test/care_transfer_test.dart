@@ -44,6 +44,7 @@ void main() {
                   'source_name': 'Önceki Uzman',
                   'target_name': 'Yeni Uzman',
                   'patient_name': 'Örnek Hasta',
+                  'care_closed': true,
                   'created_at': '2026-12-01T10:00:00Z',
                   'status': approved ? 'pending_expert' : 'pending_patient',
                   'actions': approved ? ['reject'] : ['accept', 'reject'],
@@ -88,6 +89,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(
       find.textContaining('Yeni Uzman devri de onaylarsa'),
+      findsOneWidget,
+    );
+    expect(
+      find.textContaining('Takip kapalı ve salt okunur kalacak.'),
       findsOneWidget,
     );
     await tester.tap(find.widgetWithText(FilledButton, 'Onayla'));
