@@ -1,11 +1,17 @@
 from fastapi import HTTPException
 
-from .models import CareRelationship, Clinic
+from .models import CareRelationship, Clinic, ClinicMember
+
+
+def is_clinic_expert(db, user, clinic):
+    return user.role == "expert" and (
+        clinic.owner_id == user.id or db.get(ClinicMember, (clinic.id, user.id)) is not None
+    )
 
 
 def clinic_for_expert(db, user, clinic_id):
     clinic = db.get(Clinic, clinic_id)
-    if not clinic or user.role != "expert" or clinic.owner_id != user.id:
+    if not clinic or not is_clinic_expert(db, user, clinic):
         raise HTTPException(404, "Klinik bulunamadı.")
     return clinic
 

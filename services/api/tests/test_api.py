@@ -66,6 +66,63 @@ def test_join_approval_and_clinic_isolation(context):
     assert client.get(f"/v1/relationships/{other_care}", headers=auth["expert"]).status_code == 404
 
 
+def test_clinic_team_keeps_patient_files_with_assigned_expert(context):
+    client, _, auth, codes = context
+    clinic_id = codes[0]["clinic_id"]
+    team = f"/v1/clinics/{clinic_id}/team"
+    invitations = f"{team}/invitations"
+    email = {"email": "physio@example.com"}
+    for role in ("other", "patient"):
+        assert client.post(invitations, json=email, headers=auth[role]).status_code == 404
+    first = client.post(invitations, json=email, headers=auth["expert"])
+    latest = client.post(invitations, json=email, headers=auth["expert"])
+    assert first.status_code == latest.status_code == 201
+    details = {**email, "name": "Örnek fizyoterapist", "password": uuid4().hex}
+    activation = "/v1/auth/activate"
+    assert client.post(activation, json={**details, "invitation": first.json()["code"]}).status_code == 400
+    details["invitation"] = latest.json()["code"]
+    assert client.post(activation, json={**details, "email": "different@example.com"}).status_code == 400
+    new_expert = client.post(activation, json=details)
+    assert new_expert.status_code == 200
+    staff = {"Authorization": "Bearer " + new_expert.json()["token"]}
+    assert client.post(activation, json=details).status_code == 400
+    assert client.get(team, headers=staff).status_code == 404
+    assert client.post(invitations, json={"email": "second@example.com"}, headers=staff).status_code == 404
+    assert client.get(team, headers=auth["expert"]).json() == [{"name": details["name"], **email}]
+    assert client.get("/v1/clinics", headers=staff).json() == [
+        {"id": clinic_id, "name": "Denge", "specialty": "physiotherapy", "is_owner": False}
+    ]
+    assert client.get(f"/v1/exercises?clinic_id={clinic_id}", headers=staff).status_code == 200
+    assert client.get(f"/v1/exercises?clinic_id={codes[1]['clinic_id']}", headers=staff).status_code == 404
+
+    rotate = f"/v1/clinics/{clinic_id}/join-code"
+    old_code = client.post(rotate, headers=staff).json()["code"]
+    code = client.post(rotate, headers=staff).json()["code"]
+    assert client.post(rotate, headers=auth["other"]).status_code == 404
+    join = "/v1/relationships/join"
+    assert client.post(join, json={"code": old_code}, headers=auth["patient"]).status_code == 400
+    result = client.post(join, json={"code": code}, headers=auth["patient"])
+    assert result.status_code == 200
+    care = f"/v1/relationships/{result.json()['id']}"
+    decision = {"decision": "approved"}
+    assert client.get(care, headers=auth["patient"]).status_code == 403
+    assert client.post(care + "/decision", json=decision, headers=auth["expert"]).status_code == 404
+    assert client.post(care + "/decision", json=decision, headers=staff).status_code == 200
+    assert client.get(care, headers=auth["expert"]).status_code == 404
+    assert client.get("/v1/relationships", headers=auth["expert"]).json() == []
+    assert client.get(care, headers=auth["patient"]).status_code == 200
+    assert client.post(join, json={"code": codes[0]["join_code"]}, headers=auth["patient"]).status_code == 409
+
+    attachment = client.post(
+        care + "/attachments", files={"file": ("test.pdf", b"%PDF-1.7\nexample", "application/pdf")},
+        headers=staff,
+    )
+    assert attachment.status_code == 201
+    download = f"/v1/attachments/{attachment.json()['id']}"
+    assert client.get(download, headers=auth["patient"]).status_code == 200
+    assert client.get(download, headers=auth["expert"]).status_code == 404
+
+
 def test_program_feedback_zero_idempotency_and_revisions(context):
     client, app, auth, _ = context
     care = approved(context)

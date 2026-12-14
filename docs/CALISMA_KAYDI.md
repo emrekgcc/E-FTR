@@ -147,3 +147,13 @@ Uzak sunucu kurulumunu, gerçek Android/iOS cihaz denemelerini ve üretim yayın
 ## 30 Kasım 2026 - Proje açıklamaları
 
 README’deki açıklamaları, neyi yaptığımı daha doğrudan anlatacak şekilde düzenledim. Uzun ve resmî cümleleri sadeleştirdim. Kurulum komutlarını, bağlantıları, kaynak bilgilerini ve tamamlamadığım işleri korudum. Commit başlıklarını da “ekle” ve “yenile” yerine “ekledim” ve “yeniledim” gibi yazdım.
+
+## 14 Aralık 2026 - FTR klinik ekibi
+
+FTR kliniğinin sahibine Profil ekranından ek fizyoterapist davet etme ve etkinleşen ekip üyelerini listeleme imkânı ekledim. Uzman kendi hasta katılım kodunu oluşturuyor. Hasta kodu girdiğinde istek doğrudan o uzmana gidiyor. Klinik sahibi de dahil olmak üzere ekipteki diğer uzmanlar hastanın takip kaydına otomatik erişemiyor. Klinik hareket kütüphanesini ekip için ortak tuttum. Mevcut tek uzmanlı kurulumlar ve önceki takipler aynı şekilde çalışıyor.
+
+Tek uzmanlı ve ekipli kliniklerin kullanacağı ortak ilk sürümün kabul koşullarını geliştirme planına ekledim. Mevcut hesabın bir ekibe katılması, ekipten ayrılma, hasta devri, takip kapatma, fiziksel cihaz denemeleri ve üretim kurulumu açık.
+
+Doğrulama: 23 API testi geçti. Yeni test, yenilenen davet ve hasta kodlarının eskilerini geçersiz bıraktığını, davetin farklı e-postayla kullanılamadığını ve klinik sahibinin diğer uzmanın hasta dosyasına ve ekine erişemediğini doğruladı.
+
+Dart biçim ve analiz kontrolleri temiz. 14 Flutter testi geçti. Görsel çıktı için ayrı kurulum isteyen ekran yakalama testi bu çalıştırmada atlandı. Windows release derlendi.

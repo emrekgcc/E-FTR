@@ -7,7 +7,7 @@ from sqlalchemy import select
 from PIL import Image, UnidentifiedImageError
 
 from . import models as m, records as out
-from .access import clinic_for_expert
+from .access import clinic_for_expert, is_clinic_expert
 from .files import store_upload
 
 
@@ -51,7 +51,7 @@ def media_routes(database, current_user, storage: Path):
         if not row:
             raise HTTPException(404, "İçerik bulunamadı.")
         clinic = db.get(m.Clinic, row.clinic_id)
-        allowed = user.role == "expert" and clinic.owner_id == user.id
+        allowed = is_clinic_expert(db, user, clinic)
         if not allowed and user.role == "patient":
             revisions = db.scalars(select(m.ProgramRevision).join(m.Program, m.ProgramRevision.program_id == m.Program.id).join(m.CareRelationship, m.Program.relationship_id == m.CareRelationship.id).where(
                 m.CareRelationship.patient_id == user.id, m.CareRelationship.clinic_id == row.clinic_id,

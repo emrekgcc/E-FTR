@@ -70,3 +70,9 @@ Tablo ürünün hedef davranışını gösterir. İlk serviste klinik sahibi uzm
 İlk yerel sürümde boy genel profilde ve onaylı uzmanlara açık; muayene ölçümleri ilgili klinik ilişkisinde tutulur. Hasta tarafından tarihli kilo girişi henüz uygulanmamıştır. Hastaya açık not/tanı ve ayrı özel uzman notu uygulanmış; özel not hasta yanıtından sunucuda çıkarılmıştır. Bu geçici ürün tercihleri kullanıcı/alan uzmanıyla doğrulanmalıdır.
 
 Programın eski sürümleri ve tamamlanma kaydının sürüm bağı saklanır. Muayeneler şu anda eklemelidir; düzeltme ekranı ve düzeltme gerekçesi akışı tamamlanmış değildir. Takip sonlandırma, veri saklama/silme ve klinik içi uzman devri açık işlerdir.
+
+## 14 Aralık 2026 - FTR klinik ekibi
+
+Klinik sahibinin yeni uzman hesabı davet etmesi ve ekip listesini görmesi uygulanmıştır. Klinik sahibi de ekip üyesi de kendi hasta katılım kodunu oluşturabilir. Aynı hastanın aynı klinikte tek takip kaydı vardır. İstek, katılım kodunun ait olduğu uzmana gider. Mevcut bir kayıt, başka bir uzmanın koduyla otomatik olarak devredilmez.
+
+Klinik ekip üyeliği, diğer uzmanların hasta kayıtlarına veya onay bekleyen isteklerine erişim vermez. Klinik hareket kütüphanesi ile kütüphane medyası ekipçe kullanılabilir. Hasta belgeleri, özel notlar, ölçümler ve mesajlar ilgili takibe bağlıdır. Uzman ayrılığı, mevcut hesapla ekibe katılım ve hasta devri ayrı ürün kararları ve geliştirme işleridir.

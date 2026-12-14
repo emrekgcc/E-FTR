@@ -60,7 +60,7 @@ Bu kontroller arayüz taslağına aittir. Ürün uygulamasında sunucu erişim k
 ## Açık işler
 
 1. Alan uzmanıyla gerçek ölçüm/hareket/beslenme şablonlarını ve not görünürlüğünü doğrulamak.
-2. Çok uzmanlı klinik ekipleri, hasta tarafından tarihli kilo girişi ve muayene düzeltme akışını tasarlamak.
+2. Kliniklerde mevcut uzman hesabının ekibe katılması, uzman ayrılığı ve hasta devri akışlarını tamamlamak. Hasta tarafından tarihli kilo girişi ve muayene düzeltme akışı ayrıca açık.
 3. Program revizyonunun geçmiş gün planına etkisini ve program/takip sonlandırmayı netleştirmek.
 4. Android SDK lisansları sonrasında Android cihaz derlemesi; macOS/Xcode ile iOS testi.
 5. E-posta doğrulama, parola sıfırlama, güvenli kalıcı giriş ve oturum ekranları.
@@ -68,3 +68,14 @@ Bu kontroller arayüz taslağına aittir. Ürün uygulamasında sunucu erişim k
 7. Sayfalama, kapasite, çevrimdışı kuyruk ve push bildirimleri.
 
 Bu sürüm ürün değerlendirmesi için çalışır; klinik üretim kabulü olarak değerlendirilmez. Eski tablo ve taslak kontrolleri kararların geçmişini göstermek için korunmuştur.
+
+## FTR ilk ticari sürümü
+
+İlk ürün, muayene ve takip yapan tek fizyoterapistli ofisler ile ekipli FTR klinikleri için ortak sürüm olacak. Aynı ürün içinde rol, klinik ayarı, kütüphane ve şablon kullanılacak. İlk satıştan önce bir müşteriye özel özellik veya ayrı sürüm geliştirme planı yok. Diyetisyen kliniklerine çıkış FTR sürümünün ardından ele alınacak.
+
+| Aşama | Kabul koşulu |
+| --- | --- |
+| Klinik kurulumu ve ekip | Tek uzman kendi takibini yönetir. Klinik sahibi ekip üyesi davet edebilir. Hasta doğru uzmana katılır. Ekipten ayrılma ve hasta devri yetkileri ile geçmiş kayıtların görünürlüğü doğrulanır. |
+| Günlük FTR akışı | Hasta arama, takip açma ve kapatma, muayene/ölçüm geçmişi, yeniden kullanılabilir klinik programları ve hasta geri bildirimi masaüstü ve mobilde tamamlanır. Standart alanlar, kliniklerin kendi içerik ve ölçütlerini eklemesine izin verir. |
+| Üretim ve cihaz doğrulaması | Uzak HTTPS servisi, veritabanı geçişi, güvenli oturum ve hesap kurtarma, yedek geri yükleme, kayıt dışa aktarma ve saklama kuralları doğrulanır. Android ve iOS fiziksel cihazlarında hasta akışı çalışır. Klinik kayıt sistemi ve sağlık verisi yükümlülükleri kullanım biçimine göre netleşir. |
+| Ürün kabulü | Tek uzmanlı ve ekipli örnek kurulumda aynı sürüm kullanılır. Önce kurmaca verilerle kurulum, hasta ve uzman akışları sınanır. İlk gerçek klinik kurulumu, üretim koşulları tamamlandığında açılır. |

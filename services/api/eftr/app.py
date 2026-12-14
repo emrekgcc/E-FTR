@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 
 from . import models as m, records as out, schemas as s
 from .access import care_for_user, clinic_for_expert
+from .clinic_team import claim_invitation, team_routes
 from .database import Base, create_database
 from .security import authenticate, check_login, digest, new_session, passwords, public_user
 from .photos import photo_routes
@@ -47,6 +48,7 @@ def create_app(database_url=None, data_directory=None):
     User = Annotated[m.User, Depends(current_user)]
     app.include_router(photo_routes(database, current_user, storage))
     app.include_router(media_routes(database, current_user, storage))
+    app.include_router(team_routes(database, current_user))
 
     @app.middleware("http")
     async def private_responses(request, call_next):
@@ -109,25 +111,38 @@ def create_app(database_url=None, data_directory=None):
 
     @app.post("/v1/auth/activate")
     def activate(data: s.Activate, db: Db):
-        invitation = db.get(m.ExpertInvitation, digest(data.invitation))
-        if not invitation or invitation.used or invitation.expires_at <= m.timestamp() or invitation.email != str(data.email).lower():
-            raise HTTPException(400, "Davet geçersiz veya süresi dolmuş.")
-        if db.scalar(select(m.User.id).where(m.User.email == invitation.email)):
+        email = str(data.email).lower()
+        token_hash = digest(data.invitation)
+        owner_invitation = db.get(m.ExpertInvitation, token_hash)
+        if owner_invitation:
+            claimed = db.execute(update(m.ExpertInvitation).where(
+                m.ExpertInvitation.token_hash == token_hash, m.ExpertInvitation.used.is_(False),
+                m.ExpertInvitation.expires_at > m.timestamp(), m.ExpertInvitation.email == email,
+            ).values(used=True)).rowcount
+            if not claimed:
+                raise HTTPException(400, "Davet geçersiz veya süresi dolmuş.")
+            clinic_id = owner_invitation.clinic_id
+        else:
+            clinic_id = claim_invitation(db, email, token_hash)
+        if db.scalar(select(m.User.id).where(m.User.email == email)):
             raise HTTPException(409, "Bu hesap için yeni aktivasyon yapılamıyor. Klinik yetkilisiyle görüşün.")
-        claimed = db.execute(update(m.ExpertInvitation).where(
-            m.ExpertInvitation.token_hash == invitation.token_hash, m.ExpertInvitation.used.is_(False)
-        ).values(used=True)).rowcount
-        if not claimed:
-            raise HTTPException(409, "Davet daha önce kullanıldı.")
-        clinic = db.get(m.Clinic, invitation.clinic_id)
-        if clinic.owner_id:
-            raise HTTPException(409, "Kliniğin uzmanı daha önce etkinleştirildi.")
-        user = m.User(email=invitation.email, name=data.name, password_hash=passwords.hash(data.password), role="expert")
+        user = m.User(email=email, name=data.name, password_hash=passwords.hash(data.password), role="expert")
         db.add(user)
-        db.flush()
-        clinic.owner_id = user.id
-        result = new_session(db, user)
-        db.commit()
+        try:
+            db.flush()
+            if owner_invitation:
+                changed = db.execute(update(m.Clinic).where(
+                    m.Clinic.id == clinic_id, m.Clinic.owner_id.is_(None),
+                ).values(owner_id=user.id)).rowcount
+                if not changed:
+                    raise HTTPException(409, "Kliniğin sahibi daha önce etkinleştirildi.")
+            else:
+                db.add(m.ClinicMember(clinic_id=clinic_id, expert_id=user.id))
+            result = new_session(db, user)
+            db.commit()
+        except IntegrityError:
+            db.rollback()
+            raise HTTPException(409, "Hesap başka bir işlemde oluşturuldu.")
         return result
 
     @app.post("/v1/auth/login")
@@ -158,7 +173,11 @@ def create_app(database_url=None, data_directory=None):
     def clinics(user: User, db: Db):
         if user.role != "expert":
             return []
-        return [out.fields(row, "id name specialty") for row in db.scalars(select(m.Clinic).where(m.Clinic.owner_id == user.id)).all()]
+        memberships = select(m.ClinicMember.clinic_id).where(m.ClinicMember.expert_id == user.id)
+        rows = db.scalars(select(m.Clinic).where(
+            (m.Clinic.owner_id == user.id) | m.Clinic.id.in_(memberships),
+        ).order_by(m.Clinic.name)).all()
+        return [{**out.fields(row, "id name specialty"), "is_owner": row.owner_id == user.id} for row in rows]
 
     @app.get("/v1/relationships")
     def relationships(user: User, db: Db):
@@ -170,13 +189,22 @@ def create_app(database_url=None, data_directory=None):
     def join(data: s.Join, user: User, db: Db):
         if user.role != "patient":
             raise HTTPException(403, "Katılım hasta hesabıyla yapılır.")
-        clinic = db.scalar(select(m.Clinic).where(m.Clinic.invite_hash == digest(data.code.upper())))
-        if not clinic or not clinic.owner_id:
+        code = data.code.upper()
+        code_hash = digest(code)
+        if code.startswith("UZ-"):
+            member = db.scalar(select(m.ClinicMember).where(m.ClinicMember.join_code_hash == code_hash))
+            clinic_id, expert_id = (member.clinic_id, member.expert_id) if member else (None, None)
+        else:
+            clinic = db.scalar(select(m.Clinic).where(m.Clinic.invite_hash == code_hash))
+            clinic_id, expert_id = (clinic.id, clinic.owner_id) if clinic else (None, None)
+        if not expert_id:
             raise HTTPException(400, "Katılım kodu geçersiz.")
-        care = db.scalar(select(m.CareRelationship).where(m.CareRelationship.patient_id == user.id, m.CareRelationship.clinic_id == clinic.id))
+        care = db.scalar(select(m.CareRelationship).where(m.CareRelationship.patient_id == user.id, m.CareRelationship.clinic_id == clinic_id))
         if care:
+            if care.expert_id != expert_id:
+                raise HTTPException(409, "Bu klinikte mevcut bir takip kaydınız var. Uzman değişikliği için klinikle görüşün.")
             return out.relationship(db, care, user)
-        care = m.CareRelationship(patient_id=user.id, expert_id=clinic.owner_id, clinic_id=clinic.id)
+        care = m.CareRelationship(patient_id=user.id, expert_id=expert_id, clinic_id=clinic_id)
         db.add(care)
         try:
             db.flush()

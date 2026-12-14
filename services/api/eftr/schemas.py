@@ -24,6 +24,10 @@ class Activate(Register):
     invitation: str = Field(min_length=20, max_length=200)
 
 
+class TeamInvite(Input):
+    email: EmailStr
+
+
 class Profile(Input):
     name: str = Field(min_length=2, max_length=100)
     avatar: Literal["leaf", "sun", "wave", "mountain"] = "leaf"

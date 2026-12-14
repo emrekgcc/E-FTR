@@ -22,6 +22,7 @@ Uygulamayı Flutter ve Dart ile geliştirdim. Mobil ve masaüstü uygulamaların
 
 - Hasta ve uzmanın aynı yerden giriş yapmasını sağladım. Hasta kaydını ve tek kullanımlık davetle uzman hesabı açmayı ekledim.
 - Klinik koduyla katılım isteği göndermeyi ekledim. İsteği kabul etme veya reddetme kararını uzmana bıraktım.
+- FTR kliniklerinde sahibin Profil üzerinden uzman daveti oluşturmasını ekledim. Her fizyoterapist kendi hasta katılım kodunu oluşturup isteği kendi ekranından onaylayabiliyor.
 - Aynı hastanın farklı kliniklerdeki takip alanlarını ayrı tuttum.
 - Uzmanın hazır hareketlerden veya kendi eklediği görsel ve MP4’lerden program hazırlamasını sağladım.
 - 14 tane 2D hareket şeması hazırladım. İsim veya bölgeye göre arama, birden fazla hareket seçme ve sürükleyerek ekleme kısmını yaptım. Hazır hareketlere NHS kaynak sayfalarındaki YouTube bağlantılarını ekledim.
@@ -88,7 +89,7 @@ GitHub Actions’a API testlerini, Flutter analizini, arayüz testlerini ve Wind
 
 Şu an yerel geliştirme ve deneme sürümü üzerinde çalışıyorum. Gerçek hasta verisiyle klinikte kullanıma hazır hâle getirmedim. E-posta doğrulama, parola sıfırlama, güvenli sunucu kurulumu, kalıcı güvenli oturum, veritabanı sürüm geçişleri ve yedekleme/geri yükleme işleri duruyor. Veri saklama-silme kurallarını ve bağımsız güvenlik incelemesini de tamamlamam gerekiyor. Yerel veritabanını ve dosyaları uygulama içinde disk üzerinde şifrelemedim. Klinik şablonların ve not görünürlüğünün de alan uzmanı tarafından kontrol edilmesi gerekiyor.
 
-İlk sürümde her kliniği bir uzman hesabına bağladım. Birden fazla uzmanla klinik yönetimi, tedavi grupları, duyurular, grup ataması, eski kayıtların kontrollü aktarımı, çevrimdışı kuyruk, push bildirimleri ve biten takiplerin yetkileri sonraki işlerim arasında. Önceki belgelerde geçen Firebase/web planını bu yeni uygulamada kullanmadım.
+Her kliniğin bir sahibi var. FTR kliniğine yeni uzman hesabı davet edilebiliyor. Aynı klinikte her uzman yalnızca kendi hastalarının kayıtlarına erişiyor. Tedavi grupları, duyurular, grup ataması, mevcut uzman hesabının ekibe eklenmesi, ekipten ayrılma ve hasta devri sonraki işlerim arasında. Eski kayıtların kontrollü aktarımı, çevrimdışı kuyruk, push ve biten takiplerin yetkileri de açık. Önceki belgelerde geçen Firebase/web planını bu yeni uygulamada kullanmadım.
 
 Bu bilgisayarda Android SDK lisanslarını henüz tamamlamadım. iOS derlemesi için macOS ve Xcode gerekiyor. Dosya seçici nedeniyle alt sınırı iOS 14 yaptım. Windows’ta MP4 oynatımı sistemin codec desteğine bağlı; uygulamaya otomatik codec kurma işlemi eklemedim.
 

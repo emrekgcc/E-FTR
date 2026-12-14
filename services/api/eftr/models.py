@@ -60,6 +60,21 @@ class ExpertInvitation(Base):
     used: Mapped[bool] = mapped_column(Boolean, default=False)
 
 
+class ClinicMember(Base):
+    __tablename__ = "clinic_members"
+    clinic_id: Mapped[str] = mapped_column(ForeignKey("clinics.id"), primary_key=True)
+    expert_id: Mapped[str] = mapped_column(ForeignKey("users.id"), primary_key=True, index=True)
+    join_code_hash: Mapped[str | None] = mapped_column(String(64), unique=True, nullable=True)
+
+
+class ClinicTeamInvitation(Base):
+    __tablename__ = "clinic_team_invitations"
+    clinic_id: Mapped[str] = mapped_column(ForeignKey("clinics.id"), primary_key=True)
+    email: Mapped[str] = mapped_column(String(254), primary_key=True)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    expires_at: Mapped[str] = mapped_column(String(40))
+
+
 class CareRelationship(Base):
     __tablename__ = "care_relationships"
     __table_args__ = (UniqueConstraint("patient_id", "clinic_id"),)

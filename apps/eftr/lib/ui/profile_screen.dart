@@ -3,6 +3,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:provider/provider.dart';
 import '../domain/models.dart';
 import '../state/workspace.dart';
+import 'clinic_team_screen.dart';
 import 'theme.dart';
 import 'person_avatar.dart';
 
@@ -256,6 +257,25 @@ class _ProfileScreenState extends State<ProfileScreen> {
           'Kilo ve muayene ölçümleri ilgili klinik takibinde tarihli olarak tutulur.',
           style: TextStyle(color: muted),
         ),
+        for (final clinic in state.clinics.where(
+          (clinic) => clinic['specialty'] == 'physiotherapy',
+        ))
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.groups_outlined),
+            title: Text(clinic['name'] as String),
+            subtitle: Text(
+              clinic['is_owner'] == true
+                  ? 'Ekip ve hasta katılımı'
+                  : 'Hasta katılımı',
+            ),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push<void>(
+              MaterialPageRoute(
+                builder: (_) => ClinicTeamScreen(clinic: clinic),
+              ),
+            ),
+          ),
         const SizedBox(height: 28),
         Align(
           alignment: Alignment.centerLeft,
