@@ -85,9 +85,10 @@ void main() {
         body: {'body': message},
         key: mutationId(),
       );
-      await tester.ensureVisible(find.text('Mesajlar'));
+      final messagesTab = find.byKey(const ValueKey('care-tab-3'));
+      await tester.ensureVisible(messagesTab);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Mesajlar'));
+      await tester.tap(messagesTab);
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.byTooltip('Takibi yenile'));
       await tester.pumpAndSettle();

@@ -701,6 +701,10 @@ class _HomeScreenState extends State<HomeScreen> {
                               : size.maxWidth,
                           child: PatientClinicCard(
                             care: care,
+                            onOpen: () {
+                              setState(() => page = 0);
+                              state.selectCare(care);
+                            },
                             onProgram: () {
                               setState(
                                 () => page = care.specialty == 'nutrition'

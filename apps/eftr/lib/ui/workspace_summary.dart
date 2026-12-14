@@ -128,42 +128,56 @@ class PatientClinicCard extends StatelessWidget {
   const PatientClinicCard({
     super.key,
     required this.care,
+    required this.onOpen,
     required this.onProgram,
     required this.onMessages,
   });
   final Care care;
-  final VoidCallback onProgram, onMessages;
+  final VoidCallback onOpen, onProgram, onMessages;
   @override
   Widget build(BuildContext context) => Panel(
     padding: const EdgeInsets.all(22),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          children: [
-            Avatar(care.expert, size: 46),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    care.clinic,
-                    style: const TextStyle(
-                      color: accent,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                    ),
+        Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            onTap: onOpen,
+            borderRadius: BorderRadius.circular(8),
+            child: Row(
+              children: [
+                Avatar(care.expert, size: 46),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        care.clinic,
+                        style: const TextStyle(
+                          color: accent,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        care.expert,
+                        style: Theme.of(context).textTheme.titleLarge,
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 4),
-                  Text(
-                    care.expert,
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
-                ],
-              ),
+                ),
+                const Icon(
+                  Icons.chevron_right,
+                  color: muted,
+                  size: 20,
+                  semanticLabel: 'Takibi aç',
+                ),
+              ],
             ),
-          ],
+          ),
         ),
         const SizedBox(height: 22),
         Text(
