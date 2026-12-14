@@ -124,6 +124,43 @@ def test_clinic_team_keeps_patient_files_with_assigned_expert(context):
     assert client.get(download, headers=auth["expert"]).status_code == 404
 
 
+def test_existing_expert_accepts_a_second_clinic_without_taking_patient_records(context):
+    client, _, auth, codes = context
+    own_care = approved(context)
+    old_care = client.post("/v1/relationships/join", json={"code": codes[1]["join_code"]},
+                           headers=auth["patient"]).json()["id"]
+    assert client.post(f"/v1/relationships/{old_care}/decision", json={
+        "decision": "approved",
+    }, headers=auth["other"]).status_code == 200
+    clinic_id = codes[0]["clinic_id"]
+    invites = f"/v1/clinics/{clinic_id}/team/invitations"
+    invited = client.post(invites, json={"email": "other@example.com"}, headers=auth["expert"])
+    assert invited.status_code == 201, invited.text
+    body = {"invitation": invited.json()["code"]}
+    path = "/v1/clinics/team/accept"
+    assert post(client, path, body, auth["patient"]).status_code == 403
+    assert post(client, path, body, auth["expert"]).status_code == 400
+    assert client.post("/v1/auth/activate", json={
+        **body, "name": "Örnek uzman", "email": "other@example.com", "password": uuid4().hex,
+    }).status_code == 409
+
+    key = str(uuid4())
+    result = post(client, path, body, auth["other"], key)
+    assert result.status_code == 200 and result.json()["id"] == clinic_id
+    assert post(client, path, body, auth["other"], key).json() == result.json()
+    assert post(client, path, body, auth["other"]).status_code == 400
+    assert client.post(invites, json={"email": "other@example.com"}, headers=auth["expert"]).status_code == 409
+
+    clinics = client.get("/v1/clinics", headers=auth["other"]).json()
+    assert {row["id"]: row["is_owner"] for row in clinics} == {
+        clinic_id: False, codes[1]["clinic_id"]: True,
+    }
+    assert client.get(f"/v1/relationships/{old_care}", headers=auth["other"]).status_code == 200
+    assert client.get(f"/v1/relationships/{own_care}", headers=auth["other"]).status_code == 404
+    assert client.get(f"/v1/clinics/{clinic_id}/team", headers=auth["other"]).status_code == 404
+    assert client.post(f"/v1/clinics/{clinic_id}/join-code", headers=auth["other"]).status_code == 200
+
+
 def test_exercise_templates_are_clinic_scoped_and_keep_assigned_programs(context):
     client, app, auth, codes = context
     clinic_id, other_clinic = (code["clinic_id"] for code in codes)

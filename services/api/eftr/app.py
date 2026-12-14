@@ -51,7 +51,6 @@ def create_app(database_url=None, data_directory=None):
     User = Annotated[m.User, Depends(current_user)]
     app.include_router(photo_routes(database, current_user, storage))
     app.include_router(media_routes(database, current_user, storage))
-    app.include_router(team_routes(database, current_user))
 
     @app.middleware("http")
     async def private_responses(request, call_next):
@@ -94,6 +93,7 @@ def create_app(database_url=None, data_directory=None):
     app.include_router(template_routes(database, current_user, mutation))
     app.include_router(assessment_routes(database, current_user, mutation))
     app.include_router(lifecycle_routes(database, current_user, mutation))
+    app.include_router(team_routes(database, current_user, mutation))
 
     @app.get("/health")
     def health():
@@ -131,7 +131,7 @@ def create_app(database_url=None, data_directory=None):
         else:
             clinic_id = claim_invitation(db, email, token_hash)
         if db.scalar(select(m.User.id).where(m.User.email == email)):
-            raise HTTPException(409, "Bu hesap için yeni aktivasyon yapılamıyor. Klinik yetkilisiyle görüşün.")
+            raise HTTPException(409, "Bu e-postayla hesap zaten var. Uzman hesabınız varsa giriş yapıp Profil’den klinik davetini kabul edin.")
         user = m.User(email=email, name=data.name, password_hash=passwords.hash(data.password), role="expert")
         db.add(user)
         try:

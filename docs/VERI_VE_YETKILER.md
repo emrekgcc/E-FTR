@@ -75,7 +75,7 @@ Programın eski sürümleri ve tamamlanma kaydının sürüm bağı saklanır. M
 
 Klinik sahibinin yeni uzman hesabı davet etmesi ve ekip listesini görmesi uygulanmıştır. Klinik sahibi de ekip üyesi de kendi hasta katılım kodunu oluşturabilir. Aynı hastanın aynı klinikte tek takip kaydı vardır. İstek, katılım kodunun ait olduğu uzmana gider. Mevcut bir kayıt, başka bir uzmanın koduyla otomatik olarak devredilmez.
 
-Klinik ekip üyeliği, diğer uzmanların hasta kayıtlarına veya onay bekleyen isteklerine erişim vermez. Klinik hareket kütüphanesi ile kütüphane medyası ekipçe kullanılabilir. Hasta belgeleri, özel notlar, ölçümler ve mesajlar ilgili takibe bağlıdır. Uzman ayrılığı, mevcut hesapla ekibe katılım ve hasta devri ayrı ürün kararları ve geliştirme işleridir.
+Klinik ekip üyeliği, diğer uzmanların hasta kayıtlarına veya onay bekleyen isteklerine erişim vermez. Klinik hareket kütüphanesi ile kütüphane medyası ekipçe kullanılabilir. Hasta belgeleri, özel notlar, ölçümler ve mesajlar ilgili takibe bağlıdır. Mevcut uzman hesabı kendi e-postasına gelen daveti kabul ederek ikinci FTR kliniğine katılabilir. Üyelik başka bir klinikteki hasta ilişkisini veya rolü değiştirmez. Uzman ayrılığı ve hasta devri ayrı geliştirme işleridir.
 
 ### Kapatılan takip
 

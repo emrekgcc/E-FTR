@@ -4,6 +4,7 @@ import 'package:eftr/domain/models.dart';
 import 'package:eftr/main.dart';
 import 'package:eftr/state/workspace.dart';
 import 'package:eftr/ui/care_screen.dart';
+import 'package:eftr/ui/clinic_team_screen.dart';
 import 'package:eftr/ui/theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -197,6 +198,84 @@ void main() {
       state.dispose();
     },
   );
+
+  testWidgets('An expert accepts a clinic invite using the signed-in account', (
+    tester,
+  ) async {
+    Json? sent;
+    final state = Workspace(
+      Api(
+        client: MockClient((request) async {
+          final response = switch (request.url.path) {
+            '/v1/clinics/team/accept' => {
+              'id': 'clinic',
+              'name': 'Örnek Klinik',
+            },
+            '/v1/clinics' => [
+              {
+                'id': 'clinic',
+                'name': 'Örnek Klinik',
+                'specialty': 'physiotherapy',
+                'is_owner': false,
+              },
+            ],
+            '/v1/auth/me' => {
+              'id': 'expert',
+              'name': 'Örnek Uzman',
+              'email': 'e@example.com',
+              'role': 'expert',
+            },
+            _ => [],
+          };
+          if (request.method == 'POST') {
+            expect(request.url.path, '/v1/clinics/team/accept');
+            expect(request.headers['idempotency-key'], isNotEmpty);
+            sent = Map<String, dynamic>.from(jsonDecode(request.body));
+          }
+          return http.Response(
+            jsonEncode(response),
+            200,
+            headers: {'content-type': 'application/json; charset=utf-8'},
+          );
+        }),
+      ),
+    );
+    state.account = const Account(
+      id: 'expert',
+      name: 'Örnek Uzman',
+      email: 'e@example.com',
+      role: 'expert',
+    );
+    await tester.pumpWidget(
+      ChangeNotifierProvider.value(
+        value: state,
+        child: MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => TextButton(
+                onPressed: () => showExistingExpertInvite(context),
+                child: const Text('Daveti aç'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Daveti aç'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('e@example.com'), findsOneWidget);
+    const invitation = 'kurmaca-uzman-davet-kodu';
+    await tester.enterText(find.byType(TextFormField), invitation);
+    await tester.tap(find.text('Daveti kabul et'));
+    await tester.pumpAndSettle();
+    expect(sent, {'invitation': invitation});
+    expect(state.account?.id, 'expert');
+    expect(state.clinics.single['id'], 'clinic');
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+    state.dispose();
+  });
 
   test('Server errors are readable and remote HTTP is refused', () async {
     final api = Api(

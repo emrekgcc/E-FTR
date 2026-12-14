@@ -185,3 +185,9 @@ Doğrulama: 26 API ve 18 Flutter testi geçti. İstanbul tarihindeki başlangı�
 İlgili uzmana gerekçe yazarak takibi kapatma ve yeniden açma imkânı verdim. Kapalı kayıt ayrı filtrede açılıyor. Hastayla uzman geçmişi okuyabiliyor, yeni kayıt ekleyemiyor. Uzman durum değişikliklerini ve nedenlerini görebiliyor. Hasta klinik kodunu tekrar girerse açık bir takip oluşmuyor. Program tarihleri ve geçmiş kayıtlar korunuyor.
 
 Doğrulama: 27 API ve 19 Flutter testi geçti. Kapatma ve yeniden açma yetkisi, eski isteklerin reddi, geçmiş dosyalara erişim ve kapalıyken yazma yasağı API'de doğrulandı. Flutter testinde hasta geçmişi okuyabildi ve yazma düğmeleri gösterilmedi. Dart biçim ve analiz kontrolleri temiz. Windows release derlendi. Fiziksel cihaz denemesi bu turda yapılmadı.
+
+## 14 Aralık 2026 - Mevcut uzman hesabıyla kliniğe katılım
+
+Uzman mevcut hesabında Profil alanından kendisine gönderilmiş klinik davetini kabul edebiliyor. Aynı hesap kişiye yetki verilen klinikleri birlikte görüyor. İkinci üyelik eski klinik yetkisini veya hastalarını değiştirmiyor. Yeni uzman için mevcut aktivasyon akışı da kullanılabiliyor. Hasta hesabı ekip davetiyle yetki kazanamıyor.
+
+Doğrulama: 28 API ve 20 Flutter testi geçti. Yanlış hesapla davet kullanma, aynı isteği ikinci kez gönderme, diğer uzmanın hastasına erişim ve mevcut hastaların korunması denendi. Flutter testinde davet kabulünden sonra mevcut hesap ve klinik listesi doğrulandı. Dart biçim ve analiz kontrolleri temiz. Windows release derlendi. Ayrı kurulum isteyen ekran yakalama testi atlandı.

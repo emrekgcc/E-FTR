@@ -1,13 +1,14 @@
 import secrets
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException, Request
+from pydantic import Field
 from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from . import models as m, schemas as s
-from .access import clinic_for_expert
+from .access import clinic_for_expert, is_clinic_expert
 from .security import digest, expires
 
 
@@ -36,12 +37,17 @@ def claim_invitation(db, email, token_hash):
     return clinic_id
 
 
-def team_routes(database, current_user):
-    router = APIRouter(prefix="/v1/clinics/{clinic_id}")
+class AcceptTeamInvite(s.Input):
+    invitation: str = Field(min_length=20, max_length=200)
+
+
+def team_routes(database, current_user, mutation):
+    router = APIRouter(prefix="/v1/clinics")
     Db = Annotated[Session, Depends(database)]
     User = Annotated[m.User, Depends(current_user)]
+    Key = Annotated[str | None, Header(alias="Idempotency-Key")]
 
-    @router.get("/team")
+    @router.get("/{clinic_id}/team")
     def team(clinic_id: str, user: User, db: Db):
         team_clinic(db, user, clinic_id, owner_only=True)
         members = db.scalars(select(m.User).join(
@@ -49,12 +55,13 @@ def team_routes(database, current_user):
         ).where(m.ClinicMember.clinic_id == clinic_id).order_by(m.User.name)).all()
         return [{"name": member.name, "email": member.email} for member in members]
 
-    @router.post("/team/invitations", status_code=201)
+    @router.post("/{clinic_id}/team/invitations", status_code=201)
     def invite(clinic_id: str, data: s.TeamInvite, user: User, db: Db):
-        team_clinic(db, user, clinic_id, owner_only=True)
+        clinic = team_clinic(db, user, clinic_id, owner_only=True)
         email = str(data.email).lower()
-        if db.scalar(select(m.User.id).where(m.User.email == email)):
-            raise HTTPException(409, "Bu e-posta mevcut bir hesaba bağlı.")
+        invited = db.scalar(select(m.User).where(m.User.email == email))
+        if invited and is_clinic_expert(db, invited, clinic):
+            raise HTTPException(409, "Bu uzman zaten klinik ekibinde.")
         token = secrets.token_urlsafe(32)
         invitation = db.get(m.ClinicTeamInvitation, (clinic_id, email))
         if invitation is None:
@@ -70,7 +77,25 @@ def team_routes(database, current_user):
             raise HTTPException(409, "Davet başka bir işlemde değişti. Tekrar deneyin.")
         return {"code": token, "expires_at": invitation.expires_at}
 
-    @router.post("/join-code")
+    @router.post("/team/accept")
+    def accept(data: AcceptTeamInvite, request: Request, user: User, db: Db, idempotency_key: Key = None):
+        if user.role != "expert":
+            raise HTTPException(403, "Klinik ekip daveti uzman hesabıyla kabul edilir.")
+
+        def save():
+            clinic_id = claim_invitation(db, user.email, digest(data.invitation))
+            clinic = db.get(m.Clinic, clinic_id)
+            if not clinic or clinic.specialty != "physiotherapy" or not clinic.owner_id:
+                raise HTTPException(400, "Davet geçersiz veya süresi dolmuş.")
+            if is_clinic_expert(db, user, clinic):
+                raise HTTPException(409, "Zaten bu klinik ekibindesiniz.")
+            db.add(m.ClinicMember(clinic_id=clinic_id, expert_id=user.id))
+            db.add(m.AuditEntry(actor_id=user.id, entity_id=clinic_id, action="clinic.team_joined"))
+            return {"id": clinic_id, "name": clinic.name}
+
+        return mutation(db, user, request, data.model_dump(mode="json"), idempotency_key, save)
+
+    @router.post("/{clinic_id}/join-code")
     def rotate_code(clinic_id: str, user: User, db: Db):
         clinic = team_clinic(db, user, clinic_id)
         code = secrets.token_hex(8).upper()

@@ -257,6 +257,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
           'Kilo ve muayene ölçümleri ilgili klinik takibinde tarihli olarak tutulur.',
           style: TextStyle(color: muted),
         ),
+        if (account.isExpert)
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.person_add_alt_1_outlined),
+            title: const Text('Klinik davetini kabul et'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => showExistingExpertInvite(context),
+          ),
         for (final clinic in state.clinics.where(
           (clinic) => clinic['specialty'] == 'physiotherapy',
         ))

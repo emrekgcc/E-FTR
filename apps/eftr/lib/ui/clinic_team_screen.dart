@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../domain/models.dart';
 import '../state/workspace.dart';
+import 'editors.dart';
 
 class ClinicTeamScreen extends StatefulWidget {
   const ClinicTeamScreen({super.key, required this.clinic});
@@ -227,7 +228,7 @@ class _ClinicTeamScreenState extends State<ClinicTeamScreen> {
                             path: 'team/invitations',
                             title: 'Uzman davet kodu',
                             instruction:
-                                'Davet ettiğiniz uzman giriş ekranındaki Uzman daveti bölümünde aynı e-posta adresini ve bu kodu kullanır. Kod 72 saat geçerlidir ve bir kez kullanılabilir.',
+                                'Uzman, mevcut hesabıyla Profil’den klinik davetini kabul edebilir. Yeni hesap için giriş ekranındaki Uzman daveti bölümünü kullanır. Kod davet edilen e-postaya bağlıdır, 72 saat geçerlidir ve bir kez kullanılabilir.',
                             body: {'email': _email.text.trim()},
                           );
                         },
@@ -247,6 +248,109 @@ class _ClinicTeamScreenState extends State<ClinicTeamScreen> {
           ],
         ),
       ),
+    ),
+  );
+}
+
+Future<void> showExistingExpertInvite(BuildContext context) => showDialog<void>(
+  context: context,
+  barrierDismissible: false,
+  builder: (_) => const _ExistingExpertInviteDialog(),
+);
+
+class _ExistingExpertInviteDialog extends StatefulWidget {
+  const _ExistingExpertInviteDialog();
+
+  @override
+  State<_ExistingExpertInviteDialog> createState() =>
+      _ExistingExpertInviteDialogState();
+}
+
+class _ExistingExpertInviteDialogState
+    extends State<_ExistingExpertInviteDialog> {
+  final _form = GlobalKey<FormState>();
+  final _retry = RetryIdentity();
+  String _code = '';
+  String? _error;
+  bool _saving = false;
+
+  Future<void> _accept() async {
+    if (!_form.currentState!.validate()) return;
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    final body = <String, dynamic>{'invitation': _code.trim()};
+    final state = context.read<Workspace>();
+    final ok = await state.write(
+      'POST',
+      '/v1/clinics/team/accept',
+      body,
+      key: _retry.key(body),
+    );
+    if (!mounted) return;
+    if (ok) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Klinik ekibine katıldınız.')),
+      );
+      Navigator.pop(context);
+    } else {
+      setState(() {
+        _saving = false;
+        _error = state.error ?? 'Davet kabul edilemedi.';
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => PopScope(
+    canPop: !_saving,
+    child: AlertDialog(
+      title: const Text('Klinik davetini kabul et'),
+      scrollable: true,
+      content: SizedBox(
+        width: 400,
+        child: Form(
+          key: _form,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'Davetin ${context.read<Workspace>().account?.email ?? 'hesabınızın e-posta adresine'} gönderilmiş olması gerekir.',
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                autofocus: true,
+                enabled: !_saving,
+                maxLength: 200,
+                decoration: const InputDecoration(
+                  labelText: 'Uzman davet kodu',
+                ),
+                onChanged: (value) => _code = value,
+                validator: (value) => (value?.trim().length ?? 0) < 20
+                    ? 'Davet kodunu kontrol edin.'
+                    : null,
+              ),
+              if (_error != null)
+                Text(
+                  _error!,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _saving ? null : () => Navigator.pop(context),
+          child: const Text('Vazgeç'),
+        ),
+        FilledButton(
+          onPressed: _saving ? null : _accept,
+          child: Text(_saving ? 'Kabul ediliyor…' : 'Daveti kabul et'),
+        ),
+      ],
     ),
   );
 }
