@@ -67,6 +67,16 @@ class ClinicMember(Base):
     join_code_hash: Mapped[str | None] = mapped_column(String(64), unique=True, nullable=True)
 
 
+class ClinicMemberDeparture(Base):
+    __tablename__ = "clinic_member_departures"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=identifier)
+    clinic_id: Mapped[str] = mapped_column(ForeignKey("clinics.id"), index=True)
+    expert_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
+    actor_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
+    reason: Mapped[str] = mapped_column(Text)
+    departed_at: Mapped[str] = mapped_column(String(40), default=timestamp)
+
+
 class ClinicTeamInvitation(Base):
     __tablename__ = "clinic_team_invitations"
     clinic_id: Mapped[str] = mapped_column(ForeignKey("clinics.id"), primary_key=True)

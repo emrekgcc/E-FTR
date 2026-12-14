@@ -81,6 +81,10 @@ Klinik ekip üyeliği, diğer uzmanların hasta kayıtlarına veya onay bekleyen
 
 Atanmış fizyoterapist, açık bir takibi aynı klinikteki etkin uzmana devretmeyi isteyebilir. Hasta onayı gelmeden hedef uzman isteği görmez. Ardından hedef uzman dosyayı görmeden devri üstlenebilir. İki onayla aynı takip kaydı yeni uzmana geçer. Önceki uzman dosyayı artık açamaz. Yeni uzman paylaşılan muayeneleri, programları, mesajları ve dosyaları görebilir. Önceki uzmanın özel notları, düzeltme gerekçeleri ve önceki kapatma gerekçeleri paylaşılmaz. Önceki uzmanın muayenesi yeni uzman tarafından değiştirilemez. Eski mesajı gönderen hesap adı korunur. Takibin kapanması açık devir isteğini iptal eder.
 
+### Uzman ayrılığı
+
+Ekip üyesi gerekçe belirterek ayrılabilir. Klinik sahibi de başka bir ekip üyesinin üyeliğini kaldırabilir. Bekleyen hasta isteği, açık veya kapalı takip üyeye bağlıysa işlem reddedilir. Sadece reddedilmiş bir başvuru kalmışsa üye ayrılabilir; hasta klinikteki başka bir uzmanın koduyla aynı başvuru kaydını yeniden beklemeye alabilir. Ayrılışta bu kliniğin hasta katılım kodu ve üyelik erişimi kapanır, üyeye yönelen bekleyen devirler iptal edilir. Ayrılış gerekçesi ve işlemi yapan hesap kaydedilir. Diğer klinik üyelikleri korunur.
+
 ### Kapatılan takip
 
 Kapatmayı ve yeniden açmayı yalnızca atanmış uzman gerekçesiyle yapabilir. Kapalı takibin hasta ve uzmanı, kendi yetkilerine göre mevcut programları, muayeneleri, mesajları ve atamaya bağlı medya ile dosyaları okuyabilir. Yeni kayıt ve güncellemeler sunucuda reddedilir. Genel profilin güncel boyu ve profil fotoğrafı kapalı takipten paylaşılmaz. Gerekçeler ve durum geçmişi ilgili uzmana açıktır. Katılım kodunu tekrar girmek kapalı takibi açmaz. Kapatma veri silme işlemi değildir.

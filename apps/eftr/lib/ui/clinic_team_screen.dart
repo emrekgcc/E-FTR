@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../domain/models.dart';
 import '../state/workspace.dart';
+import 'clinic_departure_dialog.dart';
 import 'editors.dart';
 import 'theme.dart';
 
@@ -20,6 +21,7 @@ class _ClinicTeamScreenState extends State<ClinicTeamScreen> {
   final _form = GlobalKey<FormState>();
   final _email = TextEditingController();
   final _revokeRetry = RetryIdentity();
+  final _departureRetry = RetryIdentity();
   late Future<List<Json>> _team;
   late Future<List<Json>> _pending;
   bool _busy = false;
@@ -44,6 +46,37 @@ class _ClinicTeamScreenState extends State<ClinicTeamScreen> {
   Future<List<Json>> _loadTeam() async => records(
     await context.read<Workspace>().api.request('GET', '$_route/team'),
   );
+
+  Future<void> _removeMember(String expertId, String expertName) async {
+    final state = context.read<Workspace>();
+    final leaving = state.account?.id == expertId;
+    final reason = await requestClinicDeparture(
+      context,
+      expertName: expertName,
+      leaving: leaving,
+    );
+    if (!mounted || _busy || reason == null) return;
+    final body = <String, dynamic>{'expert_id': expertId, 'reason': reason};
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    final ok = await state.write(
+      'POST',
+      '$_route/team/remove',
+      body,
+      key: _departureRetry.key(body),
+    );
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      _error = ok ? null : state.error ?? 'Klinik üyeliği kaldırılamadı.';
+      if (ok && _isOwner) _team = _loadTeam();
+    });
+    if (ok && leaving) {
+      Navigator.pop(context);
+    }
+  }
 
   Future<List<Json>> _loadPending() async => records(
     await context.read<Workspace>().api.request(
@@ -248,6 +281,16 @@ class _ClinicTeamScreenState extends State<ClinicTeamScreen> {
                           contentPadding: EdgeInsets.zero,
                           title: Text(member['name'] as String),
                           subtitle: Text(member['email'] as String),
+                          trailing: IconButton(
+                            tooltip: 'Ekip üyeliğini kaldır',
+                            onPressed: _busy
+                                ? null
+                                : () => _removeMember(
+                                    member['id'] as String,
+                                    member['name'] as String,
+                                  ),
+                            icon: const Icon(Icons.person_remove_outlined),
+                          ),
                         ),
                     ],
                   );
@@ -341,6 +384,18 @@ class _ClinicTeamScreenState extends State<ClinicTeamScreen> {
                 },
               ),
             ],
+            if (context.watch<Workspace>().account case final account?
+                when !_isOwner)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: OutlinedButton.icon(
+                  onPressed: _busy
+                      ? null
+                      : () => _removeMember(account.id, account.name),
+                  icon: const Icon(Icons.logout, size: 18),
+                  label: const Text('Klinikten ayrıl'),
+                ),
+              ),
             if (_busy) const LinearProgressIndicator(),
             if (_error != null) ...[
               const SizedBox(height: 12),

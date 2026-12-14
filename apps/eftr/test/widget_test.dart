@@ -330,6 +330,81 @@ void main() {
     state.dispose();
   });
 
+  testWidgets('Clinic owner confirms a departure with a reason', (
+    tester,
+  ) async {
+    const owner = Account(
+      id: 'owner',
+      name: 'Örnek Uzman',
+      email: 'o@example.com',
+      role: 'expert',
+    );
+    var removed = false;
+    final state = Workspace(
+      Api(
+        client: MockClient((request) async {
+          final Object result;
+          if (request.url.path.endsWith('/team/remove')) {
+            expect(jsonDecode(request.body), {
+              'expert_id': 'member',
+              'reason': 'Kurmaca ayrılık',
+            });
+            removed = true;
+            result = {'ok': true};
+          } else if (request.url.path.endsWith('/team') && !removed) {
+            result = [
+              {'id': 'member', 'name': 'Örnek Üye', 'email': 'm@example.com'},
+            ];
+          } else if (request.url.path == '/v1/auth/me') {
+            result = {
+              'id': owner.id,
+              'name': owner.name,
+              'email': owner.email,
+              'role': owner.role,
+            };
+          } else {
+            result = [];
+          }
+          return http.Response(
+            jsonEncode(result),
+            200,
+            headers: {'content-type': 'application/json; charset=utf-8'},
+          );
+        }),
+      ),
+    )..account = owner;
+    await tester.pumpWidget(
+      ChangeNotifierProvider.value(
+        value: state,
+        child: const MaterialApp(
+          home: ClinicTeamScreen(
+            clinic: {'id': 'clinic', 'name': 'Örnek Klinik', 'is_owner': true},
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Ekip üyeliğini kaldır'));
+    await tester.pumpAndSettle();
+    expect(removed, isFalse);
+    await tester.enterText(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(TextFormField),
+      ),
+      'Kurmaca ayrılık',
+    );
+    await tester.tap(
+      find.widgetWithText(FilledButton, 'Ekip üyeliğini kaldır'),
+    );
+    await tester.pumpAndSettle();
+    expect(removed, isTrue);
+    expect(find.text('Örnek Üye'), findsNothing);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+    state.dispose();
+  });
+
   test('Server errors are readable and remote HTTP is refused', () async {
     final api = Api(
       client: MockClient(

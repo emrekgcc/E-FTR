@@ -185,7 +185,9 @@ def test_clinic_team_keeps_patient_files_with_assigned_expert(context):
     assert client.post(activation, json=details).status_code == 400
     assert client.get(team, headers=staff).status_code == 404
     assert client.post(invitations, json={"email": "second@example.com"}, headers=staff).status_code == 404
-    assert client.get(team, headers=auth["expert"]).json() == [{"name": details["name"], **email}]
+    assert client.get(team, headers=auth["expert"]).json() == [
+        {"id": new_expert.json()["user"]["id"], "name": details["name"], **email}
+    ]
     assert client.get("/v1/clinics", headers=staff).json() == [
         {"id": clinic_id, "name": "Denge", "specialty": "physiotherapy", "is_owner": False}
     ]
@@ -280,6 +282,88 @@ def test_owner_revokes_pending_invite_without_exposing_codes_or_revoking_a_repla
     assert client.post("/v1/auth/activate", json={
         **email, "invitation": latest["code"], "name": "Örnek Uzman", "password": uuid4().hex,
     }).status_code == 400
+
+
+def test_clinic_departure_cancels_open_offer_and_revokes_only_that_membership(context):
+    client, app, auth, codes = context
+    clinic_id = codes[0]["clinic_id"]
+    care = approved(context)
+    with app.state.sessions() as db:
+        target_id = db.scalar(select(m.User.id).where(m.User.email == "other@example.com"))
+        db.add(m.ClinicMember(clinic_id=clinic_id, expert_id=target_id))
+        db.commit()
+    base = f"/v1/clinics/{clinic_id}"
+    code = client.post(base + "/join-code", headers=auth["other"]).json()["code"]
+    offer = post(client, f"/v1/relationships/{care}/transfers", {"target_id": target_id}, auth["expert"]).json()
+    decision = f"/v1/care-transfers/{offer['id']}/decision"
+    assert post(client, decision, {"decision": "accept"}, auth["patient"]).status_code == 200
+    body = {"expert_id": target_id, "reason": "Kurmaca ekip ayrılığı"}
+    endpoint = base + "/team/remove"
+    assert post(client, endpoint, body, auth["patient"]).status_code == 404
+    key = str(uuid4())
+    assert post(client, endpoint, body, auth["expert"], key).json() == {"ok": True}
+    assert post(client, endpoint, body, auth["expert"], key).json() == {"ok": True}
+    assert client.get(base + "/team", headers=auth["expert"]).json() == []
+    assert client.post(base + "/join-code", headers=auth["other"]).status_code == 404
+    assert client.get(f"/v1/exercises?clinic_id={clinic_id}", headers=auth["other"]).status_code == 404
+    assert client.post("/v1/relationships/join", json={"code": code}, headers=auth["patient"]).status_code == 400
+    assert post(client, decision, {"decision": "accept"}, auth["other"]).status_code == 404
+    assert client.get("/v1/care-transfers", headers=auth["patient"]).json()[0]["status"] == "cancelled"
+    clinics = client.get("/v1/clinics", headers=auth["other"]).json()
+    assert [clinic["id"] for clinic in clinics] == [codes[1]["clinic_id"]]
+    with app.state.sessions() as db:
+        departure = db.scalar(select(m.ClinicMemberDeparture))
+        assert departure.clinic_id == clinic_id and departure.expert_id == target_id
+        assert departure.reason == body["reason"]
+
+
+def test_clinic_departure_blocks_open_or_archived_assignments(context):
+    client, app, auth, codes = context
+    clinic_id = codes[0]["clinic_id"]
+    with app.state.sessions() as db:
+        target_id = db.scalar(select(m.User.id).where(m.User.email == "other@example.com"))
+        db.add(m.ClinicMember(clinic_id=clinic_id, expert_id=target_id))
+        db.commit()
+    base = f"/v1/clinics/{clinic_id}"
+    code = client.post(base + "/join-code", headers=auth["other"]).json()["code"]
+    care = client.post("/v1/relationships/join", json={"code": code}, headers=auth["patient"]).json()
+    path = f"/v1/relationships/{care['id']}"
+    endpoint = base + "/team/remove"
+    body = {"expert_id": target_id, "reason": "Kurmaca ekip ayrılığı"}
+    assert post(client, endpoint, body, auth["expert"]).status_code == 409
+    assert post(client, endpoint, body, auth["other"]).status_code == 409
+    assert client.post(path + "/decision", json={"decision": "approved"}, headers=auth["other"]).status_code == 200
+    assert post(client, endpoint, body, auth["expert"]).status_code == 409
+    assert post(client, path + "/status", {"status": "closed", "reason": "Kurmaca kapatma", "expected_revision": 0},
+                auth["other"]).status_code == 200
+    assert post(client, endpoint, body, auth["expert"]).status_code == 409
+    assert client.get(path, headers=auth["other"]).json()["status"] == "closed"
+
+
+def test_member_can_leave_and_a_rejected_patient_can_request_the_remaining_expert(context):
+    client, app, auth, codes = context
+    clinic_id = codes[0]["clinic_id"]
+    with app.state.sessions() as db:
+        target_id = db.scalar(select(m.User.id).where(m.User.email == "other@example.com"))
+        owner_id = db.scalar(select(m.User.id).where(m.User.email == "expert@example.com"))
+        db.add(m.ClinicMember(clinic_id=clinic_id, expert_id=target_id))
+        db.commit()
+    base = f"/v1/clinics/{clinic_id}"
+    code = client.post(base + "/join-code", headers=auth["other"]).json()["code"]
+    care = client.post("/v1/relationships/join", json={"code": code}, headers=auth["patient"]).json()
+    path = f"/v1/relationships/{care['id']}"
+    assert client.post(path + "/decision", json={"decision": "rejected"}, headers=auth["other"]).status_code == 200
+    endpoint = base + "/team/remove"
+    reason = "Kurmaca ayrılık"
+    assert post(client, endpoint, {"expert_id": owner_id, "reason": reason}, auth["other"]).status_code == 404
+    assert post(client, endpoint, {"expert_id": owner_id, "reason": reason}, auth["expert"]).status_code == 409
+    assert post(client, endpoint, {"expert_id": target_id, "reason": reason}, auth["other"]).status_code == 200
+    assert client.get(path, headers=auth["other"]).status_code == 404
+    assert client.get("/v1/relationships", headers=auth["other"]).json() == []
+    new = client.post("/v1/relationships/join", json={"code": codes[0]["join_code"]}, headers=auth["patient"])
+    assert new.status_code == 200
+    assert new.json()["id"] == care["id"] and new.json()["expert_id"] == owner_id
+    assert new.json()["status"] == "pending"
 
 
 def test_exercise_templates_are_clinic_scoped_and_keep_assigned_programs(context):

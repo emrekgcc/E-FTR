@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from . import models as m, schemas as s
 from .access import care_for_user, is_clinic_expert, lock_care
+from .clinic_membership import lock_member
 
 
 class TransferInput(s.Input):
@@ -37,6 +38,11 @@ def active_members(db, clinic):
         m.User.role == "expert",
         or_(m.User.id == clinic.owner_id, m.User.id.in_(memberships)),
     ).order_by(m.User.name)).all()
+
+
+def lock_target(db, target, clinic):
+    return bool(target and is_clinic_expert(db, target, clinic) and
+                (clinic.owner_id == target.id or lock_member(db, clinic.id, target.id)))
 
 
 def permitted_actions(transfer, care, user):
@@ -78,7 +84,7 @@ def transfer_routes(database, current_user, mutation):
 
         def save():
             target = db.get(m.User, data.target_id)
-            if not target or target.id == user.id or not is_clinic_expert(db, target, clinic):
+            if not target or target.id == user.id or not lock_target(db, target, clinic):
                 raise HTTPException(422, "Aynı klinikten etkin bir uzman seçin.")
             pending = db.scalar(select(m.CareTransfer.id).where(
                 m.CareTransfer.relationship_id == care.id, m.CareTransfer.open_slot == 1,
@@ -135,7 +141,10 @@ def transfer_routes(database, current_user, mutation):
         if user.role == "expert":
             current_clinic(db, care, user)
         care = lock_care(db, care)
-        db.refresh(row)
+        if user.id == row.target_id or (user.id == care.patient_id and data.decision == "accept"):
+            if not lock_target(db, db.get(m.User, row.target_id), db.get(m.Clinic, care.clinic_id)):
+                raise HTTPException(404, "Hedef uzmanın klinik üyeliği bulunamadı.")
+        db.refresh(row, with_for_update=True)
 
         def save():
             if row.open_slot != 1 or care.status != "approved" or care.expert_id != row.source_id:
@@ -147,8 +156,6 @@ def transfer_routes(database, current_user, mutation):
             elif data.decision == "reject":
                 close_transfer(db, row, user, "rejected")
             else:
-                target = db.get(m.User, row.target_id)
-                current_clinic(db, care, target)
                 if user.id == care.patient_id:
                     row.status = "pending_expert"
                     row.patient_accepted_at = m.timestamp()

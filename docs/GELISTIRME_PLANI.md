@@ -60,7 +60,7 @@ Bu kontroller arayüz taslağına aittir. Ürün uygulamasında sunucu erişim k
 ## Açık işler
 
 1. Alan uzmanıyla gerçek ölçüm/hareket/beslenme şablonlarını ve not görünürlüğünü doğrulamak.
-2. Kliniklerde uzman ayrılığı ve hasta devri akışlarını tamamlamak. Hasta tarafından tarihli kilo girişi ayrıca açık.
+2. Kapalı takibin sorumlusunun, takibi yeniden açmadan devredilmesini tamamlamak. Hasta tarafından tarihli kilo girişi ayrıca açık.
 3. Program revizyonunun geçmiş gün planına etkisini ve program sonlandırma kurallarını netleştirmek. Kapalı takipler için üretim saklama süreleri ayrıca belirlenmeli.
 4. Android SDK lisansları sonrasında Android cihaz derlemesi; macOS/Xcode ile iOS testi.
 5. E-posta doğrulama, parola sıfırlama, güvenli kalıcı giriş ve oturum ekranları.
@@ -98,7 +98,9 @@ Hasta listesinde Türkçe arama ve klinik kapsamına bağlı filtreler var. Uzma
 
 Mevcut uzman hesabı kendi e-postasına bağlı daveti kabul ederek başka bir FTR kliniğine katılabiliyor. Klinik sahibi bekleyen davetleri listeleyip iptal edebiliyor. Kullanılmış veya yenilenmiş bir davet eski ekrandan iptal edilemiyor.
 
-Hasta devrinde mevcut uzman isteği dosyadan başlatıyor. Hasta ve hedef uzman **Hasta devirleri** ekranından sırasıyla onaylıyor. Devirde paylaşılan kayıtlar korunuyor, eski uzmanın dosya erişimi sona eriyor ve yeni uzman önceki özel notlara erişemiyor. Sırada ekipten ayrılma ve üyelik erişiminin kapatılması var. Bir uzmanın devam eden veya geçmiş takibi varken dosyanın kimde kalacağı belirlenmeden üyelik kapatılmayacak.
+Hasta devrinde mevcut uzman isteği dosyadan başlatıyor. Hasta ve hedef uzman **Hasta devirleri** ekranından sırasıyla onaylıyor. Devirde paylaşılan kayıtlar korunuyor, eski uzmanın dosya erişimi sona eriyor ve yeni uzman önceki özel notlara erişemiyor.
+
+Uzman ekipten ayrılabiliyor veya klinik sahibi üyeliğini kaldırabiliyor. Bekleyen hasta isteği, açık veya kapalı takip uzmana bağlıysa ayrılma engellenir. Ayrılma tamamlanınca üyelik, hasta katılım kodu ve uzmana yönelen açık devir istekleri kapanır. Diğer kliniklerdeki üyelikler korunur. Kapalı takibin sorumlusunu sağlık kaydını yeniden açmadan değiştirmek sıradaki klinik işidir.
 
 Devir için kabul ölçütleri:
 

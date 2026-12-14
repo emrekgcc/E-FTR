@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from . import models as m, schemas as s
 from .access import clinic_for_expert, is_clinic_expert
+from .clinic_membership import lock_member
 from .security import digest, expires
 
 
@@ -57,7 +58,7 @@ def team_routes(database, current_user, mutation):
         members = db.scalars(select(m.User).join(
             m.ClinicMember, m.ClinicMember.expert_id == m.User.id,
         ).where(m.ClinicMember.clinic_id == clinic_id).order_by(m.User.name)).all()
-        return [{"name": member.name, "email": member.email} for member in members]
+        return [{"id": member.id, "name": member.name, "email": member.email} for member in members]
 
     @router.get("/{clinic_id}/team/invitations")
     def pending_invites(clinic_id: str, user: User, db: Db):
@@ -134,6 +135,8 @@ def team_routes(database, current_user, mutation):
         if clinic.owner_id == user.id:
             clinic.invite_hash = digest(code)
         else:
+            if not lock_member(db, clinic_id, user.id):
+                raise HTTPException(404, "Klinik üyeliği bulunamadı.")
             code = f"UZ-{code}"
             member = db.get(m.ClinicMember, (clinic_id, user.id))
             member.join_code_hash = digest(code)

@@ -14,10 +14,11 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from . import models as m, records as out, schemas as s
-from .access import care_for_user, clinic_for_expert
+from .access import care_for_user, clinic_for_expert, expert_clinic_ids, is_clinic_expert
 from .assessment_routes import assessment_routes
 from .care_lifecycle import lifecycle_routes
 from .care_transfers import transfer_routes
+from .clinic_membership import lock_member, membership_routes
 from .clinic_team import claim_invitation, team_routes
 from .database import Base, create_database
 from .security import authenticate, check_login, digest, new_session, passwords, public_user
@@ -96,6 +97,7 @@ def create_app(database_url=None, data_directory=None):
     app.include_router(lifecycle_routes(database, current_user, mutation))
     app.include_router(transfer_routes(database, current_user, mutation))
     app.include_router(team_routes(database, current_user, mutation))
+    app.include_router(membership_routes(database, current_user, mutation))
 
     @app.get("/health")
     def health():
@@ -181,15 +183,16 @@ def create_app(database_url=None, data_directory=None):
     def clinics(user: User, db: Db):
         if user.role != "expert":
             return []
-        memberships = select(m.ClinicMember.clinic_id).where(m.ClinicMember.expert_id == user.id)
         rows = db.scalars(select(m.Clinic).where(
-            (m.Clinic.owner_id == user.id) | m.Clinic.id.in_(memberships),
+            m.Clinic.id.in_(expert_clinic_ids(user.id)),
         ).order_by(m.Clinic.name)).all()
         return [{**out.fields(row, "id name specialty"), "is_owner": row.owner_id == user.id} for row in rows]
 
     @app.get("/v1/relationships")
     def relationships(user: User, db: Db):
-        predicate = m.CareRelationship.expert_id == user.id if user.role == "expert" else m.CareRelationship.patient_id == user.id
+        care = m.CareRelationship
+        predicate = ((care.expert_id == user.id) & care.clinic_id.in_(expert_clinic_ids(user.id))
+                     if user.role == "expert" else care.patient_id == user.id)
         rows = db.scalars(select(m.CareRelationship).where(predicate).order_by(m.CareRelationship.requested_at.desc())).all()
         return [out.relationship(db, row, user) for row in rows]
 
@@ -201,7 +204,9 @@ def create_app(database_url=None, data_directory=None):
         code_hash = digest(code)
         if code.startswith("UZ-"):
             member = db.scalar(select(m.ClinicMember).where(m.ClinicMember.join_code_hash == code_hash))
-            clinic_id, expert_id = (member.clinic_id, member.expert_id) if member else (None, None)
+            if not member or not lock_member(db, member.clinic_id, member.expert_id, code_hash=code_hash):
+                raise HTTPException(400, "Katılım kodu geçersiz.")
+            clinic_id, expert_id = member.clinic_id, member.expert_id
         else:
             clinic = db.scalar(select(m.Clinic).where(m.Clinic.invite_hash == code_hash))
             clinic_id, expert_id = (clinic.id, clinic.owner_id) if clinic else (None, None)
@@ -210,7 +215,20 @@ def create_app(database_url=None, data_directory=None):
         care = db.scalar(select(m.CareRelationship).where(m.CareRelationship.patient_id == user.id, m.CareRelationship.clinic_id == clinic_id))
         if care:
             if care.expert_id != expert_id:
-                raise HTTPException(409, "Bu klinikte mevcut bir takip kaydınız var. Uzman değişikliği için klinikle görüşün.")
+                former = db.get(m.User, care.expert_id)
+                clinic = db.get(m.Clinic, clinic_id)
+                if care.status != "rejected" or is_clinic_expert(db, former, clinic):
+                    raise HTTPException(409, "Bu klinikte mevcut bir takip kaydınız var. Uzman değişikliği için klinikle görüşün.")
+                changed = db.execute(update(m.CareRelationship).where(
+                    m.CareRelationship.id == care.id, m.CareRelationship.status == "rejected",
+                    m.CareRelationship.expert_id == care.expert_id,
+                ).values(expert_id=expert_id, status="pending", requested_at=m.timestamp(),
+                         patient_seen_at="", expert_seen_at="")).rowcount
+                if not changed:
+                    raise HTTPException(409, "Katılım isteği başka bir cihazda değişti.")
+                audit(db, user, care.id, "membership.requested_again")
+                db.commit()
+                db.refresh(care)
             return out.relationship(db, care, user)
         care = m.CareRelationship(patient_id=user.id, expert_id=expert_id, clinic_id=clinic_id)
         db.add(care)

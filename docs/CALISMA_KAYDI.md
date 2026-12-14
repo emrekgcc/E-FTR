@@ -203,3 +203,9 @@ Doğrulama: 29 API ve 21 Flutter testi geçti. Başka kliniğin listeleme ve ipt
 Atanmış fizyoterapistin açık takibi aynı klinikteki başka bir uzmana devretmeyi istemesini sağladım. Hasta ve yeni uzman sırayla onaylıyor. Yeni uzman, iki onay tamamlanana kadar hasta dosyasını açamıyor. Devirde takip kimliği, program geçmişi ve mesajların göndereni korunuyor. Önceki uzmanın dosya erişimi sona eriyor. Muayene özel notları, düzeltme geçmişi ve eski kapatma gerekçeleri yeni uzmana açılmıyor. Flutter yetkisi biten takibe ait açık kayıt penceresini kapatıyor.
 
 Doğrulama: 31 API ve 23 Flutter testi geçti. İki onay, klinik ayrımı, ret ve iptal, tekrarlı gönderim, takibin kapanması, hedefin ekipten ayrılması, mesaj yazarı ve özel not sınırı sınandı. Dart biçim ve analiz kontrolleri temiz. Windows release derlendi. Ayrı kurulum isteyen ekran yakalama testi atlandı. Fiziksel cihaz testi açık.
+
+## 14 Aralık 2026 - Ekipten ayrılma
+
+Uzmanın klinikten ayrılmasını ve klinik sahibinin bir ekip üyesinin üyeliğini kaldırmasını ekledim. Hasta takibi veya bekleyen isteği bulunan üyede işlemi engelledim. Ayrılış tamamlandığında klinik erişimi ve katılım kodu kapanıyor, üyeye yönelen bekleyen devirler iptal ediliyor. Diğer klinik üyelikleri korunuyor. Reddedilmiş başvuru sahibi yeni yetkili uzmanın koduyla aynı klinikte yeniden başvurabiliyor.
+
+Doğrulama: 34 API ve 24 Flutter testi geçti. Gerekçeli ayrılış, açık ve kapalı kayıtlar ile bekleyen istekler için engel, önceki kodun iptali, klinik ayrımı, bekleyen devrin iptali ve reddedilmiş başvurunun yeniden açılması sınandı. Dart biçim ve analiz kontrolleri temiz. Windows release derlendi. Fiziksel cihaz testi açık.
