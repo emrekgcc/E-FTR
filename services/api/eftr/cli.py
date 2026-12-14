@@ -1,5 +1,6 @@
 import argparse
 import json
+import os
 import secrets
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -81,6 +82,10 @@ def main():
     parser = argparse.ArgumentParser(description="E-FTR kurulum aracı")
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("migrate", help="PostgreSQL şemasını bu E-FTR sürümüne yükselt")
+    backup = sub.add_parser("backup", help="PostgreSQL kayıtlarını ve dosyalarını yedekle")
+    backup.add_argument("--output", type=Path, required=True)
+    restore = sub.add_parser("restore", help="Yedeği ayrı bir boş PostgreSQL veritabanına aç")
+    restore.add_argument("--input", type=Path, required=True)
     demo = sub.add_parser("seed-demo")
     demo.add_argument("--output", default="../../.local/demo-accounts.json")
     scenarios = sub.add_parser("seed-scenarios")
@@ -91,6 +96,28 @@ def main():
     clinic.add_argument("--email", required=True)
     clinic.add_argument("--output", required=True)
     args = parser.parse_args()
+    if args.command in ("backup", "restore"):
+        from .backup import BackupError, backup_database, restore_database
+
+        if not os.environ.get("EFTR_DATABASE_URL") or not os.environ.get("EFTR_DATA_DIR"):
+            raise SystemExit("EFTR_DATABASE_URL ve EFTR_DATA_DIR açıkça tanımlanmalı.")
+        engine, _ = create_database()
+        if engine.dialect.name != "postgresql":
+            raise SystemExit("Yedekleme ve geri yükleme için PostgreSQL gerekli.")
+        data_directory = Path(os.environ["EFTR_DATA_DIR"]).resolve()
+        try:
+            if args.command == "backup":
+                backup_database(engine, data_directory, args.output.resolve())
+                print("Yedek tamamlandı.")
+            else:
+                restore_database(engine, data_directory, args.input.resolve())
+                print("Geri yükleme tamamlandı.")
+        except (BackupError, OSError) as error:
+            message = str(error) if isinstance(error, BackupError) else "Yedek dosyaları okunamadı veya yazılamadı."
+            raise SystemExit(message) from None
+        finally:
+            engine.dispose()
+        return
     engine, sessions = create_database()
     if args.command == "migrate":
         if engine.dialect.name != "postgresql":

@@ -111,4 +111,6 @@ Devir için kabul ölçütleri:
 
 PostgreSQL için ilk şema ve `python -m eftr.cli migrate` komutu var. API yalnızca beklediği PostgreSQL şema sürümüyle açılıyor. Yerel SQLite örnekleri kendi dosyalarında çalışmaya devam ediyor. PostgreSQL 17 ile boş kurulum, şema eşleşmesi, yeniden çalıştırma ve kurmaca hesabın korunması sınanıyor.
 
-Sonraki üretim adımı veritabanı ve ek dosyaların birlikte yedeklenmesi ve ayrı bir PostgreSQL hedefinde geri yüklemenin denenmesidir. Yedekten açılan örnek takipte geçmiş kayıtlar ve dosya erişim kuralları doğrulanır.
+PostgreSQL ve bağlı ek dosyalar birlikte yedeklenebiliyor. Yedekten dönüş ayrı, boş bir PostgreSQL hedefi ve yeni bir dosya klasörü kullanıyor. Yedekten açılan örnek takipte klinik kayıtları ve dosya erişim kuralları doğrulanıyor. Üretim yedeklerinin alınacağı şifreli ortam, saklama süreleri ve canlı sistemde geri dönüş provası açık.
+
+Sonraki üretim adımı e-posta doğrulama ve hesap kurtarmadır. Tek kullanımlık e-posta kodlarıyla adres sahipliği doğrulanır. Parola sıfırlaması önceki oturumları kapatır. Yerel testlerde kurmaca e-posta teslimi kullanılır. Gerçek gönderim ortamı ve klinik kabulü ayrıca doğrulanır.

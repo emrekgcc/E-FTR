@@ -221,3 +221,11 @@ Doğrulama: 35 API ve 24 Flutter testi geçti. Önceki uzmanın erişimi, eski m
 İlk 31 tablonun Alembic şemasını ve `python -m eftr.cli migrate` komutunu ekledim. PostgreSQL servisi açılışta şema sürümünü denetliyor. Eşzamanlı iki geçiş komutu aynı veritabanında sırayla ilerliyor. Yerel SQLite örnekleri kendi dosyalarında çalışıyor.
 
 Yerel ve geçici PostgreSQL 17.11 ile birlikte 38 API testi geçti. Boş ve yanlış sürümlü PostgreSQL'de açılışın durması, model ve veritabanı şemalarının eşleşmesi, eşzamanlı geçiş ve tekrar geçişten sonra kurmaca hesabın korunması sınandı. Mevcut kayıtların korunduğu SQLite testi de geçti. GitHub Actions'a ayrı PostgreSQL 17 test servisi ekledim. Üretim kurulumu ve yedekten dönüş açık.
+
+## 15 Aralık 2026 - PostgreSQL yedekleme ve geri yükleme
+
+Yedekleme komutuna veritabanı ve kayıtlara bağlı dosyaları birlikte aldım. Geri yükleme sağlama toplamlarını kontrol ediyor ve yalnızca yeni servis klasörüyle boş PostgreSQL hedefinde çalışıyor. Oturumları ve giriş denemesi sayaçlarını yedek dışında bıraktım. Üretim yedeklerinin şifreli ortamı ve saklama düzeni ayrıca belirlenecek.
+
+Doğrulama: Geçici PostgreSQL 17.11 ile 39 API testi geçti. Kurmaca takip mesajı ve PDF yeni veritabanına döndü. Hasta yeniden giriş yapınca PDF'yi açabildi. Eski oturum ve başka hasta erişimi reddedildi. Bozuk dosya, dolu hedef ve mevcut yedek klasörüne yazma engelleri sınandı.
+
+GitHub'daki önceki API işi geçti. Windows çalıştırıcısında Flutter arşivi açılamadığı için Windows işi durdu. Flutter kurulum adımını Windows düzeltmesi bulunan v2.24.0 sürümüne sabitledim. Android cihaz listesi boştu. Fiziksel cihaz ve üretim provası açık.

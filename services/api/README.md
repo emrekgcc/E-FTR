@@ -56,6 +56,24 @@ API'yi açmadan önce şema geçişini, hedefi kontrol ederek şema yetkisine sa
 
 Yerel SQLite kayıtları kendi veritabanlarında kalır. PostgreSQL komutu SQLite kayıtlarını taşımaz. Şema testini gerçek PostgreSQL'de çalıştırmak için `EFTR_TEST_POSTGRES_URL` ayrı test veritabanına ayarlanır. Test yalnızca oluşturduğu geçici şemada kurmaca kayıtlar üretir. GitHub Actions bu senaryo için PostgreSQL 17 servisi açar.
 
+## Yedekleme ve geri yükleme
+
+İşletim ortamında `EFTR_DATABASE_URL` ve `EFTR_DATA_DIR` açıkça tanımlanır. PostgreSQL sunucusuyla uyumlu `pg_dump` ve `pg_restore` için gerekirse `EFTR_PG_BIN` ayarlanır. Bir yedek PostgreSQL şemasını, o anda kayıtlara bağlı ekleri ve SHA-256 sağlama toplamlarını içerir. Oturumlar ve giriş denemesi sayaçları yedeğe alınmaz. Eşzamanlı bir değişiklik kopyalanacak dosyayı kaldırırsa yedek tamamlanmaz ve yeniden denenebilir.
+
+```powershell
+.venv/Scripts/python.exe -m eftr.cli backup --output <yeni-yedek-klasörü>
+```
+
+Yedek klasörünü erişimi sınırlı ve şifreli bir diskte oluşturun. Komut yedek dosyalarını kendi başına şifrelemez. Klasör tamamlandığında `manifest.json` oluşur. Geri yükleme için bu sürümle alınmış, kaynağı bilinen bir yedek kullanın.
+
+Geri yüklemeden önce `EFTR_DATABASE_URL` değerini ayrı, boş bir PostgreSQL veritabanına, `EFTR_DATA_DIR` değerini henüz oluşturulmamış bir servis klasörüne çevirin. Komutu ve dosya doğrulamasını tamamladıktan sonra bu hedefte API'yi açın. Kullanıcıların yeniden giriş yapması gerekir.
+
+```powershell
+.venv/Scripts/python.exe -m eftr.cli restore --input <yedek-klasörü>
+```
+
+Yedekten dönüş testi `EFTR_TEST_BACKUP_POSTGRES_URL` ile ayrı bir test sunucusu kullanır. Test hesabı, testin oluşturduğu iki kurmaca veritabanını kurup kaldırabilmelidir. Uygulamanın çalıştığı veritabanı bu amaçla kullanılmaz.
+
 ## Servis davranışı
 
 - Parolalar Argon2 ile özetlenir. Rastgele oturum anahtarlarının yalnızca SHA-256 özeti veritabanında bulunur. Oturum 12 saattir; çıkış sunucu kaydını siler.
