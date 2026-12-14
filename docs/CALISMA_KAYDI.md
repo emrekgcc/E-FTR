@@ -229,3 +229,7 @@ Yedekleme komutuna veritabanı ve kayıtlara bağlı dosyaları birlikte aldım.
 Doğrulama: Geçici PostgreSQL 17.11 ile 39 API testi geçti. Kurmaca takip mesajı ve PDF yeni veritabanına döndü. Hasta yeniden giriş yapınca PDF'yi açabildi. Eski oturum ve başka hasta erişimi reddedildi. Bozuk dosya, dolu hedef ve mevcut yedek klasörüne yazma engelleri sınandı.
 
 GitHub'daki önceki API işi geçti. Windows çalıştırıcısında Flutter arşivi açılamadığı için Windows işi durdu. Flutter kurulum adımını Windows düzeltmesi bulunan v2.24.0 sürümüne sabitledim. Android cihaz listesi boştu. Fiziksel cihaz ve üretim provası açık.
+
+## 15 Aralık 2026 - PostgreSQL Actions kurulumu
+
+Yedekleme denemesinde gereken PostgreSQL 17 istemcisi Ubuntu çalıştırıcısının varsayılan paket kaynağında bulunmadı. Paket kurulumunu, imza anahtarının parmak izini denetleyen resmi PostgreSQL deposuna bağladım. Yerel PostgreSQL testinde kullanılan sürüm değişmedi.
