@@ -98,6 +98,21 @@ class CareStateEvent(Base):
     changed_at: Mapped[str] = mapped_column(String(40), default=timestamp)
 
 
+class CareTransfer(Base):
+    __tablename__ = "care_transfers"
+    __table_args__ = (UniqueConstraint("relationship_id", "open_slot"),)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=identifier)
+    relationship_id: Mapped[str] = mapped_column(ForeignKey("care_relationships.id"), index=True)
+    source_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
+    target_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
+    status: Mapped[str] = mapped_column(String(24), default="pending_patient")
+    open_slot: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    patient_accepted_at: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    resolved_at: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    resolved_by: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    created_at: Mapped[str] = mapped_column(String(40), default=timestamp)
+
+
 class Exercise(Base):
     __tablename__ = "exercises"
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=identifier)

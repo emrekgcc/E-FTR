@@ -24,7 +24,7 @@ def nutrition_routes(database, current_user, mutation):
         return clinic
 
     def nutrition_care(db, user, care_id):
-        care = care_for_user(db, user, care_id, expert_only=True)
+        care = care_for_user(db, user, care_id, expert_only=True, write=True)
         nutrition_clinic(db, user, care.clinic_id)
         return care
 

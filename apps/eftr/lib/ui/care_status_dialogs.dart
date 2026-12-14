@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../domain/models.dart';
 import '../state/workspace.dart';
+import 'care_dialog_guard.dart';
 import 'theme.dart';
 
 Future<String?> requestCareStatusReason(BuildContext context, bool closing) {
@@ -63,44 +64,48 @@ Future<void> showCareStatusHistory(BuildContext context, Care care) {
   );
   return showDialog<void>(
     context: context,
-    builder: (context) => AlertDialog(
-      title: const Text('Takip durumu geçmişi'),
-      scrollable: true,
-      content: SizedBox(
-        width: 440,
-        child: FutureBuilder<dynamic>(
-          future: history,
-          builder: (context, snapshot) {
-            if (snapshot.hasError) return Text(snapshot.error.toString());
-            if (snapshot.connectionState != ConnectionState.done) {
-              return const LinearProgressIndicator();
-            }
-            return Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (final event in records(snapshot.data))
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(
-                      event['status'] == 'closed'
-                          ? 'Takip kapatıldı'
-                          : 'Takip yeniden açıldı',
+    builder: (context) => CareDialogGuard(
+      careId: care.id,
+      child: AlertDialog(
+        title: const Text('Takip durumu geçmişi'),
+        scrollable: true,
+        content: SizedBox(
+          width: 440,
+          child: FutureBuilder<dynamic>(
+            future: history,
+            builder: (context, snapshot) {
+              if (snapshot.hasError) return Text(snapshot.error.toString());
+              if (snapshot.connectionState != ConnectionState.done) {
+                return const LinearProgressIndicator();
+              }
+              return Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (final event in records(snapshot.data))
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(
+                        event['status'] == 'closed'
+                            ? 'Takip kapatıldı'
+                            : 'Takip yeniden açıldı',
+                      ),
+                      subtitle: Text(
+                        '${dayLabel(event['changed_at'])} · ${event['expert_name']}'
+                        '${event['reason'] == null ? '' : "\n${event['reason']}"}',
+                      ),
                     ),
-                    subtitle: Text(
-                      '${dayLabel(event['changed_at'])} · ${event['expert_name']}\n${event['reason']}',
-                    ),
-                  ),
-              ],
-            );
-          },
+                ],
+              );
+            },
+          ),
         ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Kapat'),
+          ),
+        ],
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Kapat'),
-        ),
-      ],
     ),
   );
 }

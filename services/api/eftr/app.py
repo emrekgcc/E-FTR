@@ -17,6 +17,7 @@ from . import models as m, records as out, schemas as s
 from .access import care_for_user, clinic_for_expert
 from .assessment_routes import assessment_routes
 from .care_lifecycle import lifecycle_routes
+from .care_transfers import transfer_routes
 from .clinic_team import claim_invitation, team_routes
 from .database import Base, create_database
 from .security import authenticate, check_login, digest, new_session, passwords, public_user
@@ -93,6 +94,7 @@ def create_app(database_url=None, data_directory=None):
     app.include_router(template_routes(database, current_user, mutation))
     app.include_router(assessment_routes(database, current_user, mutation))
     app.include_router(lifecycle_routes(database, current_user, mutation))
+    app.include_router(transfer_routes(database, current_user, mutation))
     app.include_router(team_routes(database, current_user, mutation))
 
     @app.get("/health")
@@ -223,7 +225,7 @@ def create_app(database_url=None, data_directory=None):
 
     @app.post("/v1/relationships/{care_id}/decision")
     def decision(care_id: str, data: s.Decision, user: User, db: Db):
-        care = care_for_user(db, user, care_id, expert_only=True, approved=False)
+        care = care_for_user(db, user, care_id, expert_only=True, approved=False, write=True)
         if care.status != "pending":
             raise HTTPException(409, "Bu katılım isteği zaten sonuçlandırıldı.")
         changed = db.execute(update(m.CareRelationship).where(m.CareRelationship.id == care_id, m.CareRelationship.status == "pending").values(status=data.decision)).rowcount
@@ -240,7 +242,7 @@ def create_app(database_url=None, data_directory=None):
 
     @app.post("/v1/relationships/{care_id}/seen")
     def seen(care_id: str, data: s.SeenInput, user: User, db: Db):
-        care = care_for_user(db, user, care_id)
+        care = care_for_user(db, user, care_id, write=True)
         message = db.get(m.Message, data.message_id)
         if not message or message.relationship_id != care.id:
             raise HTTPException(404, "Mesaj bulunamadı.")
@@ -306,7 +308,7 @@ def create_app(database_url=None, data_directory=None):
 
     @app.post("/v1/relationships/{care_id}/programs", status_code=201)
     def add_program(care_id: str, data: s.ProgramInput, request: Request, user: User, db: Db, idempotency_key: Key = None):
-        care = care_for_user(db, user, care_id, expert_only=True)
+        care = care_for_user(db, user, care_id, expert_only=True, write=True)
         check_media(db, care, data)
         if data.expected_revision != 0:
             raise HTTPException(409, "Yeni programın önceki sürümü olamaz.")
@@ -327,7 +329,8 @@ def create_app(database_url=None, data_directory=None):
         row = db.get(m.Program, program_id)
         if not row:
             raise HTTPException(404, "Program bulunamadı.")
-        care = care_for_user(db, user, row.relationship_id, expert_only=True)
+        care = care_for_user(db, user, row.relationship_id, expert_only=True, write=True)
+        db.refresh(row)
         check_media(db, care, data)
         def save():
             known = {item["id"] for item in row.items}
@@ -349,7 +352,8 @@ def create_app(database_url=None, data_directory=None):
         program = db.get(m.Program, program_id)
         if not program:
             raise HTTPException(404, "Program bulunamadı.")
-        care = care_for_user(db, user, program.relationship_id)
+        care = care_for_user(db, user, program.relationship_id, write=True)
+        db.refresh(program)
         if user.role != "patient" or care.patient_id != user.id:
             raise HTTPException(403, "Geri bildirimi hasta kaydeder.")
         def save():
@@ -386,7 +390,7 @@ def create_app(database_url=None, data_directory=None):
 
     @app.post("/v1/relationships/{care_id}/metrics", status_code=201)
     def add_metric(care_id: str, data: s.MetricInput, user: User, db: Db):
-        care = care_for_user(db, user, care_id, expert_only=True)
+        care = care_for_user(db, user, care_id, expert_only=True, write=True)
         row = m.MetricDefinition(clinic_id=care.clinic_id, **data.model_dump())
         db.add(row)
         db.commit()
@@ -394,7 +398,7 @@ def create_app(database_url=None, data_directory=None):
 
     @app.post("/v1/relationships/{care_id}/messages", status_code=201)
     def send_message(care_id: str, data: s.MessageInput, request: Request, user: User, db: Db, idempotency_key: Key = None):
-        care_for_user(db, user, care_id)
+        care_for_user(db, user, care_id, write=True)
         if data.attachment_id:
             file = db.get(m.Attachment, data.attachment_id)
             if not file or file.relationship_id != care_id or file.uploader_id != user.id:
@@ -408,7 +412,7 @@ def create_app(database_url=None, data_directory=None):
 
     @app.post("/v1/relationships/{care_id}/attachments", status_code=201)
     def upload(care_id: str, file: UploadFile, user: User, db: Db):
-        care_for_user(db, user, care_id)
+        care_for_user(db, user, care_id, write=True)
         values = store_upload(file, storage)
         try:
             row = m.Attachment(relationship_id=care_id, uploader_id=user.id, **values)

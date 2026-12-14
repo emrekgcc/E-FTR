@@ -98,7 +98,7 @@ Hasta listesinde Türkçe arama ve klinik kapsamına bağlı filtreler var. Uzma
 
 Mevcut uzman hesabı kendi e-postasına bağlı daveti kabul ederek başka bir FTR kliniğine katılabiliyor. Klinik sahibi bekleyen davetleri listeleyip iptal edebiliyor. Kullanılmış veya yenilenmiş bir davet eski ekrandan iptal edilemiyor.
 
-Sırada hasta devri ve ekipten ayrılma var. Devir başlamadan önce mevcut uzman, hedef uzman ve hasta için ayrı yetki ve onay sınırları kurulacak. Önceki uzmanın özel notları yeni uzmana otomatik açılmayacak. Devam eden takipleri bulunan bir uzmanın ekipten çıkarılması, güvenli devir ya da kayıtların nasıl korunacağı netleşene kadar engellenecek.
+Hasta devrinde mevcut uzman isteği dosyadan başlatıyor. Hasta ve hedef uzman **Hasta devirleri** ekranından sırasıyla onaylıyor. Devirde paylaşılan kayıtlar korunuyor, eski uzmanın dosya erişimi sona eriyor ve yeni uzman önceki özel notlara erişemiyor. Sırada ekipten ayrılma ve üyelik erişiminin kapatılması var. Bir uzmanın devam eden veya geçmiş takibi varken dosyanın kimde kalacağı belirlenmeden üyelik kapatılmayacak.
 
 Devir için kabul ölçütleri:
 

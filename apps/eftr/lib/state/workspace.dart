@@ -132,13 +132,26 @@ class Workspace extends ChangeNotifier {
         if (current.isEmpty) {
           selected = null;
           ++_selection;
+          PaintingBinding.instance.imageCache.clear();
+          PaintingBinding.instance.imageCache.clearLiveImages();
         } else {
-          final detail = await api.request(
-            'GET',
-            '/v1/relationships/$selectedId',
-          );
-          if (identity == _identity && selection == _selection) {
-            selected = Care.fromJson(Map<String, dynamic>.from(detail));
+          try {
+            final detail = await api.request(
+              'GET',
+              '/v1/relationships/$selectedId',
+            );
+            if (identity == _identity && selection == _selection) {
+              selected = Care.fromJson(Map<String, dynamic>.from(detail));
+            }
+          } on ApiFailure catch (e) {
+            if (e.status != 403 && e.status != 404) rethrow;
+            if (identity == _identity && selection == _selection) {
+              selected = null;
+              ++_selection;
+              relationships.removeWhere((care) => care.id == selectedId);
+              PaintingBinding.instance.imageCache.clear();
+              PaintingBinding.instance.imageCache.clearLiveImages();
+            }
           }
         }
       }

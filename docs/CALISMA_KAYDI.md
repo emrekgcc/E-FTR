@@ -197,3 +197,9 @@ Doğrulama: 28 API ve 20 Flutter testi geçti. Yanlış hesapla davet kullanma, 
 Klinik sahibine henüz kullanılmamış davetleri gösterdim ve iptal etmeyi ekledim. Listede davet kodu yeniden gösterilmiyor. Kullanılmış ya da yenilenmiş bir davet eski ekrandan iptal edilemiyor. Hasta devrinde yetki ve onay koşullarını geliştirme planına yazdım.
 
 Doğrulama: 29 API ve 21 Flutter testi geçti. Başka kliniğin listeleme ve iptal erişimi, yenilenmiş davetin eski ekrandan korunması, iptal edilen kodun kullanılamaması ve ekran listesinin yenilenmesi doğrulandı. Dart biçim ve analiz kontrolleri temiz. Windows release derlendi. Ayrı kurulum isteyen ekran yakalama testi atlandı.
+
+## 14 Aralık 2026 - Hasta devri
+
+Atanmış fizyoterapistin açık takibi aynı klinikteki başka bir uzmana devretmeyi istemesini sağladım. Hasta ve yeni uzman sırayla onaylıyor. Yeni uzman, iki onay tamamlanana kadar hasta dosyasını açamıyor. Devirde takip kimliği, program geçmişi ve mesajların göndereni korunuyor. Önceki uzmanın dosya erişimi sona eriyor. Muayene özel notları, düzeltme geçmişi ve eski kapatma gerekçeleri yeni uzmana açılmıyor. Flutter yetkisi biten takibe ait açık kayıt penceresini kapatıyor.
+
+Doğrulama: 31 API ve 23 Flutter testi geçti. İki onay, klinik ayrımı, ret ve iptal, tekrarlı gönderim, takibin kapanması, hedefin ekipten ayrılması, mesaj yazarı ve özel not sınırı sınandı. Dart biçim ve analiz kontrolleri temiz. Windows release derlendi. Ayrı kurulum isteyen ekran yakalama testi atlandı. Fiziksel cihaz testi açık.

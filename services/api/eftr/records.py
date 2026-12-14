@@ -99,17 +99,20 @@ def detail(db, care, user):
         result["status_revision"] = event.revision if event else 0
     if event and care.status == "closed":
         result["closed_at"] = event.changed_at
-        if user.role == "expert":
+        if event.expert_id == user.id:
             result["closed_reason"] = event.reason
+    messages = db.execute(select(m.Message, m.User.name).join(
+        m.User, m.Message.sender_id == m.User.id,
+    ).where(m.Message.relationship_id == care.id).order_by(m.Message.created_at))
     result.update(
         programs=programs,
         completions=[completion(row) for row in rows(m.Completion, m.Completion.scheduled_on)],
         metrics=[metric(row) for row in db.scalars(select(m.MetricDefinition).where(m.MetricDefinition.clinic_id == care.clinic_id)).all()],
         assessments=[
-            {**assessment(row, True), "revision": revisions.get(row.id, 1)}
-            if user.role == "expert" else assessment(row, False) for row in assessments
+            {**assessment(row, True), "revision": revisions.get(row.id, 1), "can_correct": True}
+            if row.expert_id == user.id else assessment(row, False) for row in assessments
         ],
-        messages=[message(row) for row in rows(m.Message, m.Message.created_at)],
+        messages=[{**message(row), "sender_name": name} for row, name in messages],
         attachments=[attachment(row) for row in rows(m.Attachment)],
     )
     from .nutrition import plans_for_care

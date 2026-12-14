@@ -54,6 +54,102 @@ def program_body():
     return {"title": "Ev programı", "starts_on": (datetime.now(timezone.utc) - timedelta(days=7)).date().isoformat(), "weekdays": list(range(1, 8)), "items": [{"name": "Örnek hareket", "sets": 2, "repetitions": 8}]}
 
 
+def test_care_transfer_requires_both_approvals_and_hides_previous_private_notes(context):
+    client, app, auth, codes = context
+    care_id = approved(context)
+    path = f"/v1/relationships/{care_id}"
+    with app.state.sessions() as db:
+        target_id = db.scalar(select(m.User.id).where(m.User.email == "other@example.com"))
+
+    assert client.get(path + "/transfer-targets", headers=auth["expert"]).json() == []
+    assert post(client, path + "/transfers", {"target_id": target_id}, auth["expert"]).status_code == 422
+    with app.state.sessions() as db:
+        db.add(m.ClinicMember(clinic_id=codes[0]["clinic_id"], expert_id=target_id))
+        db.commit()
+    assert client.get(path + "/transfer-targets", headers=auth["expert"]).json() == [{"id": target_id, "name": "other"}]
+    assert post(client, path + "/transfers", {"target_id": target_id}, auth["patient"]).status_code == 403
+
+    reading = client.post(path + "/metrics", json={"name": "Diz açısı", "unit": "°"}, headers=auth["expert"]).json()
+    assessment = {
+        "occurred_at": (datetime.now(timezone.utc) - timedelta(minutes=1)).isoformat(),
+        "values": [{"metric_id": reading["id"], "value": 40, "method": "Örnek ölçüm"}],
+        "shared_note": "Örnek paylaşım", "private_note": "Örnek özel not",
+    }
+    assessment_id = post(client, path + "/assessments", assessment, auth["expert"]).json()["id"]
+    item = f"/v1/assessments/{assessment_id}"
+    revision = {**assessment, "private_note": "Düzeltilmiş özel not", "reason": "Kurmaca neden", "expected_revision": 1}
+    assert client.put(item, json=revision, headers={**auth["expert"], "Idempotency-Key": str(uuid4())}).status_code == 200
+    message = post(client, path + "/messages", {"body": "Kurmaca mesaj"}, auth["expert"]).json()
+    plan = post(client, path + "/programs", program_body(), auth["expert"]).json()
+
+    key = str(uuid4())
+    requested = post(client, path + "/transfers", {"target_id": target_id}, auth["expert"], key)
+    assert requested.status_code == 201
+    assert post(client, path + "/transfers", {"target_id": target_id}, auth["expert"], key).json() == requested.json()
+    assert post(client, path + "/transfers", {"target_id": target_id}, auth["expert"]).status_code == 409
+    inbox = "/v1/care-transfers"
+    decision = f"{inbox}/{requested.json()['id']}/decision"
+    assert client.get(inbox, headers=auth["other"]).json() == []
+    assert post(client, decision, {"decision": "accept"}, auth["other"]).status_code == 404
+    assert post(client, decision, {"decision": "accept"}, auth["expert"]).status_code == 403
+    assert post(client, decision, {"decision": "accept"}, auth["patient"]).json()["status"] == "pending_expert"
+    pending = client.get(inbox, headers=auth["other"]).json()[0]
+    assert pending["patient_name"] is None and pending["actions"] == ["accept", "reject"]
+    assert client.get(path, headers=auth["other"]).status_code == 404
+    assert client.get(path, headers=auth["expert"]).json()["expert_name"] == "expert"
+
+    completed = post(client, decision, {"decision": "accept"}, auth["other"], key)
+    assert completed.status_code == 200 and completed.json()["status"] == "completed"
+    assert post(client, decision, {"decision": "accept"}, auth["other"], key).json() == completed.json()
+    assert client.get(path, headers=auth["expert"]).status_code == 404
+    assert post(client, path + "/messages", {"body": "Örnek"}, auth["expert"]).status_code == 404
+    detail = client.get(path, headers=auth["other"]).json()
+    assert detail["id"] == care_id and detail["expert_id"] == target_id
+    assert detail["programs"][0]["history"][0]["id"] == plan["id"]
+    assert detail["messages"][0]["id"] == message["id"] and detail["messages"][0]["sender_name"] == "expert"
+    assert detail["assessments"][0]["shared_note"] == assessment["shared_note"]
+    assert "private_note" not in detail["assessments"][0] and "can_correct" not in detail["assessments"][0]
+    assert client.get(item + "/corrections", headers=auth["other"]).status_code == 403
+    assert client.put(item, json=revision, headers={**auth["other"], "Idempotency-Key": str(uuid4())}).status_code == 403
+    assert post(client, path + "/assessments", assessment, auth["other"]).status_code == 201
+    assert len(client.get("/v1/relationships", headers=auth["patient"]).json()) == 1
+
+
+def test_care_transfer_reject_cancel_closed_and_inactive_target(context):
+    client, app, auth, codes = context
+    care_id = approved(context)
+    path = f"/v1/relationships/{care_id}"
+    with app.state.sessions() as db:
+        target_id = db.scalar(select(m.User.id).where(m.User.email == "other@example.com"))
+        db.add(m.ClinicMember(clinic_id=codes[0]["clinic_id"], expert_id=target_id))
+        db.commit()
+
+    def request_transfer():
+        row = post(client, path + "/transfers", {"target_id": target_id}, auth["expert"])
+        assert row.status_code == 201
+        return f"/v1/care-transfers/{row.json()['id']}/decision"
+
+    first = request_transfer()
+    assert post(client, first, {"decision": "reject"}, auth["patient"]).json()["status"] == "rejected"
+    second = request_transfer()
+    assert post(client, second, {"decision": "cancel"}, auth["expert"]).json()["status"] == "cancelled"
+    third = request_transfer()
+    assert post(client, third, {"decision": "accept"}, auth["patient"]).status_code == 200
+    assert post(client, path + "/status", {"status": "closed", "reason": "Kurmaca kapatma",
+                                          "expected_revision": 0}, auth["expert"]).status_code == 200
+    assert post(client, third, {"decision": "accept"}, auth["other"]).status_code == 409
+    assert post(client, path + "/status", {"status": "approved", "reason": "Kurmaca açma",
+                                          "expected_revision": 1}, auth["expert"]).status_code == 200
+    fourth = request_transfer()
+    assert post(client, fourth, {"decision": "accept"}, auth["patient"]).status_code == 200
+    with app.state.sessions() as db:
+        db.delete(db.get(m.ClinicMember, (codes[0]["clinic_id"], target_id)))
+        db.commit()
+    assert post(client, fourth, {"decision": "accept"}, auth["other"]).status_code == 404
+    assert client.get("/v1/care-transfers", headers=auth["other"]).json() == []
+    assert client.get(path, headers=auth["expert"]).json()["expert_name"] == "expert"
+
+
 def test_join_approval_and_clinic_isolation(context):
     client, _, auth, codes = context
     care = client.post("/v1/relationships/join", json={"code": codes[0]["join_code"]}, headers=auth["patient"]).json()["id"]

@@ -11,6 +11,7 @@ import 'exercise_diagram.dart';
 import 'exercise_picker.dart';
 import 'exercise_template_dialogs.dart';
 import 'web_link.dart';
+import 'care_dialog_guard.dart';
 
 class RetryIdentity {
   String? _body;
@@ -23,23 +24,29 @@ class RetryIdentity {
   }
 }
 
-Future<void> openEditor(BuildContext context, Widget child) => showDialog(
-  context: context,
-  barrierDismissible: false,
-  builder: (context) => Dialog(
-    insetPadding: EdgeInsets.all(
-      MediaQuery.sizeOf(context).width < 600 ? 10 : 36,
-    ),
-    clipBehavior: Clip.antiAlias,
-    child: ConstrainedBox(
-      constraints: BoxConstraints(
-        maxWidth: child is ProgramEditor ? 1240 : 820,
-        maxHeight: 900,
-      ),
-      child: child,
-    ),
-  ),
-);
+Future<void> openEditor(BuildContext context, Widget child, {String? careId}) =>
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) {
+        final dialog = Dialog(
+          insetPadding: EdgeInsets.all(
+            MediaQuery.sizeOf(context).width < 600 ? 10 : 36,
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: child is ProgramEditor ? 1240 : 820,
+              maxHeight: 900,
+            ),
+            child: child,
+          ),
+        );
+        return careId == null
+            ? dialog
+            : CareDialogGuard(careId: careId, child: dialog);
+      },
+    );
 
 class EditorFrame extends StatelessWidget {
   const EditorFrame({

@@ -6,6 +6,7 @@ import '../state/workspace.dart';
 import 'editors.dart';
 import 'nutrition_forms.dart';
 import 'theme.dart';
+import 'care_dialog_guard.dart';
 
 class MealDrag {
   const MealDrag(this.food, [this.entry]);
@@ -19,7 +20,10 @@ Future<void> openNutritionEditor(
   Json? plan,
 }) => nutritionDialog<void>(
   context,
-  NutritionEditor(care: care, plan: plan),
+  CareDialogGuard(
+    careId: care.id,
+    child: NutritionEditor(care: care, plan: plan),
+  ),
   width: 1220,
 );
 

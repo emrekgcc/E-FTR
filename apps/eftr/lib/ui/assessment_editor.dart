@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../domain/models.dart';
 import '../state/workspace.dart';
 import 'editors.dart';
+import 'care_dialog_guard.dart';
 import 'theme.dart';
 
 class AssessmentEditor extends StatefulWidget {
@@ -359,61 +360,64 @@ Future<void> showAssessmentCorrections(
   );
   return showDialog<void>(
     context: context,
-    builder: (context) => AlertDialog(
-      scrollable: true,
-      title: const Text('Düzeltme geçmişi'),
-      content: SizedBox(
-        width: 560,
-        child: FutureBuilder<dynamic>(
-          future: corrections,
-          builder: (context, snapshot) {
-            if (snapshot.hasError) {
-              return Text(snapshot.error.toString());
-            }
-            if (snapshot.connectionState != ConnectionState.done) {
-              return const LinearProgressIndicator();
-            }
-            final entries = records(snapshot.data);
-            if (entries.isEmpty) return const Text('Henüz düzeltme yok.');
-            return Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (final entry in entries)
-                  ExpansionTile(
-                    title: Text(
-                      'Sürüm ${entry['revision']} · ${entry['expert_name']}',
-                    ),
-                    subtitle: Text(
-                      '${dayLabel(entry['corrected_at'])} · '
-                      '${DateFormat.Hm().format(DateTime.parse(entry['corrected_at']).toLocal())}',
-                    ),
-                    childrenPadding: const EdgeInsets.all(12),
-                    expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Text('Düzeltme nedeni: ${entry['reason']}'),
-                      const SizedBox(height: 8),
-                      Text(
-                        'Önceki muayene · ${dayLabel(entry['previous']['occurred_at'])}',
+    builder: (context) => CareDialogGuard(
+      careId: care.id,
+      child: AlertDialog(
+        scrollable: true,
+        title: const Text('Düzeltme geçmişi'),
+        content: SizedBox(
+          width: 560,
+          child: FutureBuilder<dynamic>(
+            future: corrections,
+            builder: (context, snapshot) {
+              if (snapshot.hasError) {
+                return Text(snapshot.error.toString());
+              }
+              if (snapshot.connectionState != ConnectionState.done) {
+                return const LinearProgressIndicator();
+              }
+              final entries = records(snapshot.data);
+              if (entries.isEmpty) return const Text('Henüz düzeltme yok.');
+              return Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (final entry in entries)
+                    ExpansionTile(
+                      title: Text(
+                        'Sürüm ${entry['revision']} · ${entry['expert_name']}',
                       ),
-                      const SizedBox(height: 8),
-                      AssessmentContents(
-                        record: Map<String, dynamic>.from(entry['previous']),
-                        metrics: care.metrics,
-                        showPrivate: true,
+                      subtitle: Text(
+                        '${dayLabel(entry['corrected_at'])} · '
+                        '${DateFormat.Hm().format(DateTime.parse(entry['corrected_at']).toLocal())}',
                       ),
-                    ],
-                  ),
-              ],
-            );
-          },
+                      childrenPadding: const EdgeInsets.all(12),
+                      expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text('Düzeltme nedeni: ${entry['reason']}'),
+                        const SizedBox(height: 8),
+                        Text(
+                          'Önceki muayene · ${dayLabel(entry['previous']['occurred_at'])}',
+                        ),
+                        const SizedBox(height: 8),
+                        AssessmentContents(
+                          record: Map<String, dynamic>.from(entry['previous']),
+                          metrics: care.metrics,
+                          showPrivate: true,
+                        ),
+                      ],
+                    ),
+                ],
+              );
+            },
+          ),
         ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Kapat'),
+          ),
+        ],
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Kapat'),
-        ),
-      ],
     ),
   );
 }

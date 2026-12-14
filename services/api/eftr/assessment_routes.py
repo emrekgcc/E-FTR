@@ -38,7 +38,9 @@ def assessment_routes(database, current_user, mutation):
         row = db.scalar(query)
         if not row:
             raise HTTPException(404, "Muayene bulunamadı.")
-        care = care_for_user(db, user, row.relationship_id, expert_only=True, allow_closed=not lock)
+        care = care_for_user(db, user, row.relationship_id, expert_only=True, allow_closed=not lock, write=lock)
+        if row.expert_id != user.id:
+            raise HTTPException(403, "Önceki uzmanın muayene düzeltmeleri ve özel notları paylaşılamaz.")
         if lock:
             db.refresh(row, with_for_update=True)
         return row, care
@@ -46,7 +48,7 @@ def assessment_routes(database, current_user, mutation):
     @router.post("/relationships/{care_id}/assessments", status_code=201)
     def add_assessment(care_id: str, data: s.AssessmentInput, request: Request,
                        user: User, db: Db, idempotency_key: Key = None):
-        care = care_for_user(db, user, care_id, expert_only=True)
+        care = care_for_user(db, user, care_id, expert_only=True, write=True)
         values = assessment_values(db, care, data)
 
         def save():

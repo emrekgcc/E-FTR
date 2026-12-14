@@ -13,6 +13,7 @@ import 'media_viewer.dart';
 import 'feedback_history.dart';
 import 'care_overview.dart';
 import 'care_status_dialogs.dart';
+import 'care_transfer_dialogs.dart';
 import 'nutrition_plans.dart';
 import 'exercise_diagram.dart';
 import 'web_link.dart';
@@ -109,6 +110,9 @@ class _CareScreenState extends State<CareScreen> {
     if (scroll.hasClients) scroll.jumpTo(0);
     if (index == 3) markVisibleMessages(widget.care);
   }
+
+  Future<void> openCareEditor(Widget child) =>
+      openEditor(context, child, careId: widget.care.id);
 
   Future<void> send() async {
     if (!widget.care.approved || message.text.trim().isEmpty) return;
@@ -309,6 +313,14 @@ class _CareScreenState extends State<CareScreen> {
                     children: [
                       if (care.closed)
                         const StatusTag('Kapalı takip · Salt okunur'),
+                      if (isExpert &&
+                          care.approved &&
+                          care.specialty == 'physiotherapy')
+                        TextButton.icon(
+                          onPressed: () => showTransferStart(context, care),
+                          icon: const Icon(Icons.swap_horiz),
+                          label: const Text('Hasta devri başlat'),
+                        ),
                       if (isExpert && care.canOpen)
                         TextButton.icon(
                           onPressed: changingStatus ? null : changeStatus,
@@ -395,8 +407,7 @@ class _CareScreenState extends State<CareScreen> {
           subtitle: isExpert || care.closed ? null : dayLabel(dateOnly(today)),
           action: isExpert && care.approved
               ? FilledButton.icon(
-                  onPressed: () =>
-                      openEditor(context, ProgramEditor(care: care)),
+                  onPressed: () => openCareEditor(ProgramEditor(care: care)),
                   icon: const Icon(Icons.add, size: 18),
                   label: const Text('Program hazırla'),
                 )
@@ -418,8 +429,7 @@ class _CareScreenState extends State<CareScreen> {
                         '${dayLabel(program.data['starts_on'])}${program.data['ends_on'] == null ? '' : ' — ${dayLabel(program.data['ends_on'])}'} · Sürüm ${program.revision}',
                     action: isExpert && care.approved
                         ? TextButton.icon(
-                            onPressed: () => openEditor(
-                              context,
+                            onPressed: () => openCareEditor(
                               ProgramEditor(care: care, program: program),
                             ),
                             icon: const Icon(Icons.edit_outlined, size: 17),
@@ -452,8 +462,7 @@ class _CareScreenState extends State<CareScreen> {
                     Align(
                       alignment: Alignment.centerLeft,
                       child: TextButton.icon(
-                        onPressed: () => openEditor(
-                          context,
+                        onPressed: () => openCareEditor(
                           Column(
                             children: [
                               Padding(
@@ -596,8 +605,7 @@ class _CareScreenState extends State<CareScreen> {
                               Align(
                                 alignment: Alignment.centerLeft,
                                 child: OutlinedButton.icon(
-                                  onPressed: () => openEditor(
-                                    context,
+                                  onPressed: () => openCareEditor(
                                     MediaViewer(mediaId: item['media_id']),
                                   ),
                                   icon: const Icon(
@@ -639,8 +647,7 @@ class _CareScreenState extends State<CareScreen> {
                               Align(
                                 alignment: Alignment.centerLeft,
                                 child: FilledButton.tonalIcon(
-                                  onPressed: () => openEditor(
-                                    context,
+                                  onPressed: () => openCareEditor(
                                     FeedbackEditor(
                                       program: program,
                                       item: item,
@@ -758,17 +765,13 @@ class _CareScreenState extends State<CareScreen> {
                   runSpacing: 8,
                   children: [
                     OutlinedButton(
-                      onPressed: () =>
-                          openEditor(context, MetricEditor(care: care)),
+                      onPressed: () => openCareEditor(MetricEditor(care: care)),
                       child: const Text('Ölçüt ekle'),
                     ),
                     FilledButton(
                       onPressed: metrics.isEmpty
                           ? null
-                          : () => openEditor(
-                              context,
-                              AssessmentEditor(care: care),
-                            ),
+                          : () => openCareEditor(AssessmentEditor(care: care)),
                       child: const Text('Muayene ekle'),
                     ),
                   ],
@@ -870,14 +873,13 @@ class _CareScreenState extends State<CareScreen> {
                     metrics: metrics,
                     showPrivate: isExpert,
                   ),
-                  if (isExpert)
+                  if (isExpert && visit['can_correct'] == true)
                     Wrap(
                       spacing: 8,
                       children: [
                         if (care.approved)
                           TextButton.icon(
-                            onPressed: () => openEditor(
-                              context,
+                            onPressed: () => openCareEditor(
                               AssessmentEditor(care: care, previous: visit),
                             ),
                             icon: const Icon(Icons.edit_outlined, size: 18),
@@ -943,11 +945,7 @@ class _CareScreenState extends State<CareScreen> {
                     ),
                   const SizedBox(height: 7),
                   Text(
-                    '${own
-                        ? 'Siz'
-                        : state.account!.isExpert
-                        ? care.patient
-                        : care.expert} · ${DateFormat('d MMM, HH:mm', 'tr').format(DateTime.parse(entry['created_at']).toLocal())}',
+                    '${own ? 'Siz' : entry['sender_name'] ?? (state.account!.isExpert ? care.patient : care.expert)} · ${DateFormat('d MMM, HH:mm', 'tr').format(DateTime.parse(entry['created_at']).toLocal())}',
                     style: const TextStyle(color: muted, fontSize: 11),
                   ),
                 ],

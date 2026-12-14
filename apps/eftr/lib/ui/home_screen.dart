@@ -4,6 +4,7 @@ import '../domain/models.dart';
 import '../domain/worklist.dart';
 import '../state/workspace.dart';
 import 'care_screen.dart';
+import 'care_transfer_dialogs.dart';
 import 'profile_screen.dart';
 import 'theme.dart';
 import 'person_avatar.dart';
@@ -240,6 +241,11 @@ class _HomeScreenState extends State<HomeScreen> {
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(color: muted, fontSize: 12),
                           ),
+                        ),
+                        IconButton(
+                          tooltip: 'Hasta devirleri',
+                          onPressed: () => showTransferInbox(context),
+                          icon: const Icon(Icons.swap_horiz, size: 20),
                         ),
                         if (state.isDemo) ...[
                           const SizedBox(width: 12),
