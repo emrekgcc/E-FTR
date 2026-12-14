@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../domain/models.dart';
+import '../domain/worklist.dart';
 import '../state/workspace.dart';
 import 'care_screen.dart';
 import 'profile_screen.dart';
@@ -16,8 +17,14 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   int page = 0;
-  String query = '';
+  final _search = TextEditingController();
   bool approving = false;
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
 
   Future<void> join() async {
     final code = TextEditingController();
@@ -127,7 +134,8 @@ class _HomeScreenState extends State<HomeScreen> {
     if (mounted) setState(() => approving = false);
   }
 
-  String filter = 'all';
+  WorklistFilter filter = WorklistFilter.all;
+  WorklistSort sort = WorklistSort.recentAssessment;
   String? clinicFilter;
 
   @override
@@ -312,8 +320,8 @@ class _HomeScreenState extends State<HomeScreen> {
   void _navigate(int value) {
     setState(() {
       page = value;
-      filter = 'all';
-      query = '';
+      filter = WorklistFilter.all;
+      _search.clear();
     });
     if ([0, 1, 5, 6].contains(value)) {
       context.read<Workspace>().selectCare(null);
@@ -471,30 +479,34 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _list(Workspace state, bool wide) {
     final expert = state.account!.isExpert;
-    final approved = state.relationships
-        .where((care) => care.approved)
-        .toList();
-    final pending = state.relationships
-        .where((care) => care.status == 'pending')
-        .toList();
-    final active =
-        approved
-            .where(
-              (care) =>
-                  (clinicFilter == null || care.clinicId == clinicFilter) &&
-                  (page != 7 || care.specialty == 'nutrition') &&
-                  (page != 2 || care.specialty != 'nutrition') &&
-                  (filter != 'unread' || care.unread > 0) &&
-                  '${care.patient} ${care.expert} ${care.clinic} ${care.data['diagnosis'] ?? ''}'
-                      .toLowerCase()
-                      .contains(query.toLowerCase()),
-            )
-            .toList()
-          ..sort(
-            (a, b) => (b.data['last_assessment_at'] as String? ?? '').compareTo(
-              a.data['last_assessment_at'] as String? ?? '',
-            ),
-          );
+    final selectedClinic = state.clinics.any((c) => c['id'] == clinicFilter)
+        ? clinicFilter
+        : null;
+    final scoped = state.relationships.where(
+      (care) =>
+          (selectedClinic == null || care.clinicId == selectedClinic) &&
+          (page != 7 || care.specialty == 'nutrition') &&
+          (page != 2 || care.specialty != 'nutrition'),
+    );
+    final approved = scoped.where((care) => care.approved).toList();
+    final pending = scoped.where((care) => care.status == 'pending').toList();
+    final worklist = expert && (page == 0 || page == 2);
+    final query = _search.text.trim();
+    final active = findWorklistPatients(
+      approved,
+      query: query,
+      filter: filter,
+      sort: expert ? sort : WorklistSort.recentAssessment,
+    );
+
+    ChoiceChip chip(String title, WorklistFilter value, int count) =>
+        ChoiceChip(
+          label: Text('$title  $count'),
+          selected: filter == value,
+          onSelected: (_) => setState(() => filter = value),
+        );
+    int count(WorklistFilter value) =>
+        approved.where((care) => matchesWorklistFilter(care, value)).length;
     return RefreshIndicator(
       onRefresh: () => state.refresh(),
       child: ListView(
@@ -545,28 +557,34 @@ class _HomeScreenState extends State<HomeScreen> {
             spacing: 8,
             runSpacing: 8,
             children: [
-              ChoiceChip(
-                label: Text('Tümü  ${approved.length}'),
-                selected: filter == 'all',
-                onSelected: (_) => setState(() => filter = 'all'),
+              chip('Tümü', WorklistFilter.all, approved.length),
+              chip(
+                'Mesaj var',
+                WorklistFilter.unread,
+                count(WorklistFilter.unread),
               ),
-              ChoiceChip(
-                label: Text(
-                  'Mesaj var  ${approved.where((care) => care.unread > 0).length}',
+              if (worklist) ...[
+                chip(
+                  'Muayene yok',
+                  WorklistFilter.withoutAssessment,
+                  count(WorklistFilter.withoutAssessment),
                 ),
-                selected: filter == 'unread',
-                onSelected: (_) => setState(() => filter = 'unread'),
-              ),
-              if (pending.isNotEmpty)
-                ChoiceChip(
-                  label: Text('Katılım istekleri  ${pending.length}'),
-                  selected: filter == 'pending',
-                  onSelected: (_) => setState(() => filter = 'pending'),
+                chip(
+                  'Güncel egzersiz programı yok',
+                  WorklistFilter.withoutExercise,
+                  count(WorklistFilter.withoutExercise),
+                ),
+              ],
+              if (pending.isNotEmpty || filter == WorklistFilter.pending)
+                chip(
+                  'Katılım istekleri',
+                  WorklistFilter.pending,
+                  pending.length,
                 ),
             ],
           ),
           const SizedBox(height: 18),
-          if (filter == 'pending')
+          if (filter == WorklistFilter.pending)
             _pending(pending, expert)
           else ...[
             LayoutBuilder(
@@ -577,19 +595,28 @@ class _HomeScreenState extends State<HomeScreen> {
                   SizedBox(
                     width: size.maxWidth > 650 ? 350 : size.maxWidth,
                     child: TextField(
-                      decoration: const InputDecoration(
+                      controller: _search,
+                      decoration: InputDecoration(
                         hintText: 'Ad, klinik veya tanı ara',
-                        prefixIcon: Icon(Icons.search, size: 19),
+                        prefixIcon: const Icon(Icons.search, size: 19),
                         isDense: true,
+                        suffixIcon: query.isEmpty
+                            ? null
+                            : IconButton(
+                                tooltip: 'Aramayı temizle',
+                                icon: const Icon(Icons.clear),
+                                onPressed: () => setState(_search.clear),
+                              ),
                       ),
-                      onChanged: (value) => setState(() => query = value),
+                      onChanged: (_) => setState(() {}),
                     ),
                   ),
                   if (expert && state.clinics.length > 1)
                     SizedBox(
                       width: 220,
                       child: DropdownButtonFormField<String>(
-                        initialValue: clinicFilter ?? '',
+                        key: ValueKey(selectedClinic),
+                        initialValue: selectedClinic ?? '',
                         isExpanded: true,
                         decoration: const InputDecoration(
                           isDense: true,
@@ -613,6 +640,35 @@ class _HomeScreenState extends State<HomeScreen> {
                         onChanged: (value) => setState(
                           () => clinicFilter = value == '' ? null : value,
                         ),
+                      ),
+                    ),
+                  if (expert)
+                    SizedBox(
+                      width: 220,
+                      child: DropdownButtonFormField<WorklistSort>(
+                        initialValue: sort,
+                        isExpanded: true,
+                        decoration: const InputDecoration(
+                          isDense: true,
+                          labelText: 'Sıralama',
+                        ),
+                        items: const [
+                          DropdownMenuItem(
+                            value: WorklistSort.recentAssessment,
+                            child: Text('Son muayene'),
+                          ),
+                          DropdownMenuItem(
+                            value: WorklistSort.name,
+                            child: Text('Hasta adı'),
+                          ),
+                          DropdownMenuItem(
+                            value: WorklistSort.newRequest,
+                            child: Text('Son katılım isteği'),
+                          ),
+                        ],
+                        onChanged: (value) {
+                          if (value != null) setState(() => sort = value);
+                        },
                       ),
                     ),
                 ],
@@ -691,12 +747,12 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                       if (active.isEmpty)
                         EmptyState(
-                          query.isNotEmpty || filter == 'unread'
+                          query.isNotEmpty || filter != WorklistFilter.all
                               ? 'Kayıt bulunamadı'
                               : expert
                               ? 'Hasta kaydı yok'
                               : 'Takip ekibi yok',
-                          query.isEmpty && filter == 'all'
+                          query.isEmpty && filter == WorklistFilter.all
                               ? 'Katılım isteği uzman tarafından onaylandıktan sonra takip açılır.'
                               : '',
                         ),
@@ -808,7 +864,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     Text(
                       care.specialty == 'nutrition'
                           ? 'Beslenme · ${care.data['nutrition_plan_count'] ?? 0} öğün planı'
-                          : 'Fizyoterapi · ${care.data['active_program_count'] ?? 0} program',
+                          : 'Fizyoterapi · ${care.data['current_exercise_count'] ?? care.data['active_program_count'] ?? 0} güncel program',
                       style: const TextStyle(color: muted, fontSize: 11),
                     ),
                   ],

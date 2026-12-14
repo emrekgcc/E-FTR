@@ -173,3 +173,9 @@ Windows release derlendi. Fiziksel telefon denemesi bu turda yapılmadı.
 İlgili uzmanın tarihli muayeneyi gerekçe yazarak düzeltmesini ve önceki kaydı incelemesini sağladım. Önceki değer, tanı ve notlar ayrı geçmişte korunuyor. Düzeltmeyi yapan uzman ve işlem zamanı saklanıyor. Hastaya güncel paylaşılabilir kayıt gönderiliyor. Grafiklerde aynı muayene bir kez yer alıyor.
 
 Doğrulama: 25 API ve 15 Flutter testi geçti. Sıfır değer, önceki özel notun saklanması, hastanın ve başka kliniğin düzeltme geçmişine erişememesi, tekrar gönderim ve eski sürümle kayıt koruması API testinde doğrulandı. Dart biçim ve analiz kontrolleri temiz. Windows release derlendi. Ayrı kurulum isteyen ekran yakalama testi atlandı.
+
+## 14 Aralık 2026 - Hasta listesi
+
+Türkçe karakterli adları, tanıları ve klinik adlarını birden fazla arama kelimesiyle bulmayı ekledim. Uzman muayenesi olmayan, güncel egzersiz programı bulunmayan veya okunmamış mesajı olan hastaları filtreleyebiliyor. Liste son muayene, hasta adı veya son katılım isteğine göre sıralanabiliyor. Güncel egzersiz sayısına süresi dolmuş, ileri tarihli, kapatılmış ve beslenme programları girmez.
+
+Doğrulama: 26 API ve 18 Flutter testi geçti. İstanbul tarihindeki başlangıç ve bitiş günleri, program türü, Türkçe karakterler ve filtre ile sıralama davranışı kontrol edildi. Dart biçim ve analiz kontrolleri temiz. Windows release derlendi. Ayrı kurulum isteyen ekran yakalama testi atlandı.

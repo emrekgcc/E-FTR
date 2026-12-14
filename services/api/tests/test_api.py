@@ -1,6 +1,7 @@
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from uuid import uuid4
+from zoneinfo import ZoneInfo
 
 import pytest
 from fastapi.testclient import TestClient
@@ -210,6 +211,32 @@ def test_program_feedback_zero_idempotency_and_revisions(context):
     assert client.put(f"/v1/programs/{program['id']}", json=revision_body, headers={**auth["expert"], "Idempotency-Key": str(uuid4())}).status_code == 409
     with app.state.sessions() as db:
         assert len(db.scalars(select(m.ProgramRevision)).all()) == 2
+
+
+def test_current_exercise_count_respects_dates_and_program_kind(context):
+    client, app, auth, _ = context
+    care = approved(context)
+    today = datetime.now(ZoneInfo("Europe/Istanbul")).date()
+    with app.state.sessions() as db:
+        for kind, active, starts, ends in (
+            ("exercise", True, -2, 0),
+            ("exercise", True, 0, None),
+            ("exercise", True, -4, -1),
+            ("exercise", True, 1, None),
+            ("exercise", False, -2, None),
+            ("nutrition", True, -2, None),
+        ):
+            db.add(m.Program(
+                relationship_id=care, title="Kurmaca örnek program", kind=kind, active=active,
+                starts_on=(today + timedelta(days=starts)).isoformat(),
+                ends_on=None if ends is None else (today + timedelta(days=ends)).isoformat(),
+                weekdays=[1], items=[],
+            ))
+        db.commit()
+    rows = client.get("/v1/relationships", headers=auth["expert"]).json()
+    approved_row = next(row for row in rows if row["id"] == care)
+    assert approved_row["active_program_count"] == 5
+    assert approved_row["current_exercise_count"] == 2
 
 
 def test_assessment_private_note_zero_missing_and_foreign_metric(context):

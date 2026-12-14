@@ -1,4 +1,7 @@
-from sqlalchemy import func, select
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
+from sqlalchemy import case, func, or_, select
 
 from . import models as m
 
@@ -54,9 +57,16 @@ def relationship(db, care, user):
         ).order_by(m.Assessment.occurred_at.desc()).limit(1))
         result["last_assessment_at"] = latest.occurred_at if latest else None
         result["diagnosis"] = latest.diagnosis if latest else ""
-        result["active_program_count"] = db.scalar(select(func.count()).select_from(m.Program).where(
+        today = datetime.now(ZoneInfo("Europe/Istanbul")).date().isoformat()
+        current_exercise = case((
+            (m.Program.kind == "exercise") & (m.Program.starts_on <= today) &
+            or_(m.Program.ends_on.is_(None), m.Program.ends_on >= today), 1
+        ), else_=None)
+        active, current = db.execute(select(func.count(m.Program.id), func.count(current_exercise)).where(
             m.Program.relationship_id == care.id, m.Program.active.is_(True),
-        ))
+        )).one()
+        result["active_program_count"] = active
+        result["current_exercise_count"] = current
         result['nutrition_plan_count'] = db.scalar(select(func.count()).select_from(m.NutritionPlan).where(m.NutritionPlan.relationship_id == care.id))
         for role, person in (("patient", patient), ("expert", expert)):
             photo = db.get(m.ProfilePhoto, person.id)

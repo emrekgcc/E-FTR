@@ -90,4 +90,6 @@ Bu sürüm ürün değerlendirmesi için çalışır; klinik üretim kabulü ola
 
 İlk geliştirme dilimi klinik egzersiz şablonlarıdır. Şablon günleri, kütüphane hareketlerini, set, tekrar ve süreyi saklar. Hasta bilgileri, atama tarihleri, özel açıklamalar ve mevcut görev kimlikleri şablona aktarılmaz. Şablon yeni atama taslağı olarak açılır. Şablonun silinmesi önceki atamaları ve geri bildirimleri etkilemez.
 
-Muayene düzeltme akışında ilgili uzman mevcut kaydı gerekçe yazarak günceller. Geçmişte ölçümün önceki hâli, işlemi yapan uzman ve düzeltme zamanı korunur. Hasta dosyası ve grafikler düzeltilen kaydı bir kez gösterir. Sonraki geliştirme dilimi hasta listesindeki arama, filtre ve sıralama davranışıdır.
+Muayene düzeltme akışında ilgili uzman mevcut kaydı gerekçe yazarak günceller. Geçmişte ölçümün önceki hâli, işlemi yapan uzman ve düzeltme zamanı korunur. Hasta dosyası ve grafikler düzeltilen kaydı bir kez gösterir.
+
+Hasta listesinde Türkçe arama ve klinik kapsamına bağlı filtreler var. Uzman muayenesi olmayanları ve güncel FTR egzersiz programı bulunmayanları ayırabilir. İstanbul tarihine göre başlayıp henüz bitmemiş etkin egzersiz programları güncel sayılır. Listede son muayene, hasta adı ve son katılım isteğine göre sıralama bulunur. Sıradaki dilim, takip kapatma ve kapalı kaydı güvenli biçimde açma akışıdır.

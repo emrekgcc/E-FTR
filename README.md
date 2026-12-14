@@ -34,6 +34,7 @@ Uygulamayı Flutter ve Dart ile geliştirdim. Mobil ve masaüstü uygulamaların
 - Hastanın ağrı bildirimlerini görev ve bölgeye göre grafikte gösterdim. Bildirim yapılmayan günleri sıfıra çevirmedim.
 - Hastanın görebildiği notlarla uzmanın özel notlarını ayırdım.
 - Mesajlaşmayı, okunmamış mesaj sayısını ve yetkiye göre dosya paylaşımını ekledim. Profilde simge seçme veya fotoğraf yükleme seçeneğini de koydum.
+- Uzman hasta listesine Türkçe arama, muayenesi ya da güncel egzersiz programı olmayanları bulma ve hasta adı, son muayene veya son katılım isteğine göre sıralama ekledim.
 
 Uygulama açıkken verileri 12 saniyede bir yenilettim; elle yenileme düğmesi de var. Çevrimdışı kayıt ve uygulama kapalıyken bildirim gönderme kısmını henüz yapmadım. Tanı koyan veya tedavi öneren bir sistem kurmadım. Programı uzman hazırlıyor; örnek kurulumdaki içerikler tedavi önerisi değil.
 
