@@ -233,3 +233,9 @@ GitHub'daki önceki API işi geçti. Windows çalıştırıcısında Flutter ar�
 ## 15 Aralık 2026 - PostgreSQL Actions kurulumu
 
 Yedekleme denemesinde gereken PostgreSQL 17 istemcisi Ubuntu çalıştırıcısının varsayılan paket kaynağında bulunmadı. Paket kurulumunu, imza anahtarının parmak izini denetleyen resmi PostgreSQL deposuna bağladım. Yerel PostgreSQL testinde kullanılan sürüm değişmedi.
+
+## 15 Aralık 2026 - Hesap kurtarma
+
+Giriş ekranına parola sıfırlamayı, Profil'e e-posta doğrulamayı ekledim. SMTP ayarlı serviste 20 dakikalık tek kullanımlık kod gönderiliyor. Veritabanında kodun özeti kalıyor. Parolayı değiştiren kullanıcı normal giriş ekranına dönüyor ve önceki oturumları kapanıyor. Kayıtlı olmayan e-posta için aynı istek yanıtı dönüyor. PostgreSQL'de ikinci şema geçişi eski hesapları koruyor. Yeni SQLite deneme klasörünün oluşturulmasını da test ettim.
+
+Doğrulama: PostgreSQL ve SQLite dahil 44 API ve 25 Flutter testi geçti. Başka hesapla kod kullanma, yanlış amaçlı kod, tekrar kullanım, parola doğrulama, eski oturum ve önceki PostgreSQL sürümünden yükseltme sınandı. Dart biçim ve analiz kontrolleri temiz. Windows release derlendi. Ekran yakalama testi ayrı kurulum gerektirdiği için atlandı. Önceki GitHub Actions API ve Windows işleri geçti. Gerçek SMTP teslimi ve fiziksel mobil cihaz testi açık.

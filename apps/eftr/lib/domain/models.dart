@@ -13,6 +13,7 @@ class Account {
     this.avatar = 'leaf',
     this.height,
     this.photoVersion,
+    this.emailVerified = false,
   });
   factory Account.fromJson(Json json) => Account(
     id: json['id'],
@@ -22,10 +23,12 @@ class Account {
     avatar: json['avatar'] ?? 'leaf',
     height: (json['height_cm'] as num?)?.toDouble(),
     photoVersion: json['photo_version'],
+    emailVerified: json['email_verified'] == true,
   );
   final String id, name, email, role, avatar;
   final double? height;
   final String? photoVersion;
+  final bool emailVerified;
   bool get isExpert => role == 'expert';
 }
 

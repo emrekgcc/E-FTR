@@ -1,27 +1,27 @@
-import os
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from uuid import uuid4
 
 import pytest
+from alembic import command
 from alembic.autogenerate import compare_metadata
 from alembic.migration import MigrationContext
 from fastapi.testclient import TestClient
 from sqlalchemy import inspect, text
-from sqlalchemy.engine import make_url
 
 from eftr.app import create_app
 from eftr.cli import main
 from eftr.database import create_database
-from eftr.models import Base
-from eftr.schema import SchemaVersionError, upgrade_schema
+from eftr.models import Base, User
+from eftr.schema import SchemaVersionError, migration_config, upgrade_schema
+from eftr.security import passwords
 
 
 def assert_current_schema(engine):
     assert set(inspect(engine).get_table_names()) == {*Base.metadata.tables, "alembic_version"}
     with engine.connect() as connection:
         context = MigrationContext.configure(connection)
-        assert context.get_current_heads() == ("0001",)
+        assert context.get_current_heads() == ("0002",)
         assert compare_metadata(context, Base.metadata) == []
 
 
@@ -58,26 +58,15 @@ def test_local_sqlite_keeps_existing_records_without_version_table(tmp_path, mon
     app.state.engine.dispose()
 
 
-@pytest.fixture
-def isolated_postgres():
-    url = os.environ.get("EFTR_TEST_POSTGRES_URL")
-    if not url:
-        pytest.skip("Ayrı PostgreSQL test veritabanı tanımlanmadı.")
-
-    schema = "eftr_test_" + uuid4().hex
-    admin, _ = create_database(url)
-    assert admin.dialect.name == "postgresql"
-    with admin.begin() as connection:
-        connection.execute(text(f"CREATE SCHEMA {schema}"))
-
-    isolated_url = make_url(url).update_query_dict({"options": f"-csearch_path={schema}"})
-    isolated_url = isolated_url.render_as_string(hide_password=False)
+def test_explicit_local_sqlite_creates_demo_data_directory(tmp_path, monkeypatch):
+    directory = tmp_path / "demo"
+    monkeypatch.setenv("EFTR_DATA_DIR", str(directory))
+    monkeypatch.setenv("EFTR_DATABASE_URL", f"sqlite:///{directory / 'eftr.db'}")
+    app = create_app()
     try:
-        yield isolated_url
+        assert (directory / "eftr.db").is_file()
     finally:
-        with admin.begin() as connection:
-            connection.execute(text(f"DROP SCHEMA {schema} CASCADE"))
-        admin.dispose()
+        app.state.engine.dispose()
 
 
 def test_postgres_migration_restarts_with_existing_users(tmp_path, monkeypatch, isolated_postgres):
@@ -120,3 +109,34 @@ def test_postgres_migration_restarts_with_existing_users(tmp_path, monkeypatch, 
             create_app()
     finally:
         inspector_engine.dispose()
+
+
+def test_postgres_upgrades_previous_revision_with_existing_account(tmp_path, monkeypatch, isolated_postgres):
+    monkeypatch.setenv("EFTR_DATABASE_URL", isolated_postgres)
+    monkeypatch.setenv("EFTR_DATA_DIR", str(tmp_path))
+    engine, sessions = create_database()
+    try:
+        config = migration_config()
+        with engine.begin() as connection:
+            config.attributes["connection"] = connection
+            command.upgrade(config, "0001")
+        credentials = {"email": "onceki@example.com", "password": uuid4().hex}
+        with sessions() as db:
+            db.add(User(email=credentials["email"], name="Kurmaca Hasta",
+                        password_hash=passwords.hash(credentials["password"])))
+            db.commit()
+
+        with pytest.raises(SchemaVersionError, match="eşleşmiyor"):
+            create_app()
+        upgrade_schema(engine)
+        assert_current_schema(engine)
+        app = create_app()
+        try:
+            with TestClient(app) as client:
+                logged_in = client.post("/v1/auth/login", json=credentials)
+                assert logged_in.status_code == 200
+                assert logged_in.json()["user"]["email_verified"] is False
+        finally:
+            app.state.engine.dispose()
+    finally:
+        engine.dispose()

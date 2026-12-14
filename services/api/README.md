@@ -58,7 +58,7 @@ Yerel SQLite kayıtları kendi veritabanlarında kalır. PostgreSQL komutu SQLit
 
 ## Yedekleme ve geri yükleme
 
-İşletim ortamında `EFTR_DATABASE_URL` ve `EFTR_DATA_DIR` açıkça tanımlanır. PostgreSQL sunucusuyla uyumlu `pg_dump` ve `pg_restore` için gerekirse `EFTR_PG_BIN` ayarlanır. Bir yedek PostgreSQL şemasını, o anda kayıtlara bağlı ekleri ve SHA-256 sağlama toplamlarını içerir. Oturumlar ve giriş denemesi sayaçları yedeğe alınmaz. Eşzamanlı bir değişiklik kopyalanacak dosyayı kaldırırsa yedek tamamlanmaz ve yeniden denenebilir.
+İşletim ortamında `EFTR_DATABASE_URL` ve `EFTR_DATA_DIR` açıkça tanımlanır. PostgreSQL sunucusuyla uyumlu `pg_dump` ve `pg_restore` için gerekirse `EFTR_PG_BIN` ayarlanır. Bir yedek PostgreSQL şemasını, o anda kayıtlara bağlı ekleri ve SHA-256 sağlama toplamlarını içerir. Oturumlar, giriş denemesi sayaçları ve bekleyen hesap e-posta kodları yedeğe alınmaz. Eşzamanlı bir değişiklik kopyalanacak dosyayı kaldırırsa yedek tamamlanmaz ve yeniden denenebilir.
 
 ```powershell
 .venv/Scripts/python.exe -m eftr.cli backup --output <yeni-yedek-klasörü>
@@ -73,6 +73,17 @@ Geri yüklemeden önce `EFTR_DATABASE_URL` değerini ayrı, boş bir PostgreSQL 
 ```
 
 Yedekten dönüş testi `EFTR_TEST_BACKUP_POSTGRES_URL` ile ayrı bir test sunucusu kullanır. Test hesabı, testin oluşturduğu iki kurmaca veritabanını kurup kaldırabilmelidir. Uygulamanın çalıştığı veritabanı bu amaçla kullanılmaz.
+
+## Hesap e-postası
+
+Hesap e-postası, örtük TLS kullanan bir SMTP sunucusuyla gönderilir. Sunucunun adresi ve göndereni `EFTR_SMTP_HOST` ve `EFTR_SMTP_FROM` ile ayarlanır. Varsayılan port 465'tir. Port ve varsa SMTP giriş bilgileri `EFTR_SMTP_PORT`, `EFTR_SMTP_USER` ve `EFTR_SMTP_PASSWORD` üzerinden verilir. SMTP ayarı bulunmayan yerel örnek servis e-posta göndermez.
+
+- `GET /v1/auth/email-actions` e-posta işlemlerinin bu serviste açık olup olmadığını döndürür.
+- Giriş ekranı `POST /v1/auth/password-reset/request` ile e-posta adresine kod ister. Sunucu kayıtlı ve kayıtsız adreslere aynı yanıtı verir. Kod ve yeni parola `POST /v1/auth/password-reset/confirm` ile gönderilir.
+- Oturum sahibi `POST /v1/auth/email-verification/request` ile kendi adresine kod ister ve `POST /v1/auth/email-verification/confirm` ile doğrular. Profil yanıtında `email_verified` alanı bulunur.
+- Kod 20 dakika geçerlidir ve bir kez kullanılır. Yeni kod aynı amaçtaki önceki kodu geçersiz kılar. Kodun yalnızca özeti veritabanında tutulur. Parola değişince tüm önceki oturumlar ve hesap e-posta kodları kapanır. Kullanıcı normal giriş ekranını kullanarak yeni oturum açar.
+
+PostgreSQL'de uygulamayı bu sürüme yükseltmeden önce şemayı `migrate` ile güncelleyin. Önceki hesaplar korunur. Daha önce doğrulanmamış hesaplar Profil ekranında adresini doğrulayabilir. SMTP teslimi testlerde kurmaca göndericiyle çalıştırılır. Üretim gönderen adresinin teslimi henüz doğrulanmadı.
 
 ## Servis davranışı
 
@@ -92,7 +103,7 @@ Yedekten dönüş testi `EFTR_TEST_BACKUP_POSTGRES_URL` ile ayrı bir test sunuc
 
 ## Üretimden önce
 
-Üretimden önce e-posta doğrulama, parola sıfırlama, oturum yönetimi, HTTPS alan adı, yedekleme ve geri yükleme denemesi, veri saklama ve silme politikası, mevzuat ve açık rıza incelemesi, dosya taraması, kapasite çalışması, izleme ve bağımsız güvenlik incelemesi tamamlanmalıdır. PostgreSQL şema komutu üretim kurulumu sırasında seçilen ortamda ayrıca denenmelidir. API şu anda erişilebilir kayıtları tek yanıtta getirir. Büyük hasta geçmişi için sayfalama gereklidir.
+Üretimden önce SMTP teslimi, oturum yönetimi, HTTPS alan adı, güvenli yedek saklama ve geri yükleme provası, veri saklama ve silme politikası, mevzuat ve açık rıza incelemesi, dosya taraması, kapasite çalışması, izleme ve bağımsız güvenlik incelemesi tamamlanmalıdır. PostgreSQL şema komutu üretim kurulumu sırasında seçilen ortamda ayrıca denenmelidir. API şu anda erişilebilir kayıtları tek yanıtta getirir. Büyük hasta geçmişi için sayfalama gereklidir.
 
 Okuma konumu `POST /v1/relationships/{id}/seen` isteğindeki `message_id` ile ilerletilir. Kimlik aynı takipteki yüklenmiş bir mesajı göstermelidir. Yeni mesajlar otomatik olarak araya katılmaz; daha eski bir mesajla yapılan istek konumu geriye almaz.
 

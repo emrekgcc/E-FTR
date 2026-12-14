@@ -41,6 +41,21 @@ class LoginAttempt(Base):
     window_start: Mapped[str] = mapped_column(String(40), default=timestamp)
 
 
+class AccountEmailCode(Base):
+    __tablename__ = "account_email_codes"
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    purpose: Mapped[str] = mapped_column(String(20), primary_key=True)
+    code_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    expires_at: Mapped[str] = mapped_column(String(40))
+
+
+class EmailVerification(Base):
+    __tablename__ = "email_verifications"
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    email: Mapped[str] = mapped_column(String(254))
+    verified_at: Mapped[str] = mapped_column(String(40), default=timestamp)
+
+
 class Clinic(Base):
     __tablename__ = "clinics"
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=identifier)

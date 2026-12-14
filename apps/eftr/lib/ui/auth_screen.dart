@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../data/demo_accounts.dart';
 import '../state/workspace.dart';
+import 'account_email_dialog.dart';
 import 'theme.dart';
 
 class AuthScreen extends StatefulWidget {
@@ -49,6 +50,20 @@ class _AuthScreenState extends State<AuthScreen> {
     setState(() => signingEmail = account.email);
     await context.read<Workspace>().signIn(account.email, account.password);
     if (mounted) setState(() => signingEmail = null);
+  }
+
+  Future<void> resetPassword() async {
+    final changed = await showAccountEmailDialog(
+      context,
+      email: email.text,
+      resetPassword: true,
+    );
+    if (changed != true || !mounted) return;
+    password.clear();
+    context.read<Workspace>().clearError();
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Parolanız değişti. Yeniden giriş yapın.')),
+    );
   }
 
   @override
@@ -388,6 +403,16 @@ class _AuthScreenState extends State<AuthScreen> {
                 ),
         ),
         const SizedBox(height: 20),
+        if (mode == 'login' && !state.isDemo)
+          FutureBuilder<bool>(
+            future: state.emailActionsAvailable(),
+            builder: (context, snapshot) => snapshot.data == true
+                ? TextButton(
+                    onPressed: state.busy ? null : resetPassword,
+                    child: const Text('Parolamı unuttum'),
+                  )
+                : const SizedBox.shrink(),
+          ),
         TextButton(
           onPressed: state.busy
               ? null

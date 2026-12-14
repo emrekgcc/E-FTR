@@ -38,6 +38,81 @@ void main() {
     tester.view.resetDevicePixelRatio();
   });
 
+  testWidgets(
+    'Password recovery keeps sign-in optional and checks confirmation',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 840);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      var requested = false;
+      var changed = false;
+      const email = 'kurmaca@example.com';
+      const code = 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
+      const newPassword = 'KurmacaParola123';
+      final state = Workspace(
+        Api(
+          client: MockClient((request) async {
+            switch (request.url.path) {
+              case '/v1/auth/email-actions':
+                return http.Response('{"available":true}', 200);
+              case '/v1/auth/password-reset/request':
+                expect(jsonDecode(request.body), {'email': email});
+                requested = true;
+                return http.Response('{"ok":true}', 202);
+              case '/v1/auth/password-reset/confirm':
+                expect(jsonDecode(request.body), {
+                  'code': code,
+                  'password': newPassword,
+                });
+                changed = true;
+                return http.Response('{"ok":true}', 200);
+              default:
+                fail('Unexpected request to ${request.url.path}');
+            }
+          }),
+        ),
+      );
+      await tester.pumpWidget(
+        ChangeNotifierProvider.value(value: state, child: const EftrApp()),
+      );
+      await tester.pumpAndSettle();
+      final recovery = find.text('Parolamı unuttum');
+      await tester.ensureVisible(recovery);
+      await tester.tap(recovery);
+      await tester.pumpAndSettle();
+
+      final dialog = find.byType(AlertDialog);
+      final fields = find.descendant(
+        of: dialog,
+        matching: find.byType(TextFormField),
+      );
+      await tester.enterText(fields.first, email);
+      await tester.tap(find.text('Kod gönder'));
+      await tester.pumpAndSettle();
+      expect(requested, isTrue);
+      await tester.enterText(fields.at(1), code);
+      await tester.enterText(fields.at(2), newPassword);
+      await tester.enterText(fields.at(3), 'KurmacaBaska123');
+      await tester.tap(find.text('Parolayı değiştir'));
+      await tester.pumpAndSettle();
+      expect(changed, isFalse);
+      expect(find.text('Parolalar eşleşmiyor.'), findsOneWidget);
+
+      await tester.enterText(fields.at(3), newPassword);
+      await tester.tap(find.text('Parolayı değiştir'));
+      await tester.pumpAndSettle();
+      expect(changed, isTrue);
+      expect(state.account, isNull);
+      expect(
+        find.text('Parolanız değişti. Yeniden giriş yapın.'),
+        findsOneWidget,
+      );
+      await tester.pumpWidget(const SizedBox());
+      state.dispose();
+    },
+  );
+
   test('Dates, zero and gaps survive domain mapping', () {
     final care = Care.fromJson({
       'assessments': [

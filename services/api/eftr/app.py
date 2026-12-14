@@ -8,13 +8,16 @@ from uuid import UUID
 from zoneinfo import ZoneInfo
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.exception_handlers import request_validation_exception_handler
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import FileResponse, JSONResponse
 from sqlalchemy import delete, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from . import models as m, records as out, schemas as s
 from .access import care_for_user, clinic_for_expert, expert_clinic_ids, is_clinic_expert
+from .account_email import account_email_routes, configured_sender
 from .assessment_routes import assessment_routes
 from .care_lifecycle import lifecycle_routes
 from .care_transfers import transfer_routes
@@ -32,7 +35,7 @@ from .exercise_catalog import builtin_exercises, exercise_reference
 from .exercise_templates import template_routes
 
 
-def create_app(database_url=None, data_directory=None):
+def create_app(database_url=None, data_directory=None, email_sender=None):
     app = FastAPI(title="E-FTR ortak servis", version="0.3.0")
     app.add_middleware(RequestSizeLimit)
     engine, sessions = create_database(database_url)
@@ -56,6 +59,8 @@ def create_app(database_url=None, data_directory=None):
         return authenticate(db, authorization)
 
     User = Annotated[m.User, Depends(current_user)]
+    sender = email_sender if email_sender is not None else configured_sender()
+    app.include_router(account_email_routes(database, sessions, current_user, sender))
     app.include_router(photo_routes(database, current_user, storage))
     app.include_router(media_routes(database, current_user, storage))
 
@@ -65,6 +70,14 @@ def create_app(database_url=None, data_directory=None):
         response.headers["Cache-Control"] = "no-store"
         response.headers["X-Content-Type-Options"] = "nosniff"
         return response
+
+    @app.exception_handler(RequestValidationError)
+    async def validation_error(request, error):
+        if not request.url.path.startswith("/v1/auth/"):
+            return await request_validation_exception_handler(request, error)
+        details = [{key: value for key, value in item.items() if key not in ("input", "ctx")}
+                   for item in error.errors()]
+        return JSONResponse({"detail": details}, status_code=422)
 
     def audit(db, user, entity, action):
         db.add(m.AuditEntry(actor_id=user.id, entity_id=entity, action=action))

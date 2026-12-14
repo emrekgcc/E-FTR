@@ -24,6 +24,18 @@ class Activate(Register):
     invitation: str = Field(min_length=20, max_length=200)
 
 
+class AccountEmail(Input):
+    email: EmailStr
+
+
+class EmailCode(Input):
+    code: str = Field(min_length=32, max_length=100)
+
+
+class PasswordReset(EmailCode):
+    password: Password = Field(min_length=12, max_length=200)
+
+
 class TeamInvite(Input):
     email: EmailStr
 

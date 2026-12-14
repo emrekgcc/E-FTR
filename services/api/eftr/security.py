@@ -4,9 +4,9 @@ from datetime import datetime, timedelta, timezone
 
 from fastapi import HTTPException
 from pwdlib import PasswordHash
-from sqlalchemy import case, select
+from sqlalchemy import case, select, update
 
-from .models import LoginAttempt, LoginSession, ProfilePhoto, User, timestamp
+from .models import EmailVerification, LoginAttempt, LoginSession, ProfilePhoto, User, timestamp
 
 passwords = PasswordHash.recommended()
 dummy_hash = passwords.hash(secrets.token_urlsafe(32))
@@ -24,6 +24,8 @@ def public_user(user: User, db) -> dict:
     result = {name: getattr(user, name) for name in ("id", "email", "name", "role", "avatar", "height_cm")}
     photo = db.get(ProfilePhoto, user.id)
     result["photo_version"] = photo.updated_at if photo else None
+    verified = db.get(EmailVerification, user.id)
+    result["email_verified"] = bool(verified and verified.email == user.email)
     return result
 
 
@@ -43,11 +45,7 @@ def authenticate(db, authorization: str | None):
     return db.get(User, session.user_id)
 
 
-def check_login(db, email: str, password: str, ip: str):
-    now = datetime.now(timezone.utc)
-    # Hem hesap hem kaynak bazında; saldırıda e-posta değiştirmek sınırsız deneme sağlamaz.
-    keys = [digest(f"email:{email}"), digest(f"ip:{ip}")]
-    cutoff = (now - timedelta(minutes=15)).isoformat()
+def insert_for(db):
     dialect = db.bind.dialect.name
     if dialect == "sqlite":
         from sqlalchemy.dialects.sqlite import insert
@@ -55,8 +53,15 @@ def check_login(db, email: str, password: str, ip: str):
         from sqlalchemy.dialects.postgresql import insert
     else:
         raise RuntimeError("Desteklenmeyen kimlik veritabanı.")
+    return insert
+
+
+def count_attempts(db, keys, limits):
+    now = datetime.now(timezone.utc)
+    cutoff = (now - timedelta(minutes=15)).isoformat()
+    insert = insert_for(db)
     limited = False
-    for key, limit in zip(keys, (8, 60)):
+    for key, limit in zip(keys, limits, strict=True):
         expired = LoginAttempt.window_start <= cutoff
         statement = insert(LoginAttempt).values(key=key, count=1, window_start=now.isoformat()).on_conflict_do_update(
             index_elements=[LoginAttempt.key], set_={
@@ -66,11 +71,22 @@ def check_login(db, email: str, password: str, ip: str):
         ).returning(LoginAttempt.count)
         limited = db.scalar(statement) > limit or limited
     db.commit()
+    return limited
+
+
+def check_login(db, email: str, password: str, ip: str):
+    keys = [digest(f"email:{email}"), digest(f"ip:{ip}")]
+    limited = count_attempts(db, keys, (8, 60))
     if limited:
         raise HTTPException(429, "Çok fazla deneme yapıldı. 15 dakika sonra tekrar deneyin.")
     user = db.scalar(select(User).where(User.email == email))
     valid = passwords.verify(password, user.password_hash if user else dummy_hash)
     if not valid or not user:
         raise HTTPException(401, "E-posta veya parola hatalı.")
+    unchanged = db.execute(update(User).where(
+        User.id == user.id, User.password_hash == user.password_hash,
+    ).values(password_hash=user.password_hash)).rowcount
+    if not unchanged:
+        raise HTTPException(401, "Parola değişti. Yeniden giriş yapın.")
     db.get(LoginAttempt, keys[0]).count = 0
     return user

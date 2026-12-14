@@ -23,6 +23,20 @@ class Workspace extends ChangeNotifier {
   bool _refreshing = false;
   Completer<void>? _refreshFinished;
   bool _disposed = false;
+  Future<bool>? _emailActionsAvailable;
+
+  Future<bool> emailActionsAvailable() =>
+      _emailActionsAvailable ??= _loadEmailActions();
+
+  Future<bool> _loadEmailActions() async {
+    if (isDemo) return false;
+    try {
+      final result = await api.request('GET', '/v1/auth/email-actions');
+      return result is Map && result['available'] == true;
+    } on ApiFailure {
+      return false;
+    }
+  }
 
   void _notify() {
     if (!_disposed) notifyListeners();

@@ -63,7 +63,7 @@ Bu kontroller arayüz taslağına aittir. Ürün uygulamasında sunucu erişim k
 2. Klinik sahipliği değişikliğini ve hasta tarafından tarihli kilo girişini ayrıca tasarlamak.
 3. Program revizyonunun geçmiş gün planına etkisini ve program sonlandırma kurallarını netleştirmek. Kapalı takipler için üretim saklama süreleri ayrıca belirlenmeli.
 4. Android SDK lisansları sonrasında Android cihaz derlemesi; macOS/Xcode ile iOS testi.
-5. E-posta doğrulama, parola sıfırlama, güvenli kalıcı giriş ve oturum ekranları.
+5. Üretimde SMTP teslimi, güvenli kalıcı giriş ve oturum ekranları.
 6. HTTPS sunucusu, PostgreSQL/göçler, şifreleme, yedekleme/geri yükleme, veri politikaları ve bağımsız güvenlik incelemesi.
 7. Sayfalama, kapasite, çevrimdışı kuyruk ve push bildirimleri.
 
@@ -113,4 +113,6 @@ PostgreSQL için ilk şema ve `python -m eftr.cli migrate` komutu var. API yaln�
 
 PostgreSQL ve bağlı ek dosyalar birlikte yedeklenebiliyor. Yedekten dönüş ayrı, boş bir PostgreSQL hedefi ve yeni bir dosya klasörü kullanıyor. Yedekten açılan örnek takipte klinik kayıtları ve dosya erişim kuralları doğrulanıyor. Üretim yedeklerinin alınacağı şifreli ortam, saklama süreleri ve canlı sistemde geri dönüş provası açık.
 
-Sonraki üretim adımı e-posta doğrulama ve hesap kurtarmadır. Tek kullanımlık e-posta kodlarıyla adres sahipliği doğrulanır. Parola sıfırlaması önceki oturumları kapatır. Yerel testlerde kurmaca e-posta teslimi kullanılır. Gerçek gönderim ortamı ve klinik kabulü ayrıca doğrulanır.
+E-posta doğrulama ve hesap kurtarma için uygulamada tek kullanımlık kod kullanılıyor. Parola sıfırlaması önceki oturumları kapatıyor. Yerel testlerde kurmaca teslim kullanılıyor. Üretim göndereni, teslim provası ve klinik kabulü açık.
+
+Sonraki üretim adımı açık oturumları görüntüleme ve kullanıcıya diğer oturumları kapatma imkânı vermektir. Güvenli kalıcı giriş, yalnızca seçilen cihazda kullanıcı talebiyle açılacak şekilde ayrıca ele alınır.

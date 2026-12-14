@@ -12,14 +12,15 @@ class Base(DeclarativeBase):
 
 def create_database(url: str | None = None):
     database_url = url or os.environ.get("EFTR_DATABASE_URL")
+    data_directory = Path(os.environ.get("EFTR_DATA_DIR", "data")).resolve()
     if database_url is None:
-        data_directory = Path(os.environ.get("EFTR_DATA_DIR", "data")).resolve()
-        data_directory.mkdir(parents=True, exist_ok=True)
         database_url = f"sqlite:///{data_directory / 'eftr.db'}"
     database_url = make_url(database_url)
     if database_url.drivername in ("postgres", "postgresql"):
         database_url = database_url.set(drivername="postgresql+psycopg")
     is_sqlite = database_url.get_backend_name() == "sqlite"
+    if is_sqlite:
+        data_directory.mkdir(parents=True, exist_ok=True)
     options = {"check_same_thread": False} if is_sqlite else {}
     engine = create_engine(database_url, connect_args=options, hide_parameters=True)
     if is_sqlite:

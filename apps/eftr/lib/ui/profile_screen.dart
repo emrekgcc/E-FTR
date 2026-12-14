@@ -3,6 +3,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:provider/provider.dart';
 import '../domain/models.dart';
 import '../state/workspace.dart';
+import 'account_email_dialog.dart';
 import 'clinic_team_screen.dart';
 import 'theme.dart';
 import 'person_avatar.dart';
@@ -107,6 +108,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
   }
 
+  Future<void> verifyEmail() async {
+    final state = context.read<Workspace>();
+    final account = state.account!;
+    final verified = await showAccountEmailDialog(
+      context,
+      email: account.email,
+      resetPassword: false,
+    );
+    if (verified == true && mounted && state.account?.id == account.id) {
+      await state.refresh();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = context.watch<Workspace>();
@@ -117,6 +131,24 @@ class _ProfileScreenState extends State<ProfileScreen> {
         Text('Profilim', style: Theme.of(context).textTheme.headlineMedium),
         const SizedBox(height: 12),
         Text(account.email, style: const TextStyle(color: muted)),
+        if (account.emailVerified)
+          const Align(
+            alignment: Alignment.centerLeft,
+            child: StatusTag('E-posta doğrulandı'),
+          )
+        else if (!state.isDemo)
+          FutureBuilder<bool>(
+            future: state.emailActionsAvailable(),
+            builder: (context, snapshot) => snapshot.data == true
+                ? Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton(
+                      onPressed: saving ? null : verifyEmail,
+                      child: const Text('E-postayı doğrula'),
+                    ),
+                  )
+                : const SizedBox.shrink(),
+          ),
         const SizedBox(height: 28),
         Align(
           alignment: Alignment.centerLeft,
