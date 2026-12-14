@@ -16,6 +16,20 @@ jobs:
   api:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: eftr_ci
+          POSTGRES_PASSWORD: eftr_ci_test_only
+          POSTGRES_DB: eftr_test
+        options: >-
+          --health-cmd "pg_isready -U eftr_ci -d eftr_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+        ports:
+          - 5432
     defaults:
       run:
         working-directory: services/api
@@ -28,6 +42,8 @@ jobs:
           cache-dependency-path: services/api/requirements-lock.txt
       - run: python -m pip install -r requirements-lock.txt
       - run: python -m pytest -q
+        env:
+          EFTR_TEST_POSTGRES_URL: postgresql+psycopg://eftr_ci:eftr_ci_test_only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/eftr_test
 
   windows:
     runs-on: windows-latest

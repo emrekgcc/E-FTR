@@ -215,3 +215,9 @@ Doğrulama: 34 API ve 24 Flutter testi geçti. Gerekçeli ayrılış, açık ve 
 Kapalı takibin, hasta ve yeni uzman onayından sonra salt okunur kalarak devredilmesini ekledim. Takip durumu değişirse bekleyen onaylar geçersiz olur. Devir tamamlanınca eski uzmanın erişimi kapanır. Başka takip veya bekleyen istek kendisine bağlı değilse uzman klinikten ayrılabilir.
 
 Doğrulama: 35 API ve 24 Flutter testi geçti. Önceki uzmanın erişimi, eski mesajın göndereni ve kapalı takipte yazma engeli denendi. Dart analizi temiz. Windows release derlendi. Ayrı kurulum isteyen ekran yakalama testi atlandı. Fiziksel cihaz testi açık.
+
+## 15 Aralık 2026 - PostgreSQL şema geçişi
+
+İlk 31 tablonun Alembic şemasını ve `python -m eftr.cli migrate` komutunu ekledim. PostgreSQL servisi açılışta şema sürümünü denetliyor. Eşzamanlı iki geçiş komutu aynı veritabanında sırayla ilerliyor. Yerel SQLite örnekleri kendi dosyalarında çalışıyor.
+
+Yerel ve geçici PostgreSQL 17.11 ile birlikte 38 API testi geçti. Boş ve yanlış sürümlü PostgreSQL'de açılışın durması, model ve veritabanı şemalarının eşleşmesi, eşzamanlı geçiş ve tekrar geçişten sonra kurmaca hesabın korunması sınandı. Mevcut kayıtların korunduğu SQLite testi de geçti. GitHub Actions'a ayrı PostgreSQL 17 test servisi ekledim. Üretim kurulumu ve yedekten dönüş açık.

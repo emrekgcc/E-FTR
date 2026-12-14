@@ -109,4 +109,6 @@ Devir için kabul ölçütleri:
 3. Başarılı devirde tek takip kaydı ve geçmiş sürümler korunur. Eski uzmanın dosya erişimi kapanır. Yeni uzman paylaşılan geçmişi görür. Takip açıksa yeni kayıt ekleyebilir. Önceki özel notlar ve bu notları içeren düzeltme geçmişi erişim dışında kalır.
 4. İptal, ret, tekrarlı istek, kapanan takip ve ekipten ayrılmış hedef uzman ayrı ayrı sınanır. Eski mesajların yazarı devirden sonra da doğru gösterilir.
 
-Sonraki üretim adımı PostgreSQL için açık şema geçiş komutu ve sürüm kontrolüdür. Mevcut yerel SQLite kayıtları korunmalı. PostgreSQL kullanan servis beklenen şema sürümüyle açılmalı, testler boş ve kurmaca veriyle doldurulmuş ayrı ortamlarda çalışmalıdır.
+PostgreSQL için ilk şema ve `python -m eftr.cli migrate` komutu var. API yalnızca beklediği PostgreSQL şema sürümüyle açılıyor. Yerel SQLite örnekleri kendi dosyalarında çalışmaya devam ediyor. PostgreSQL 17 ile boş kurulum, şema eşleşmesi, yeniden çalıştırma ve kurmaca hesabın korunması sınanıyor.
+
+Sonraki üretim adımı veritabanı ve ek dosyaların birlikte yedeklenmesi ve ayrı bir PostgreSQL hedefinde geri yüklemenin denenmesidir. Yedekten açılan örnek takipte geçmiş kayıtlar ve dosya erişim kuralları doğrulanır.

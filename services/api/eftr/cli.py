@@ -7,7 +7,8 @@ from pathlib import Path
 from sqlalchemy import select
 
 from . import models as m
-from .database import Base, create_database
+from .database import create_database
+from .schema import prepare_schema, upgrade_schema
 from .security import digest, expires, passwords
 
 
@@ -77,8 +78,9 @@ def seed(db):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="E-FTR yerel kurulum aracı")
+    parser = argparse.ArgumentParser(description="E-FTR kurulum aracı")
     sub = parser.add_subparsers(dest="command", required=True)
+    sub.add_parser("migrate", help="PostgreSQL şemasını bu E-FTR sürümüne yükselt")
     demo = sub.add_parser("seed-demo")
     demo.add_argument("--output", default="../../.local/demo-accounts.json")
     scenarios = sub.add_parser("seed-scenarios")
@@ -90,7 +92,13 @@ def main():
     clinic.add_argument("--output", required=True)
     args = parser.parse_args()
     engine, sessions = create_database()
-    Base.metadata.create_all(engine)
+    if args.command == "migrate":
+        if engine.dialect.name != "postgresql":
+            raise SystemExit("Göç için EFTR_DATABASE_URL bir PostgreSQL bağlantısını göstermeli.")
+        upgrade_schema(engine)
+        print("PostgreSQL şeması güncel.")
+        return
+    prepare_schema(engine)
     target = Path(args.output).resolve()
     target.parent.mkdir(parents=True, exist_ok=True)
     if target.exists():

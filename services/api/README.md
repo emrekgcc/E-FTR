@@ -42,6 +42,20 @@ Uzman hesabı genel hasta kaydı üzerinden oluşturulamaz. Aktivasyon daveti ve
 
 Testler geçici veritabanlarıyla çalışır. Windows'ta kısıtlı ağ ortamı Python olay döngüsünün yerel soket çiftini engellerse test süreci bekleyebilir; normal yerel terminalde çalıştırılmalıdır.
 
+## PostgreSQL şeması
+
+PostgreSQL denemesinde E-FTR için ayrılmış bir veritabanı kullanılır. Bağlantı adresi dağıtım ortamında `EFTR_DATABASE_URL` olarak tanımlanır. Psycopg için adresin başı `postgresql+psycopg://` olabilir. Hesap bilgileri ortam üzerinden verilir.
+
+API'yi açmadan önce şema geçişini, hedefi kontrol ederek şema yetkisine sahip bir hesapla çalıştırın:
+
+```powershell
+.venv/Scripts/python.exe -m eftr.cli migrate
+```
+
+İlk sürüm boş PostgreSQL veritabanında tabloları oluşturur. Kurulu bir şemada aynı komut tekrar çalıştırılabilir. Eşzamanlı yürütülen şema geçişleri PostgreSQL işlem kilidiyle sıraya girer. API şemayı kendi başına değiştirmez ve beklediği sürüm uyuşmazsa açılmaz. Sürüm yükseltmeden önce yedek alınmalıdır. İlk şemadan geri dönüş yedekle yapılır.
+
+Yerel SQLite kayıtları kendi veritabanlarında kalır. PostgreSQL komutu SQLite kayıtlarını taşımaz. Şema testini gerçek PostgreSQL'de çalıştırmak için `EFTR_TEST_POSTGRES_URL` ayrı test veritabanına ayarlanır. Test yalnızca oluşturduğu geçici şemada kurmaca kayıtlar üretir. GitHub Actions bu senaryo için PostgreSQL 17 servisi açar.
+
 ## Servis davranışı
 
 - Parolalar Argon2 ile özetlenir. Rastgele oturum anahtarlarının yalnızca SHA-256 özeti veritabanında bulunur. Oturum 12 saattir; çıkış sunucu kaydını siler.
@@ -60,7 +74,7 @@ Testler geçici veritabanlarıyla çalışır. Windows'ta kısıtlı ağ ortamı
 
 ## Üretimden önce
 
-E-posta doğrulama, parola sıfırlama ve oturum yönetimi ekranları; HTTPS alan adı; yedekleme ve geri yükleme denemesi; veri saklama/silme politikası; mevzuat ve açık rıza incelemesi; dosya taraması; kapasite/rate-limit çalışması; şema göçleri; izleme ve bağımsız güvenlik incelemesi tamamlanmalıdır. SQLite yerel geliştirme içindir; çok kullanıcılı dağıtımda PostgreSQL ve göç planı ayrıca doğrulanacaktır. API şu anda erişilebilir kayıtları tek yanıtta getirir; büyük hasta geçmişi için sayfalama gereklidir.
+Üretimden önce e-posta doğrulama, parola sıfırlama, oturum yönetimi, HTTPS alan adı, yedekleme ve geri yükleme denemesi, veri saklama ve silme politikası, mevzuat ve açık rıza incelemesi, dosya taraması, kapasite çalışması, izleme ve bağımsız güvenlik incelemesi tamamlanmalıdır. PostgreSQL şema komutu üretim kurulumu sırasında seçilen ortamda ayrıca denenmelidir. API şu anda erişilebilir kayıtları tek yanıtta getirir. Büyük hasta geçmişi için sayfalama gereklidir.
 
 Okuma konumu `POST /v1/relationships/{id}/seen` isteğindeki `message_id` ile ilerletilir. Kimlik aynı takipteki yüklenmiş bir mesajı göstermelidir. Yeni mesajlar otomatik olarak araya katılmaz; daha eski bir mesajla yapılan istek konumu geriye almaz.
 

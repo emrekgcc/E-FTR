@@ -20,7 +20,8 @@ from .care_lifecycle import lifecycle_routes
 from .care_transfers import transfer_routes
 from .clinic_membership import lock_member, membership_routes
 from .clinic_team import claim_invitation, team_routes
-from .database import Base, create_database
+from .database import create_database
+from .schema import prepare_schema
 from .security import authenticate, check_login, digest, new_session, passwords, public_user
 from .photos import photo_routes
 from .media import media_routes
@@ -35,7 +36,11 @@ def create_app(database_url=None, data_directory=None):
     app = FastAPI(title="E-FTR ortak servis", version="0.3.0")
     app.add_middleware(RequestSizeLimit)
     engine, sessions = create_database(database_url)
-    Base.metadata.create_all(engine)
+    try:
+        prepare_schema(engine)
+    except Exception:
+        engine.dispose()
+        raise
     storage = Path(data_directory or os.environ.get("EFTR_DATA_DIR", "data")).resolve() / "files"
     storage.mkdir(parents=True, exist_ok=True)
     app.state.sessions = sessions
