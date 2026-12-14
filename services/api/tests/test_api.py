@@ -123,6 +123,66 @@ def test_clinic_team_keeps_patient_files_with_assigned_expert(context):
     assert client.get(download, headers=auth["expert"]).status_code == 404
 
 
+def test_exercise_templates_are_clinic_scoped_and_keep_assigned_programs(context):
+    client, app, auth, codes = context
+    clinic_id, other_clinic = (code["clinic_id"] for code in codes)
+    path = f"/v1/clinics/{clinic_id}/exercise-templates"
+    body = {"title": "Örnek Boyun", "weekdays": [3, 1], "items": [
+        {"exercise_id": "eftr-neck-rotation", "sets": 2, "repetitions": 8},
+    ]}
+    assert client.get(path, headers=auth["patient"]).status_code == 404
+    assert client.get(path, headers=auth["other"]).status_code == 404
+    assert post(client, path, {**body, "note": "Takibe özel örnek not"}, auth["expert"]).status_code == 422
+    assert post(client, path, {**body, "items": [
+        {**body["items"][0], "note": "Göreve özel örnek not"},
+    ]}, auth["expert"]).status_code == 422
+    assert post(client, path, {**body, "starts_on": "2026-01-01"}, auth["expert"]).status_code == 422
+
+    exercise = post(client, "/v1/exercises", {
+        "clinic_id": other_clinic, "name": "Başka klinik hareketi", "description": "Örnek içerik.",
+    }, auth["other"])
+    assert exercise.status_code == 201
+    assert post(client, path, {**body, "items": [
+        {"exercise_id": exercise.json()["id"]},
+    ]}, auth["expert"]).status_code == 422
+
+    key = str(uuid4())
+    created = post(client, path, body, auth["expert"], key)
+    assert created.status_code == 201
+    assert post(client, path, body, auth["expert"], key).json() == created.json()
+    template_id = created.json()["id"]
+    with app.state.sessions() as db:
+        expert = db.scalar(select(m.User).where(m.User.email == "other@example.com"))
+        db.add(m.ClinicMember(clinic_id=clinic_id, expert_id=expert.id))
+        db.commit()
+
+    listing = client.get(path, params={"q": "ornek boyun"}, headers=auth["other"]).json()
+    assert listing == {"items": [{"id": template_id, "title": body["title"], "item_count": 1,
+                                  "can_delete": False}], "next_offset": None}
+    detail = f"{path}/{template_id}"
+    assert client.get(f"/v1/clinics/{other_clinic}/exercise-templates/{template_id}", headers=auth["other"]).status_code == 404
+    loaded = client.get(detail, headers=auth["other"]).json()
+    assert loaded["weekdays"] == [1, 3]
+    assert loaded["items"][0]["name"] == "Boyun rotasyonu"
+    assert loaded["items"][0]["sets"] == 2
+    assert "id" not in loaded["items"][0]
+    assert "note" not in loaded["items"][0]
+    assert client.delete(detail, headers=auth["other"]).status_code == 403
+
+    care_id = approved(context)
+    assignment = post(client, f"/v1/relationships/{care_id}/programs", {
+        **program_body(), "weekdays": loaded["weekdays"], "items": loaded["items"],
+        "note": "Örnek hastaya özel açıklama",
+    }, auth["expert"])
+    assert assignment.status_code == 201, assignment.text
+    assert client.delete(detail, headers=auth["expert"]).status_code == 204
+    assert client.get(detail, headers=auth["expert"]).status_code == 404
+    care = client.get(f"/v1/relationships/{care_id}", headers=auth["patient"]).json()
+    program = care["programs"][0]
+    assert program["items"][0]["id"] == assignment.json()["items"][0]["id"]
+    assert program["history"][0]["note"] == "Örnek hastaya özel açıklama"
+
+
 def test_program_feedback_zero_idempotency_and_revisions(context):
     client, app, auth, _ = context
     care = approved(context)

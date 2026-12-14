@@ -9,6 +9,7 @@ import 'theme.dart';
 import 'media_viewer.dart';
 import 'exercise_diagram.dart';
 import 'exercise_picker.dart';
+import 'exercise_template_dialogs.dart';
 import 'web_link.dart';
 
 class RetryIdentity {
@@ -151,8 +152,23 @@ class DraftItem {
        duration = TextEditingController(text: duration?.toString() ?? ''),
        note = TextEditingController(text: note),
        video = TextEditingController(text: videoUrl);
-  final String? id;
-  final String? exerciseId, diagramKey;
+  factory DraftItem.fromProgram(Json item) => DraftItem(
+    id: item['id'],
+    mediaId: item['media_id'],
+    exerciseId: item['exercise_id'],
+    diagramKey: item['diagram_key'],
+    sourceUrl: item['source_url'] ?? '',
+    videoUrl: item['video_url'] ?? '',
+    name: item['name'],
+    description: item['description'] ?? '',
+    sets: item['sets'],
+    repetitions: item['repetitions'],
+    duration: item['duration_seconds'],
+    note: item['note'] ?? '',
+  );
+
+  final String? id, diagramKey;
+  String? exerciseId;
   final String sourceUrl;
   String? mediaId;
   final libraryRetry = RetryIdentity();
@@ -163,6 +179,19 @@ class DraftItem {
       duration,
       note,
       video;
+  bool get isBlank =>
+      exerciseId == null &&
+      mediaId == null &&
+      [
+        name,
+        description,
+        sets,
+        repetitions,
+        duration,
+        note,
+        video,
+      ].every((controller) => controller.text.trim().isEmpty);
+
   Json serialize() => {
     'id': id,
     'name': name.text.trim(),
@@ -205,6 +234,7 @@ class _ProgramEditorState extends State<ProgramEditor> {
   final title = TextEditingController();
   final note = TextEditingController();
   final retry = RetryIdentity();
+  final templateRetry = RetryIdentity();
   final items = <DraftItem>[];
   DateTime start = DateTime.now(),
       end = DateTime.now().add(const Duration(days: 28));
@@ -216,6 +246,8 @@ class _ProgramEditorState extends State<ProgramEditor> {
   bool uploading = false;
   bool saving = false;
   String? error;
+  String get templatePath =>
+      '/v1/clinics/${widget.care.clinicId}/exercise-templates';
 
   @override
   void initState() {
@@ -229,24 +261,7 @@ class _ProgramEditorState extends State<ProgramEditor> {
       start = DateTime.parse(program.data['starts_on']);
       end = DateTime.parse(program.data['ends_on'] ?? dateOnly(end));
       days = (program.data['weekdays'] as List).cast<int>().toSet();
-      for (final item in program.items) {
-        items.add(
-          DraftItem(
-            id: item['id'],
-            mediaId: item['media_id'],
-            exerciseId: item['exercise_id'],
-            diagramKey: item['diagram_key'],
-            sourceUrl: item['source_url'] ?? '',
-            videoUrl: item['video_url'] ?? '',
-            name: item['name'],
-            description: item['description'] ?? '',
-            sets: item['sets'],
-            repetitions: item['repetitions'],
-            duration: item['duration_seconds'],
-            note: item['note'] ?? '',
-          ),
-        );
-      }
+      items.addAll(program.items.map(DraftItem.fromProgram));
     } else {
       items.add(DraftItem());
     }
@@ -279,17 +294,7 @@ class _ProgramEditorState extends State<ProgramEditor> {
   void addLibraryItem(Json item) {
     if (items.length >= 40 || saving || uploading) return;
     setState(() {
-      if (items.length == 1 &&
-          items.first.mediaId == null &&
-          [
-            items.first.name,
-            items.first.description,
-            items.first.sets,
-            items.first.repetitions,
-            items.first.duration,
-            items.first.note,
-            items.first.video,
-          ].every((c) => c.text.trim().isEmpty)) {
+      if (items.length == 1 && items.first.isBlank) {
         items.removeAt(0).dispose();
       }
       items.add(
@@ -409,17 +414,7 @@ class _ProgramEditorState extends State<ProgramEditor> {
     final chosen = await pickExercises(context, library);
     if (chosen == null || !mounted) return;
     setState(() {
-      if (items.length == 1 &&
-          items.first.mediaId == null &&
-          [
-            items.first.name,
-            items.first.description,
-            items.first.sets,
-            items.first.repetitions,
-            items.first.duration,
-            items.first.note,
-            items.first.video,
-          ].every((controller) => controller.text.trim().isEmpty)) {
+      if (items.length == 1 && items.first.isBlank) {
         items.removeAt(0).dispose();
       }
       for (final item in chosen.take(40 - items.length)) {
@@ -525,13 +520,16 @@ class _ProgramEditorState extends State<ProgramEditor> {
       error = null;
     });
     try {
-      await api.request(
+      final movement = await api.request(
         'POST',
         '/v1/exercises',
         body: body,
         key: item.libraryRetry.key(body),
       );
       if (!mounted) return;
+      if (items.contains(item)) {
+        item.exerciseId ??= movement['id'] as String;
+      }
       await loadLibrary();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -542,6 +540,123 @@ class _ProgramEditorState extends State<ProgramEditor> {
           ),
         );
       }
+    } catch (e) {
+      if (mounted) setState(() => error = e.toString());
+    } finally {
+      if (mounted) setState(() => uploading = false);
+    }
+  }
+
+  Future<void> saveTemplate() async {
+    if (days.isEmpty ||
+        items.isEmpty ||
+        items.any((item) => item.exerciseId == null)) {
+      setState(
+        () => error =
+            'Şablon için en az bir gün seçin. Hareketleri kütüphaneden ekleyin veya önce kütüphaneye kaydedin.',
+      );
+      return;
+    }
+    if (items.any(
+      (item) =>
+          positive(item.sets.text, 100) != null ||
+          positive(item.repetitions.text, 1000) != null ||
+          positive(item.duration.text, 86400) != null,
+    )) {
+      setState(() => error = 'Set, tekrar ve süre alanlarını kontrol edin.');
+      return;
+    }
+    final name = await showDialog<String>(
+      context: context,
+      builder: (_) => const ExerciseTemplateNameDialog(),
+    );
+    if (name == null || !mounted) return;
+    final body = <String, dynamic>{
+      'title': name,
+      'weekdays': days.toList()..sort(),
+      'items': [
+        for (final item in items)
+          {
+            'exercise_id': item.exerciseId,
+            'sets': int.tryParse(item.sets.text),
+            'repetitions': int.tryParse(item.repetitions.text),
+            'duration_seconds': int.tryParse(item.duration.text),
+          },
+      ],
+    };
+    setState(() {
+      uploading = true;
+      error = null;
+    });
+    try {
+      await context.read<Workspace>().api.request(
+        'POST',
+        templatePath,
+        body: body,
+        key: templateRetry.key(body),
+      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Egzersiz şablonu kaydedildi.')),
+        );
+      }
+    } catch (e) {
+      if (mounted) setState(() => error = e.toString());
+    } finally {
+      if (mounted) setState(() => uploading = false);
+    }
+  }
+
+  Future<void> useTemplate() async {
+    final id = await showDialog<String>(
+      context: context,
+      builder: (_) => ExerciseTemplatePicker(path: templatePath),
+    );
+    if (id == null || !mounted) return;
+    if (title.text.trim().isNotEmpty ||
+        items.any((item) => !item.isBlank) ||
+        days.length != 7) {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Şablonu taslağa yükle'),
+          content: const Text(
+            'Taslağın adı, hareketleri ve uygulama günleri şablondan alınacak. Tarihler ve programın genel notu korunacak.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Vazgeç'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Yükle'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted || confirmed != true) return;
+    }
+    setState(() {
+      uploading = true;
+      error = null;
+    });
+    try {
+      final result = await context.read<Workspace>().api.request(
+        'GET',
+        '$templatePath/$id',
+      );
+      if (!mounted) return;
+      setState(() {
+        for (final item in items) {
+          item.dispose();
+        }
+        items
+          ..clear()
+          ..addAll(records(result['items']).map(DraftItem.fromProgram));
+        title.text = result['title'] as String;
+        days = (result['weekdays'] as List).cast<int>().toSet();
+      });
     } catch (e) {
       if (mounted) setState(() => error = e.toString());
     } finally {
@@ -622,6 +737,23 @@ class _ProgramEditorState extends State<ProgramEditor> {
               '${widget.care.patient} · ${widget.care.clinic}',
               style: const TextStyle(color: muted),
             ),
+            if (widget.care.specialty == 'physiotherapy' && kind == 'exercise')
+              Wrap(
+                spacing: 8,
+                children: [
+                  if (widget.program == null)
+                    TextButton.icon(
+                      onPressed: saving || uploading ? null : useTemplate,
+                      icon: const Icon(Icons.library_books_outlined),
+                      label: const Text('Şablondan başla'),
+                    ),
+                  TextButton.icon(
+                    onPressed: saving || uploading ? null : saveTemplate,
+                    icon: const Icon(Icons.bookmark_add_outlined),
+                    label: const Text('Şablon olarak kaydet'),
+                  ),
+                ],
+              ),
             const SizedBox(height: 20),
             TextFormField(
               controller: title,

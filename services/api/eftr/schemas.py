@@ -61,13 +61,20 @@ class ExerciseInput(Input):
         return youtube_url(value)
 
 
-class ProgramItem(Input):
-    id: str | None = None
-    name: str = Field(min_length=2, max_length=150)
-    description: str = Field(default="", max_length=4000)
+class ExerciseDosage(Input):
     sets: int | None = Field(default=None, ge=1, le=100)
     repetitions: int | None = Field(default=None, ge=1, le=1000)
     duration_seconds: int | None = Field(default=None, ge=1, le=86400)
+
+
+class TemplateExercise(ExerciseDosage):
+    exercise_id: str = Field(min_length=1, max_length=80)
+
+
+class ProgramItem(ExerciseDosage):
+    id: str | None = None
+    name: str = Field(min_length=2, max_length=150)
+    description: str = Field(default="", max_length=4000)
     note: str = Field(default="", max_length=2000)
     media_id: str | None = None
     exercise_id: str | None = Field(default=None, max_length=80)
@@ -82,15 +89,9 @@ class ProgramItem(Input):
         return youtube_url(value)
 
 
-class ProgramInput(Input):
+class ProgramSchedule(Input):
     title: str = Field(min_length=2, max_length=150)
-    kind: Literal["exercise", "nutrition"] = "exercise"
-    starts_on: date
-    ends_on: date | None = None
     weekdays: list[int] = Field(min_length=1, max_length=7)
-    items: list[ProgramItem] = Field(min_length=1, max_length=40)
-    note: str = Field(default="", max_length=4000)
-    expected_revision: int = Field(default=0, ge=0)
 
     @field_validator("weekdays")
     @classmethod
@@ -98,6 +99,19 @@ class ProgramInput(Input):
         if len(set(value)) != len(value) or any(day not in range(1, 8) for day in value):
             raise ValueError("Günler 1–7 arasında ve birbirinden farklı olmalıdır.")
         return sorted(value)
+
+
+class ExerciseTemplateInput(ProgramSchedule):
+    items: list[TemplateExercise] = Field(min_length=1, max_length=40)
+
+
+class ProgramInput(ProgramSchedule):
+    kind: Literal["exercise", "nutrition"] = "exercise"
+    starts_on: date
+    ends_on: date | None = None
+    items: list[ProgramItem] = Field(min_length=1, max_length=40)
+    note: str = Field(default="", max_length=4000)
+    expected_revision: int = Field(default=0, ge=0)
 
     @model_validator(mode="after")
     def valid_dates(self):

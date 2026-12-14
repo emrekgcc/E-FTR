@@ -6,8 +6,9 @@ from sqlalchemy.orm import Session
 
 from . import models as m
 from .access import care_for_user, clinic_for_expert
-from .nutrition import custom_food, estimate_energy, food_catalog, searchable, serialize_plan, snapshot_days
+from .nutrition import custom_food, estimate_energy, food_catalog, serialize_plan, snapshot_days
 from .nutrition_schemas import EnergyInput, FoodInput, NutritionPlanInput, TemplateInput
+from .search import searchable
 
 
 def nutrition_routes(database, current_user, mutation):

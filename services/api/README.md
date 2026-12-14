@@ -60,6 +60,12 @@ E-posta doğrulama, parola sıfırlama ve oturum yönetimi ekranları; HTTPS ala
 
 Okuma konumu `POST /v1/relationships/{id}/seen` isteğindeki `message_id` ile ilerletilir. Kimlik aynı takipteki yüklenmiş bir mesajı göstermelidir. Yeni mesajlar otomatik olarak araya katılmaz; daha eski bir mesajla yapılan istek konumu geriye almaz.
 
+## FTR egzersiz şablonları
+
+- `GET /v1/clinics/{id}/exercise-templates` klinik üyelerine özet liste verir. `q` ve `offset` ile arama ve sayfalama desteklenir. Tek şablonun içeriği `/{template_id}` üzerinden okunur.
+- `POST` için işlem kimliği gerekir. Şablonda ad, uygulama günleri, kütüphane hareket kimlikleri, set, tekrar ve süre vardır. Atama tarihleri, hasta ve görev kimlikleri, serbest atama açıklaması ve notlar şablon sözleşmesine dahil değildir. Sunucu hareketleri genel veya ilgili kliniğin kütüphanesinden doğrular.
+- `DELETE /{template_id}` yalnızca şablonu oluşturan uzmana ve klinik sahibine açıktır. Şablon yeni programın taslağını doldurur. Bir program ancak mevcut atama uç noktasıyla hastaya kaydedilir. Şablon silindiğinde kaydedilmiş programlar ve onların sürümleri korunur.
+
 ## Besin kütüphanesi ve öğün planları
 
 - `GET /v1/foods?clinic_id=...&q=...&category=...&offset=0&limit=100` genel 500 referans kaydı ve kliniğin kendi besinlerini arar. Yalnızca beslenme kliniğinin uzmanı erişir; sayfa sınırı en fazla 1000'dir.

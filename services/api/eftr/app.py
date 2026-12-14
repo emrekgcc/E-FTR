@@ -24,6 +24,7 @@ from .files import store_upload
 from .limits import RequestSizeLimit
 from .nutrition_routes import nutrition_routes
 from .exercise_catalog import builtin_exercises, exercise_reference
+from .exercise_templates import template_routes
 
 
 def create_app(database_url=None, data_directory=None):
@@ -88,6 +89,7 @@ def create_app(database_url=None, data_directory=None):
 
     Key = Annotated[str | None, Header(alias="Idempotency-Key")]
     app.include_router(nutrition_routes(database, current_user, mutation))
+    app.include_router(template_routes(database, current_user, mutation))
 
     @app.get("/health")
     def health():

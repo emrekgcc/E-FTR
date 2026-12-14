@@ -157,3 +157,13 @@ Tek uzmanlı ve ekipli kliniklerin kullanacağı ortak ilk sürümün kabul koş
 Doğrulama: 23 API testi geçti. Yeni test, yenilenen davet ve hasta kodlarının eskilerini geçersiz bıraktığını, davetin farklı e-postayla kullanılamadığını ve klinik sahibinin diğer uzmanın hasta dosyasına ve ekine erişemediğini doğruladı.
 
 Dart biçim ve analiz kontrolleri temiz. 14 Flutter testi geçti. Görsel çıktı için ayrı kurulum isteyen ekran yakalama testi bu çalıştırmada atlandı. Windows release derlendi.
+
+## 14 Aralık 2026 - FTR teslim planı ve egzersiz şablonları
+
+İlk FTR sürümü için ortak kapsamı, günlük klinik işlerini, ekip ve takip akışlarını, üretim hazırlığını ve klinik kabulünü sıraya koydum. Her aşamaya ölçülebilir bir kabul koşulu ekledim.
+
+Uzmanların klinik kütüphanesindeki egzersizleri uygulama günleri, set, tekrar ve süreyle şablon olarak kaydetmesini sağladım. Şablon adı ayrıca giriliyor. Hasta notları, atama tarihleri, serbest atama açıklamaları ve mevcut görev kimlikleri kaydedilmiyor. Şablon yeni atama taslağını dolduruyor. Klinik dışından erişim yok. Şablonu yazan uzman veya klinik sahibi silebiliyor. Daha önce atanmış program ve sürümleri korunuyor.
+
+Doğrulama: 24 API ve 15 Flutter testi geçti. Klinik dışı şablon ve hareket erişimi, atamaya özel alanların reddi, tekrar gönderimde tek şablon kaydı ve şablon silindikten sonra atama geçmişi kontrol edildi. Mobil boyuttaki Flutter testinde taslağın şablondan doldurulması, üzerine yazma onayı ve yalnızca yeniden kullanılabilir alanların gönderilmesi denendi. Dart biçim ve analiz kontrolleri temiz. Ekran yakalama testi ayrı çalıştırma gerektirdiği için atlandı.
+
+Windows release derlendi. Fiziksel telefon denemesi bu turda yapılmadı.

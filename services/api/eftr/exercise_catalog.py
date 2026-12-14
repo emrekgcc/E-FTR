@@ -41,4 +41,5 @@ def exercise_reference(db, clinic_id, identifier):
     if exercise is None or exercise.clinic_id not in (None, clinic_id):
         raise HTTPException(422, 'Hareket bu kliniğin kütüphanesinde bulunamadı.')
     resource = db.get(m.ExerciseResource, identifier)
-    return {'id': exercise.id, 'video_url': resource.video_url if resource else '', 'diagram_key': None, 'source_url': ''}
+    return {'id': exercise.id, 'name': exercise.name, 'description': exercise.description,
+            'video_url': resource.video_url if resource else '', 'diagram_key': None, 'source_url': ''}

@@ -1,5 +1,4 @@
 import json
-import unicodedata
 from functools import lru_cache
 from pathlib import Path
 
@@ -16,10 +15,6 @@ NUTRIENTS = ('kcal', 'protein_g', 'carbohydrate_g', 'fat_g', 'fiber_g')
 def food_catalog():
     content = json.loads((Path(__file__).parent / 'data/foods_tr_500.json').read_text(encoding='utf-8'))
     return content, {food['id']: food for food in content['foods']}
-
-
-def searchable(value):
-    return ''.join(character for character in unicodedata.normalize('NFKD', value.casefold().replace('ı', 'i')) if not unicodedata.combining(character))
 
 
 def custom_food(row):

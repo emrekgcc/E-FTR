@@ -123,6 +123,18 @@ class ProgramRevision(Base):
     changed_at: Mapped[str] = mapped_column(String(40), default=timestamp)
 
 
+class ExerciseProgramTemplate(Base):
+    __tablename__ = "exercise_program_templates"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=identifier)
+    clinic_id: Mapped[str] = mapped_column(ForeignKey("clinics.id"), index=True)
+    author_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
+    title: Mapped[str] = mapped_column(String(150))
+    search_title: Mapped[str] = mapped_column(Text)
+    weekdays: Mapped[list] = mapped_column(JSON)
+    items: Mapped[list] = mapped_column(JSON)
+    created_at: Mapped[str] = mapped_column(String(40), default=timestamp)
+
+
 class Completion(Base):
     __tablename__ = "completions"
     __table_args__ = (UniqueConstraint("program_id", "scheduled_on", "item_id"),)
