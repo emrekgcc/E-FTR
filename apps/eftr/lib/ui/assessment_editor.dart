@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../domain/models.dart';
 import '../state/workspace.dart';
@@ -6,8 +7,9 @@ import 'editors.dart';
 import 'theme.dart';
 
 class AssessmentEditor extends StatefulWidget {
-  const AssessmentEditor({super.key, required this.care});
+  const AssessmentEditor({super.key, required this.care, this.previous});
   final Care care;
+  final Json? previous;
   @override
   State<AssessmentEditor> createState() => _AssessmentEditorState();
 }
@@ -17,7 +19,8 @@ class _AssessmentEditorState extends State<AssessmentEditor> {
   final retry = RetryIdentity();
   final shared = TextEditingController(),
       private = TextEditingController(),
-      diagnosis = TextEditingController();
+      diagnosis = TextEditingController(),
+      reason = TextEditingController();
   final values = <String, TextEditingController>{},
       methods = <String, TextEditingController>{},
       devices = <String, TextEditingController>{};
@@ -27,10 +30,24 @@ class _AssessmentEditorState extends State<AssessmentEditor> {
   @override
   void initState() {
     super.initState();
+    final previous = widget.previous;
+    final previousReadings = {
+      for (final reading in records(previous?['values']))
+        reading['metric_id']: reading,
+    };
+    if (previous != null) {
+      date = DateTime.parse(previous['occurred_at']).toLocal();
+      shared.text = previous['shared_note'] ?? '';
+      private.text = previous['private_note'] ?? '';
+      diagnosis.text = previous['diagnosis'] ?? '';
+    }
     for (final metric in widget.care.metrics) {
-      values[metric['id']] = TextEditingController();
-      methods[metric['id']] = TextEditingController();
-      devices[metric['id']] = TextEditingController();
+      final reading = previousReadings[metric['id']];
+      values[metric['id']] = TextEditingController(
+        text: reading?['value']?.toString(),
+      );
+      methods[metric['id']] = TextEditingController(text: reading?['method']);
+      devices[metric['id']] = TextEditingController(text: reading?['device']);
     }
   }
 
@@ -40,6 +57,7 @@ class _AssessmentEditorState extends State<AssessmentEditor> {
       shared,
       private,
       diagnosis,
+      reason,
       ...values.values,
       ...methods.values,
       ...devices.values,
@@ -76,17 +94,24 @@ class _AssessmentEditorState extends State<AssessmentEditor> {
         });
       }
     }
+    final previous = widget.previous;
     final body = <String, dynamic>{
       'occurred_at': date.toUtc().toIso8601String(),
       'values': readings,
       'shared_note': shared.text.trim(),
       'private_note': private.text.trim(),
       'diagnosis': diagnosis.text.trim(),
+      if (previous != null) ...{
+        'expected_revision': previous['revision'] ?? 1,
+        'reason': reason.text.trim(),
+      },
     };
     final state = context.read<Workspace>();
     final ok = await state.write(
-      'POST',
-      '/v1/relationships/${widget.care.id}/assessments',
+      previous == null ? 'POST' : 'PUT',
+      previous == null
+          ? '/v1/relationships/${widget.care.id}/assessments'
+          : '/v1/assessments/${previous['id']}',
       body,
       key: retry.key(body),
     );
@@ -103,7 +128,7 @@ class _AssessmentEditorState extends State<AssessmentEditor> {
 
   @override
   Widget build(BuildContext context) => EditorFrame(
-    title: 'Muayene kaydı',
+    title: widget.previous == null ? 'Muayene kaydı' : 'Muayeneyi düzelt',
     onSave: save,
     saving: saving,
     error: error,
@@ -125,15 +150,14 @@ class _AssessmentEditorState extends State<AssessmentEditor> {
                 firstDate: DateTime(2020),
                 lastDate: DateTime.now(),
               );
-              if (result != null) {
+              if (result != null && mounted) {
                 setState(() {
-                  final now = DateTime.now();
                   date = DateTime(
                     result.year,
                     result.month,
                     result.day,
-                    now.hour,
-                    now.minute,
+                    date.hour,
+                    date.minute,
                   );
                 });
               }
@@ -141,6 +165,22 @@ class _AssessmentEditorState extends State<AssessmentEditor> {
             icon: const Icon(Icons.event_outlined),
             label: Text(dayLabel(dateOnly(date))),
           ),
+          if (widget.previous != null) ...[
+            const SizedBox(height: 16),
+            TextFormField(
+              controller: reason,
+              maxLength: 1000,
+              maxLines: 3,
+              decoration: const InputDecoration(
+                labelText: 'Düzeltme nedeni',
+                helperText:
+                    'Önceki kayıt ve gerekçe, uzman geçmişinde saklanır.',
+              ),
+              validator: (value) => (value?.trim().length ?? 0) < 3
+                  ? 'Düzeltmenin nedenini yazın.'
+                  : null,
+            ),
+          ],
           const SizedBox(height: 22),
           for (final metric in widget.care.metrics) ...[
             Panel(
@@ -240,6 +280,140 @@ class _AssessmentEditorState extends State<AssessmentEditor> {
           ),
         ],
       ),
+    ),
+  );
+}
+
+class AssessmentContents extends StatelessWidget {
+  const AssessmentContents({
+    super.key,
+    required this.record,
+    required this.metrics,
+    required this.showPrivate,
+  });
+
+  final Json record;
+  final List<Json> metrics;
+  final bool showPrivate;
+
+  @override
+  Widget build(BuildContext context) {
+    final privateNote = record['private_note'] as String? ?? '';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (final reading in records(record['values']))
+          _reading(
+            reading,
+            metrics.where((m) => m['id'] == reading['metric_id']).firstOrNull,
+          ),
+        if ((record['diagnosis'] as String).isNotEmpty) ...[
+          const Divider(),
+          Text('Tanı: ${record['diagnosis']}'),
+        ],
+        if ((record['shared_note'] as String).isNotEmpty) ...[
+          const SizedBox(height: 10),
+          Text(record['shared_note'] as String),
+        ],
+        if (showPrivate && privateNote.isNotEmpty) ...[
+          const Divider(),
+          const Text('Özel uzman notu', style: TextStyle(color: muted)),
+          const SizedBox(height: 6),
+          Text(privateNote),
+        ],
+      ],
+    );
+  }
+
+  Widget _reading(Json reading, Json? definition) {
+    final value = reading['value'] as num?;
+    final unit = value == null ? '' : ' ${definition?['unit'] ?? ''}';
+    final device = reading['device'] as String? ?? '';
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            '${definition?['name'] ?? 'Ölçüm'}: ${numberLabel(value)}$unit',
+            style: const TextStyle(fontWeight: FontWeight.w600),
+          ),
+          Text(
+            '${reading['method']}${device.isEmpty ? '' : ' · $device'}',
+            style: const TextStyle(color: muted, fontSize: 12),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+Future<void> showAssessmentCorrections(
+  BuildContext context,
+  Care care,
+  Json visit,
+) {
+  final corrections = context.read<Workspace>().api.request(
+    'GET',
+    '/v1/assessments/${visit['id']}/corrections',
+  );
+  return showDialog<void>(
+    context: context,
+    builder: (context) => AlertDialog(
+      scrollable: true,
+      title: const Text('Düzeltme geçmişi'),
+      content: SizedBox(
+        width: 560,
+        child: FutureBuilder<dynamic>(
+          future: corrections,
+          builder: (context, snapshot) {
+            if (snapshot.hasError) {
+              return Text(snapshot.error.toString());
+            }
+            if (snapshot.connectionState != ConnectionState.done) {
+              return const LinearProgressIndicator();
+            }
+            final entries = records(snapshot.data);
+            if (entries.isEmpty) return const Text('Henüz düzeltme yok.');
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final entry in entries)
+                  ExpansionTile(
+                    title: Text(
+                      'Sürüm ${entry['revision']} · ${entry['expert_name']}',
+                    ),
+                    subtitle: Text(
+                      '${dayLabel(entry['corrected_at'])} · '
+                      '${DateFormat.Hm().format(DateTime.parse(entry['corrected_at']).toLocal())}',
+                    ),
+                    childrenPadding: const EdgeInsets.all(12),
+                    expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text('Düzeltme nedeni: ${entry['reason']}'),
+                      const SizedBox(height: 8),
+                      Text(
+                        'Önceki muayene · ${dayLabel(entry['previous']['occurred_at'])}',
+                      ),
+                      const SizedBox(height: 8),
+                      AssessmentContents(
+                        record: Map<String, dynamic>.from(entry['previous']),
+                        metrics: care.metrics,
+                        showPrivate: true,
+                      ),
+                    ],
+                  ),
+              ],
+            );
+          },
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Kapat'),
+        ),
+      ],
     ),
   );
 }

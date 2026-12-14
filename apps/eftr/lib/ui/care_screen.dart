@@ -802,49 +802,32 @@ class _CareScreenState extends State<CareScreen> {
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                   const SizedBox(height: 14),
-                  ...records(visit['values']).map((reading) {
-                    final definition = metrics
-                        .where((m) => m['id'] == reading['metric_id'])
-                        .firstOrNull;
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            '${definition?['name'] ?? 'Ölçüm'}: ${numberLabel(reading['value'])}${reading['value'] == null ? '' : ' ${definition?['unit'] ?? ''}'}',
-                            style: const TextStyle(fontWeight: FontWeight.w600),
+                  AssessmentContents(
+                    record: visit,
+                    metrics: metrics,
+                    showPrivate: isExpert,
+                  ),
+                  if (isExpert)
+                    Wrap(
+                      spacing: 8,
+                      children: [
+                        TextButton.icon(
+                          onPressed: () => openEditor(
+                            context,
+                            AssessmentEditor(care: care, previous: visit),
                           ),
-                          Text(
-                            '${reading['method']}${(reading['device'] as String? ?? '').isEmpty ? '' : ' · ${reading['device']}'}',
-                            style: const TextStyle(color: muted, fontSize: 12),
+                          icon: const Icon(Icons.edit_outlined, size: 18),
+                          label: const Text('Muayeneyi düzelt'),
+                        ),
+                        if ((visit['revision'] as int? ?? 1) > 1)
+                          TextButton.icon(
+                            onPressed: () =>
+                                showAssessmentCorrections(context, care, visit),
+                            icon: const Icon(Icons.history, size: 18),
+                            label: const Text('Düzeltme geçmişi'),
                           ),
-                        ],
-                      ),
-                    );
-                  }),
-                  if ((visit['diagnosis'] as String).isNotEmpty) ...[
-                    const Divider(),
-                    Text('Tanı: ${visit['diagnosis']}'),
-                  ],
-                  if ((visit['shared_note'] as String).isNotEmpty) ...[
-                    const SizedBox(height: 10),
-                    Text(visit['shared_note']),
-                  ],
-                  if (isExpert &&
-                      (visit['private_note'] as String? ?? '').isNotEmpty) ...[
-                    const Divider(),
-                    const Text(
-                      'ÖZEL UZMAN NOTU',
-                      style: TextStyle(
-                        fontSize: 10,
-                        color: muted,
-                        letterSpacing: 1,
-                      ),
+                      ],
                     ),
-                    const SizedBox(height: 6),
-                    Text(visit['private_note']),
-                  ],
                 ],
               ),
             ),

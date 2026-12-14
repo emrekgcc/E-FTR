@@ -167,3 +167,9 @@ Uzmanların klinik kütüphanesindeki egzersizleri uygulama günleri, set, tekra
 Doğrulama: 24 API ve 15 Flutter testi geçti. Klinik dışı şablon ve hareket erişimi, atamaya özel alanların reddi, tekrar gönderimde tek şablon kaydı ve şablon silindikten sonra atama geçmişi kontrol edildi. Mobil boyuttaki Flutter testinde taslağın şablondan doldurulması, üzerine yazma onayı ve yalnızca yeniden kullanılabilir alanların gönderilmesi denendi. Dart biçim ve analiz kontrolleri temiz. Ekran yakalama testi ayrı çalıştırma gerektirdiği için atlandı.
 
 Windows release derlendi. Fiziksel telefon denemesi bu turda yapılmadı.
+
+## 14 Aralık 2026 - Muayene düzeltmeleri
+
+İlgili uzmanın tarihli muayeneyi gerekçe yazarak düzeltmesini ve önceki kaydı incelemesini sağladım. Önceki değer, tanı ve notlar ayrı geçmişte korunuyor. Düzeltmeyi yapan uzman ve işlem zamanı saklanıyor. Hastaya güncel paylaşılabilir kayıt gönderiliyor. Grafiklerde aynı muayene bir kez yer alıyor.
+
+Doğrulama: 25 API ve 15 Flutter testi geçti. Sıfır değer, önceki özel notun saklanması, hastanın ve başka kliniğin düzeltme geçmişine erişememesi, tekrar gönderim ve eski sürümle kayıt koruması API testinde doğrulandı. Dart biçim ve analiz kontrolleri temiz. Windows release derlendi. Ayrı kurulum isteyen ekran yakalama testi atlandı.

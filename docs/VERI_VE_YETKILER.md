@@ -69,7 +69,7 @@ Tablo ürünün hedef davranışını gösterir. İlk serviste klinik sahibi uzm
 
 İlk yerel sürümde boy genel profilde ve onaylı uzmanlara açık; muayene ölçümleri ilgili klinik ilişkisinde tutulur. Hasta tarafından tarihli kilo girişi henüz uygulanmamıştır. Hastaya açık not/tanı ve ayrı özel uzman notu uygulanmış; özel not hasta yanıtından sunucuda çıkarılmıştır. Bu geçici ürün tercihleri kullanıcı/alan uzmanıyla doğrulanmalıdır.
 
-Programın eski sürümleri ve tamamlanma kaydının sürüm bağı saklanır. Muayeneler şu anda eklemelidir; düzeltme ekranı ve düzeltme gerekçesi akışı tamamlanmış değildir. Takip sonlandırma, veri saklama/silme ve klinik içi uzman devri açık işlerdir.
+Programın eski sürümleri ve tamamlanma kaydının sürüm bağı saklanır. Muayene düzeltildiğinde önceki ölçümler ve notlar, düzeltmenin gerekçesi, yazan uzman ve işlem zamanı saklanır. Hastanın yanıtında yalnızca muayenenin güncel paylaşılabilir alanları bulunur. Takip sonlandırma, veri saklama/silme ve klinik içi uzman devri açık işlerdir.
 
 ## 14 Aralık 2026 - FTR klinik ekibi
 

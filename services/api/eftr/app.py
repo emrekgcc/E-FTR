@@ -1,7 +1,7 @@
 import hashlib
 import json
 import os
-from datetime import datetime, timezone
+from datetime import datetime
 from pathlib import Path
 from typing import Annotated
 from uuid import UUID
@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 
 from . import models as m, records as out, schemas as s
 from .access import care_for_user, clinic_for_expert
+from .assessment_routes import assessment_routes
 from .clinic_team import claim_invitation, team_routes
 from .database import Base, create_database
 from .security import authenticate, check_login, digest, new_session, passwords, public_user
@@ -90,6 +91,7 @@ def create_app(database_url=None, data_directory=None):
     Key = Annotated[str | None, Header(alias="Idempotency-Key")]
     app.include_router(nutrition_routes(database, current_user, mutation))
     app.include_router(template_routes(database, current_user, mutation))
+    app.include_router(assessment_routes(database, current_user, mutation))
 
     @app.get("/health")
     def health():
@@ -387,27 +389,6 @@ def create_app(database_url=None, data_directory=None):
         db.add(row)
         db.commit()
         return out.metric(row)
-
-    @app.post("/v1/relationships/{care_id}/assessments", status_code=201)
-    def add_assessment(care_id: str, data: s.AssessmentInput, request: Request, user: User, db: Db, idempotency_key: Key = None):
-        care = care_for_user(db, user, care_id, expert_only=True)
-        for value in data.values:
-            definition = db.get(m.MetricDefinition, value.metric_id)
-            if not definition or definition.clinic_id != care.clinic_id:
-                raise HTTPException(422, "Ölçüt bu kliniğe ait değil.")
-            if value.value is not None and ((definition.minimum is not None and value.value < definition.minimum) or (definition.maximum is not None and value.value > definition.maximum)):
-                raise HTTPException(422, f"{definition.name}: değer tanımlanan aralık dışında.")
-        if data.occurred_at > datetime.now(timezone.utc):
-            raise HTTPException(422, "İleri tarihli muayene kaydedilemez.")
-        def save():
-            values = data.model_dump(mode="json")
-            values["occurred_at"] = data.occurred_at.astimezone(timezone.utc).isoformat()
-            row = m.Assessment(relationship_id=care.id, expert_id=user.id, **values)
-            db.add(row)
-            db.flush()
-            audit(db, user, row.id, "assessment.created")
-            return out.assessment(row, True)
-        return mutation(db, user, request, data.model_dump(mode="json"), idempotency_key, save)
 
     @app.post("/v1/relationships/{care_id}/messages", status_code=201)
     def send_message(care_id: str, data: s.MessageInput, request: Request, user: User, db: Db, idempotency_key: Key = None):

@@ -60,7 +60,7 @@ Bu kontroller arayüz taslağına aittir. Ürün uygulamasında sunucu erişim k
 ## Açık işler
 
 1. Alan uzmanıyla gerçek ölçüm/hareket/beslenme şablonlarını ve not görünürlüğünü doğrulamak.
-2. Kliniklerde mevcut uzman hesabının ekibe katılması, uzman ayrılığı ve hasta devri akışlarını tamamlamak. Hasta tarafından tarihli kilo girişi ve muayene düzeltme akışı ayrıca açık.
+2. Kliniklerde mevcut uzman hesabının ekibe katılması, uzman ayrılığı ve hasta devri akışlarını tamamlamak. Hasta tarafından tarihli kilo girişi ayrıca açık.
 3. Program revizyonunun geçmiş gün planına etkisini ve program/takip sonlandırmayı netleştirmek.
 4. Android SDK lisansları sonrasında Android cihaz derlemesi; macOS/Xcode ile iOS testi.
 5. E-posta doğrulama, parola sıfırlama, güvenli kalıcı giriş ve oturum ekranları.
@@ -89,3 +89,5 @@ Bu sürüm ürün değerlendirmesi için çalışır; klinik üretim kabulü ola
 5. **İlk klinik kabulü.** Bir tek uzmanlı ve bir ekipli kurulumda aynı sürüm denenir. Klinik sahibi kurulum, atama, geri bildirim, devir ve kapatma akışlarını tamamlayabilmeli. Canlı hasta kullanımı üretim kabulünden sonra açılır. Ücretli FTR kullanımı başladıktan sonra beslenme ürünü için ayrı kabul listesi hazırlanır.
 
 İlk geliştirme dilimi klinik egzersiz şablonlarıdır. Şablon günleri, kütüphane hareketlerini, set, tekrar ve süreyi saklar. Hasta bilgileri, atama tarihleri, özel açıklamalar ve mevcut görev kimlikleri şablona aktarılmaz. Şablon yeni atama taslağı olarak açılır. Şablonun silinmesi önceki atamaları ve geri bildirimleri etkilemez.
+
+Muayene düzeltme akışında ilgili uzman mevcut kaydı gerekçe yazarak günceller. Geçmişte ölçümün önceki hâli, işlemi yapan uzman ve düzeltme zamanı korunur. Hasta dosyası ve grafikler düzeltilen kaydı bir kez gösterir. Sonraki geliştirme dilimi hasta listesindeki arama, filtre ve sıralama davranışıdır.

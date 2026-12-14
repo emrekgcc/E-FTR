@@ -229,6 +229,58 @@ def test_assessment_private_note_zero_missing_and_foreign_metric(context):
     assert post(client, path, body, auth["patient"]).status_code == 403
 
 
+def test_assessment_corrections_preserve_private_history_and_reject_stale_writes(context):
+    client, app, auth, _ = context
+    care = approved(context)
+    metric = client.post(f"/v1/relationships/{care}/metrics", json={
+        "name": "Örnek rotasyon", "unit": "°",
+    }, headers=auth["expert"]).json()
+    base = {
+        "occurred_at": (datetime.now(timezone.utc) - timedelta(minutes=1)).isoformat(),
+        "values": [{"metric_id": metric["id"], "value": 18, "method": "Gonyometre"}],
+        "private_note": "Eski özel örnek not",
+    }
+    created = post(client, f"/v1/relationships/{care}/assessments", base, auth["expert"])
+    assert created.status_code == 201 and created.json()["revision"] == 1
+    path = f"/v1/assessments/{created.json()['id']}"
+    history = path + "/corrections"
+    changed = {
+        **base, "values": [{**base["values"][0], "value": 0}],
+        "private_note": "Yeni özel örnek not", "shared_note": "Güncel paylaşılan örnek not",
+        "reason": "Ölçüm girişini düzelttim.", "expected_revision": 1,
+    }
+    key = str(uuid4())
+    headers = {**auth["expert"], "Idempotency-Key": key}
+    assert client.put(path, json={**changed, "reason": ""}, headers=headers).status_code == 422
+    for role, code in (("patient", 403), ("other", 404)):
+        assert client.put(path, json=changed, headers={**auth[role], "Idempotency-Key": key}).status_code == code
+        assert client.get(history, headers=auth[role]).status_code == code
+    correction = client.put(path, json=changed, headers=headers)
+    assert correction.status_code == 200 and correction.json()["revision"] == 2
+    assert client.put(path, json=changed, headers=headers).json() == correction.json()
+
+    new_headers = {**auth["expert"], "Idempotency-Key": str(uuid4())}
+    assert client.put(path, json={**changed, "reason": "Eski form"}, headers=new_headers).status_code == 409
+    assert client.put(path, json={**changed, "expected_revision": 2}, headers=new_headers).status_code == 422
+    later = {**changed, "expected_revision": 2, "shared_note": "Son paylaşılan örnek not"}
+    assert client.put(path, json=later, headers=new_headers).json()["revision"] == 3
+    versions = client.get(history, headers=auth["expert"]).json()
+    assert [entry["revision"] for entry in versions] == [3, 2]
+    assert versions[0]["previous"]["values"][0]["value"] == 0
+    assert versions[1]["previous"]["values"][0]["value"] == 18
+    assert versions[1]["previous"]["private_note"] == base["private_note"]
+    assert versions[1]["reason"] == changed["reason"] and versions[1]["expert_name"] == "expert"
+    private = client.get(f"/v1/relationships/{care}", headers=auth["expert"]).json()["assessments"]
+    assert len(private) == 1 and private[0]["revision"] == 3
+    patient = client.get(f"/v1/relationships/{care}", headers=auth["patient"]).json()["assessments"]
+    assert len(patient) == 1 and patient[0]["values"][0]["value"] == 0
+    assert patient[0]["shared_note"] == later["shared_note"]
+    assert "private_note" not in patient[0] and "revision" not in patient[0]
+    with app.state.sessions() as db:
+        event = db.scalar(select(m.AuditEntry).where(m.AuditEntry.action == "assessment.corrected"))
+        assert event.actor_id == versions[1]["expert_id"] and event.entity_id == created.json()["id"]
+
+
 def test_messages_unread_files_and_cross_clinic_access(context):
     client, _, auth, _ = context
     care = approved(context)

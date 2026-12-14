@@ -173,6 +173,11 @@ class AssessmentInput(Input):
         return self
 
 
+class AssessmentCorrectionInput(AssessmentInput):
+    expected_revision: int = Field(ge=1)
+    reason: str = Field(min_length=3, max_length=1000)
+
+
 class MessageInput(Input):
     body: str = Field(default="", max_length=8000)
     attachment_id: str | None = None

@@ -44,7 +44,7 @@ Testler geçici veritabanlarıyla çalışır. Windows'ta kısıtlı ağ ortamı
 - Hasta katılımı uzman onaylanmadan sağlık kaydına erişim vermez. Sunucu her ilişkide kullanıcı ve klinik yetkisini yeniden doğrular.
 - Program, ölçüm, mesaj ve geri bildirim yazmalarında UUID biçiminde `Idempotency-Key` gerekir. Aynı işlem aynı yanıtı döndürür; içerik değişirse 409 döner. Program ve geri bildirim güncellemeleri beklenen sürümü doğrular.
 - Program sürümleri saklanır. Tamamlanan görev kendi sürümüne bağlıdır. Yeni geri bildirim için güncel program gerekir. Tarihler Türkiye takvimine göre doğrulanır. Henüz çevrimdışı yazma kuyruğu yoktur.
-- Muayeneler eklemelidir; aynı gün birden fazla kayıt mümkündür. Farklı yöntemlerle ölçülen değerler istemcide ayrı seriler olarak gösterilir. Sıfır ve ölçülmemiş değer ayrıdır.
+- Aynı gün birden fazla muayene kaydedilebilir. İlgili uzman `PUT /v1/assessments/{id}` ile gerekçe ve `expected_revision` göndererek mevcut muayeneyi düzeltebilir. Tekrar gönderim işlem kimliğiyle yönetilir. `GET /v1/assessments/{id}/corrections` yalnızca ilgili uzmana önceki kaydı, gerekçeyi, işlemi yapanı ve zamanı döndürür. Hasta güncel paylaşılabilir alanları görür. Farklı yöntemlerle ölçülen değerler istemcide ayrı seriler olarak gösterilir. Sıfır ve ölçülmemiş değer ayrıdır.
 - `private_note` hasta yanıtından sunucuda çıkarılır. `shared_note` ve tanı ilgili hastaya açıktır. Bu görünürlük ilk sürümün ihtiyatlı ürün kararıdır, uzmanla doğrulanmalıdır.
 - Dosyalar yalnızca yetkili indirme uç noktasından okunur. Genel paylaşım URL'si yoktur. PDF, PNG, JPEG ve MP4 için başlık kontrolü ve 25 MB sınırı vardır; bu kontrol zararlı yazılım taraması değildir.
 - Sağlık verisi ve mesaj içerikleri denetim günlüğüne yazılmaz. API yanıtlarına `no-store` eklenir.

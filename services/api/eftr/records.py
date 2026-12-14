@@ -73,12 +73,22 @@ def detail(db, care, user):
         serialized = program(row)
         serialized["history"] = [version.content for version in db.scalars(select(m.ProgramRevision).where(m.ProgramRevision.program_id == row.id).order_by(m.ProgramRevision.revision)).all()]
         programs.append(serialized)
+    assessments = rows(m.Assessment, m.Assessment.occurred_at)
+    revisions = {}
+    if user.role == "expert" and assessments:
+        correction = m.AssessmentCorrection
+        revisions = dict(db.execute(select(correction.assessment_id, func.max(correction.revision)).join(
+            m.Assessment, correction.assessment_id == m.Assessment.id,
+        ).where(m.Assessment.relationship_id == care.id).group_by(correction.assessment_id)).all())
     result = relationship(db, care, user)
     result.update(
         programs=programs,
         completions=[completion(row) for row in rows(m.Completion, m.Completion.scheduled_on)],
         metrics=[metric(row) for row in db.scalars(select(m.MetricDefinition).where(m.MetricDefinition.clinic_id == care.clinic_id)).all()],
-        assessments=[assessment(row, user.role == "expert") for row in rows(m.Assessment, m.Assessment.occurred_at)],
+        assessments=[
+            {**assessment(row, True), "revision": revisions.get(row.id, 1)}
+            if user.role == "expert" else assessment(row, False) for row in assessments
+        ],
         messages=[message(row) for row in rows(m.Message, m.Message.created_at)],
         attachments=[attachment(row) for row in rows(m.Attachment)],
     )

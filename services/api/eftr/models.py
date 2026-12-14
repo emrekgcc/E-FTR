@@ -177,6 +177,16 @@ class Assessment(Base):
     created_at: Mapped[str] = mapped_column(String(40), default=timestamp)
 
 
+class AssessmentCorrection(Base):
+    __tablename__ = "assessment_corrections"
+    assessment_id: Mapped[str] = mapped_column(ForeignKey("assessments.id"), primary_key=True)
+    revision: Mapped[int] = mapped_column(Integer, primary_key=True)
+    expert_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
+    reason: Mapped[str] = mapped_column(Text)
+    previous: Mapped[dict] = mapped_column(JSON)
+    corrected_at: Mapped[str] = mapped_column(String(40), default=timestamp)
+
+
 class Message(Base):
     __tablename__ = "messages"
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=identifier)
