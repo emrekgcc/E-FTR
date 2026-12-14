@@ -490,10 +490,11 @@ class _HomeScreenState extends State<HomeScreen> {
     );
     final approved = scoped.where((care) => care.approved).toList();
     final pending = scoped.where((care) => care.status == 'pending').toList();
+    final closed = scoped.where((care) => care.closed).toList();
     final worklist = expert && (page == 0 || page == 2);
     final query = _search.text.trim();
     final active = findWorklistPatients(
-      approved,
+      filter == WorklistFilter.closed ? closed : approved,
       query: query,
       filter: filter,
       sort: expert ? sort : WorklistSort.recentAssessment,
@@ -581,6 +582,8 @@ class _HomeScreenState extends State<HomeScreen> {
                   WorklistFilter.pending,
                   pending.length,
                 ),
+              if (closed.isNotEmpty || filter == WorklistFilter.closed)
+                chip('Kapalı takipler', WorklistFilter.closed, closed.length),
             ],
           ),
           const SizedBox(height: 18),
@@ -678,7 +681,9 @@ class _HomeScreenState extends State<HomeScreen> {
             LayoutBuilder(
               builder: (context, size) {
                 final table = size.maxWidth >= 720;
-                if (!expert && active.isNotEmpty) {
+                if (!expert &&
+                    active.isNotEmpty &&
+                    filter != WorklistFilter.closed) {
                   return Wrap(
                     spacing: 18,
                     runSpacing: 18,
@@ -882,8 +887,13 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ],
             SizedBox(
-              width: table ? 72 : 42,
-              child: care.unread > 0
+              width: table || care.closed ? 72 : 42,
+              child: care.closed
+                  ? const Align(
+                      alignment: Alignment.centerLeft,
+                      child: StatusTag('Kapalı', color: muted),
+                    )
+                  : care.unread > 0
                   ? Align(
                       alignment: Alignment.centerLeft,
                       child: StatusTag('${care.unread} yeni', color: accent),

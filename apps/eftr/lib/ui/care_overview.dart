@@ -378,7 +378,11 @@ class CareOverview extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SectionTitle(
-          isExpert ? 'Programlar' : 'Bugünün programı',
+          care.closed
+              ? 'Program geçmişi'
+              : isExpert
+              ? 'Programlar'
+              : 'Bugünün programı',
           action: TextButton(onPressed: onPrograms, child: const Text('Aç')),
         ),
         const SizedBox(height: 16),
@@ -411,7 +415,9 @@ class CareOverview extends StatelessWidget {
                   ),
                 ),
               ),
-              if (!isExpert && !program.scheduled(DateTime.now()))
+              if (!isExpert &&
+                  care.approved &&
+                  !program.scheduled(DateTime.now()))
                 const Text(
                   'Bugün planlanmamış',
                   style: TextStyle(color: muted, fontSize: 11),

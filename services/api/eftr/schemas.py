@@ -42,6 +42,12 @@ class Decision(Input):
     decision: Literal["approved", "rejected"]
 
 
+class CareStateInput(Input):
+    status: Literal["approved", "closed"]
+    expected_revision: int = Field(ge=0)
+    reason: str = Field(min_length=3, max_length=1000)
+
+
 class SeenInput(Input):
     message_id: str = Field(min_length=1, max_length=36)
 

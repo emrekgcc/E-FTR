@@ -10,6 +10,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:provider/provider.dart';
 
 void main() {
@@ -130,6 +131,72 @@ void main() {
     tester.view.resetPhysicalSize();
     tester.view.resetDevicePixelRatio();
   });
+
+  testWidgets(
+    'Closed care keeps messages and files visible without write actions',
+    (tester) async {
+      await initializeDateFormatting('tr');
+      var requests = 0;
+      final state = Workspace(
+        Api(
+          client: MockClient((_) async {
+            requests++;
+            return http.Response('[]', 200);
+          }),
+        ),
+      );
+      state.account = const Account(
+        id: 'patient',
+        name: 'Örnek Hasta',
+        email: 'p@example.com',
+        role: 'patient',
+      );
+      final care = Care.fromJson({
+        'id': 'care',
+        'status': 'closed',
+        'specialty': 'physiotherapy',
+        'clinic_name': 'Örnek Klinik',
+        'patient_name': 'Örnek Hasta',
+        'patient_id': 'patient',
+        'expert_name': 'Örnek Uzman',
+        'expert_id': 'expert',
+        'messages': [
+          {
+            'id': 'message',
+            'sender_id': 'expert',
+            'body': 'Geçmiş mesaj',
+            'created_at': '2026-12-05T10:00:00Z',
+          },
+        ],
+        'attachments': [
+          {'id': 'file', 'filename': 'ornek.pdf', 'size': 1024},
+        ],
+      });
+      await tester.pumpWidget(
+        ChangeNotifierProvider.value(
+          value: state,
+          child: MaterialApp(
+            home: Scaffold(body: CareScreen(care: care, initialTab: 3)),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Kapalı takip · Salt okunur'), findsOneWidget);
+      expect(find.text('Geçmiş mesaj'), findsOneWidget);
+      expect(find.text('Gönder'), findsNothing);
+      final files = find.byKey(const ValueKey('care-tab-4'));
+      await tester.ensureVisible(files);
+      await tester.tap(files);
+      await tester.pumpAndSettle();
+      expect(find.text('ornek.pdf'), findsOneWidget);
+      expect(find.text('Dosya ekle'), findsNothing);
+      expect(find.text('Takibi yeniden aç'), findsNothing);
+      expect(requests, 0);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+      state.dispose();
+    },
+  );
 
   test('Server errors are readable and remote HTTP is refused', () async {
     final api = Api(

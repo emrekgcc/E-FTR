@@ -61,7 +61,7 @@ Bu kontroller arayüz taslağına aittir. Ürün uygulamasında sunucu erişim k
 
 1. Alan uzmanıyla gerçek ölçüm/hareket/beslenme şablonlarını ve not görünürlüğünü doğrulamak.
 2. Kliniklerde mevcut uzman hesabının ekibe katılması, uzman ayrılığı ve hasta devri akışlarını tamamlamak. Hasta tarafından tarihli kilo girişi ayrıca açık.
-3. Program revizyonunun geçmiş gün planına etkisini ve program/takip sonlandırmayı netleştirmek.
+3. Program revizyonunun geçmiş gün planına etkisini ve program sonlandırma kurallarını netleştirmek. Kapalı takipler için üretim saklama süreleri ayrıca belirlenmeli.
 4. Android SDK lisansları sonrasında Android cihaz derlemesi; macOS/Xcode ile iOS testi.
 5. E-posta doğrulama, parola sıfırlama, güvenli kalıcı giriş ve oturum ekranları.
 6. HTTPS sunucusu, PostgreSQL/göçler, şifreleme, yedekleme/geri yükleme, veri politikaları ve bağımsız güvenlik incelemesi.
@@ -92,4 +92,6 @@ Bu sürüm ürün değerlendirmesi için çalışır; klinik üretim kabulü ola
 
 Muayene düzeltme akışında ilgili uzman mevcut kaydı gerekçe yazarak günceller. Geçmişte ölçümün önceki hâli, işlemi yapan uzman ve düzeltme zamanı korunur. Hasta dosyası ve grafikler düzeltilen kaydı bir kez gösterir.
 
-Hasta listesinde Türkçe arama ve klinik kapsamına bağlı filtreler var. Uzman muayenesi olmayanları ve güncel FTR egzersiz programı bulunmayanları ayırabilir. İstanbul tarihine göre başlayıp henüz bitmemiş etkin egzersiz programları güncel sayılır. Listede son muayene, hasta adı ve son katılım isteğine göre sıralama bulunur. Sıradaki dilim, takip kapatma ve kapalı kaydı güvenli biçimde açma akışıdır.
+Hasta listesinde Türkçe arama ve klinik kapsamına bağlı filtreler var. Uzman muayenesi olmayanları ve güncel FTR egzersiz programı bulunmayanları ayırabilir. İstanbul tarihine göre başlayıp henüz bitmemiş etkin egzersiz programları güncel sayılır. Listede son muayene, hasta adı ve son katılım isteğine göre sıralama bulunur.
+
+İlgili uzman bir takibi gerekçeyle kapatıp yeniden açabiliyor. Kapalı takip iki tarafa da geçmişi okuma imkânı veriyor, yeni klinik kaydı kabul etmiyor ve yeniden katılım koduyla kendiliğinden açılmıyor. Dönüşüm geçmişini ve gerekçelerini yalnızca ilgili uzman görebiliyor. Sıradaki ekip dilimi mevcut uzman hesabını davetle yeni bir FTR kliniğine bağlamaktır. Hasta devri ve uzman ayrılığı ayrı işlerdir.

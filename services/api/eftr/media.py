@@ -55,7 +55,7 @@ def media_routes(database, current_user, storage: Path):
         if not allowed and user.role == "patient":
             revisions = db.scalars(select(m.ProgramRevision).join(m.Program, m.ProgramRevision.program_id == m.Program.id).join(m.CareRelationship, m.Program.relationship_id == m.CareRelationship.id).where(
                 m.CareRelationship.patient_id == user.id, m.CareRelationship.clinic_id == row.clinic_id,
-                m.CareRelationship.status == "approved",
+                m.CareRelationship.status.in_(("approved", "closed")),
             )).all()
             allowed = any(item.get("media_id") == media_id for revision in revisions for item in revision.content["items"])
         if not allowed or not (storage / row.storage_key).is_file():

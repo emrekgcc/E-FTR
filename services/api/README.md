@@ -28,6 +28,7 @@ Uzman hesabı genel hasta kaydı üzerinden oluşturulamaz. Aktivasyon daveti ve
 - Klinik sahibi `GET /v1/clinics/{id}/team` ile etkinleşmiş ekip hesaplarını listeler ve `POST /v1/clinics/{id}/team/invitations` ile e-postaya bağlı davet oluşturur. Yeniden oluşturmak önceki kodu geçersiz kılar. Davet aynı e-posta ile, 72 saat içinde ve bir kez kullanılabilir. Davetli, giriş ekranındaki Uzman daveti akışını kullanır. Mevcut hesapla başka ekibe katılma henüz açık değildir.
 - FTR kliniğinin sahibi ve ekip üyesi `POST /v1/clinics/{id}/join-code` ile kendi hasta katılım kodunu oluşturur. Kodun özeti saklanır. Yeni kod önceki kodu değiştirir, mevcut istek ve kayıtları korur.
 - Bir hastanın aynı klinikte tek takip kaydı vardır. Katılım isteği girilen kodun uzmanına düşer. Klinik sahibi dahil diğer uzmanlar o takibin onayına, dosyasına, mesajına ve ölçümlerine erişemez. Kliniğe ait hareket kütüphanesi ve kütüphane medyası ekip tarafından kullanılabilir. Hasta dosyasına yüklenen ekler takip ilişkisine aittir.
+- İlgili uzman `POST /v1/relationships/{id}/status` ile `closed` veya `approved` durumuna geçer. Gerekçe, beklenen durum sürümü ve işlem anahtarı gerekir. Kapalı takip geçmişi okunabilir, kayıt ekleme ve güncelleme engellenir. `GET /v1/relationships/{id}/status-history` durum geçmişini yalnızca ilgili uzmana verir.
 - Ekip üyeliği ve davet ayrı tablolardır. Önceki klinik sahipleri, hasta takipleri ve hasta katılım kodları mevcut kayıtlarından çalışmaya devam eder. Ekipten çıkarma ve hasta devri akışları açık işlerdir.
 
 ## Doğrulama

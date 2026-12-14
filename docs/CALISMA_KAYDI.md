@@ -179,3 +179,9 @@ Doğrulama: 25 API ve 15 Flutter testi geçti. Sıfır değer, önceki özel not
 Türkçe karakterli adları, tanıları ve klinik adlarını birden fazla arama kelimesiyle bulmayı ekledim. Uzman muayenesi olmayan, güncel egzersiz programı bulunmayan veya okunmamış mesajı olan hastaları filtreleyebiliyor. Liste son muayene, hasta adı veya son katılım isteğine göre sıralanabiliyor. Güncel egzersiz sayısına süresi dolmuş, ileri tarihli, kapatılmış ve beslenme programları girmez.
 
 Doğrulama: 26 API ve 18 Flutter testi geçti. İstanbul tarihindeki başlangıç ve bitiş günleri, program türü, Türkçe karakterler ve filtre ile sıralama davranışı kontrol edildi. Dart biçim ve analiz kontrolleri temiz. Windows release derlendi. Ayrı kurulum isteyen ekran yakalama testi atlandı.
+
+## 14 Aralık 2026 - Takip kapatma ve yeniden açma
+
+İlgili uzmana gerekçe yazarak takibi kapatma ve yeniden açma imkânı verdim. Kapalı kayıt ayrı filtrede açılıyor. Hastayla uzman geçmişi okuyabiliyor, yeni kayıt ekleyemiyor. Uzman durum değişikliklerini ve nedenlerini görebiliyor. Hasta klinik kodunu tekrar girerse açık bir takip oluşmuyor. Program tarihleri ve geçmiş kayıtlar korunuyor.
+
+Doğrulama: 27 API ve 19 Flutter testi geçti. Kapatma ve yeniden açma yetkisi, eski isteklerin reddi, geçmiş dosyalara erişim ve kapalıyken yazma yasağı API'de doğrulandı. Flutter testinde hasta geçmişi okuyabildi ve yazma düğmeleri gösterilmedi. Dart biçim ve analiz kontrolleri temiz. Windows release derlendi. Fiziksel cihaz denemesi bu turda yapılmadı.

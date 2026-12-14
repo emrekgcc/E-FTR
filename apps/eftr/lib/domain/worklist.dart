@@ -1,6 +1,13 @@
 import 'models.dart';
 
-enum WorklistFilter { all, unread, withoutAssessment, withoutExercise, pending }
+enum WorklistFilter {
+  all,
+  unread,
+  withoutAssessment,
+  withoutExercise,
+  pending,
+  closed,
+}
 
 enum WorklistSort { recentAssessment, name, newRequest }
 
@@ -24,6 +31,7 @@ bool matchesWorklistFilter(Care care, WorklistFilter filter) =>
         care.specialty == 'physiotherapy' &&
             care.data['current_exercise_count'] == 0,
       WorklistFilter.pending => care.status == 'pending',
+      WorklistFilter.closed => care.closed,
     };
 
 List<Care> findWorklistPatients(

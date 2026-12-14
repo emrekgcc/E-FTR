@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 from . import models as m, records as out, schemas as s
 from .access import care_for_user, clinic_for_expert
 from .assessment_routes import assessment_routes
+from .care_lifecycle import lifecycle_routes
 from .clinic_team import claim_invitation, team_routes
 from .database import Base, create_database
 from .security import authenticate, check_login, digest, new_session, passwords, public_user
@@ -92,6 +93,7 @@ def create_app(database_url=None, data_directory=None):
     app.include_router(nutrition_routes(database, current_user, mutation))
     app.include_router(template_routes(database, current_user, mutation))
     app.include_router(assessment_routes(database, current_user, mutation))
+    app.include_router(lifecycle_routes(database, current_user, mutation))
 
     @app.get("/health")
     def health():
@@ -234,7 +236,7 @@ def create_app(database_url=None, data_directory=None):
 
     @app.get("/v1/relationships/{care_id}")
     def detail(care_id: str, user: User, db: Db):
-        return out.detail(db, care_for_user(db, user, care_id), user)
+        return out.detail(db, care_for_user(db, user, care_id, allow_closed=True), user)
 
     @app.post("/v1/relationships/{care_id}/seen")
     def seen(care_id: str, data: s.SeenInput, user: User, db: Db):
@@ -424,7 +426,7 @@ def create_app(database_url=None, data_directory=None):
         row = db.get(m.Attachment, attachment_id)
         if not row:
             raise HTTPException(404, "Dosya bulunamadı.")
-        care_for_user(db, user, row.relationship_id)
+        care_for_user(db, user, row.relationship_id, allow_closed=True)
         path = storage / row.storage_key
         if not path.is_file():
             raise HTTPException(404, "Dosya bulunamadı.")

@@ -308,6 +308,63 @@ def test_assessment_corrections_preserve_private_history_and_reject_stale_writes
         assert event.actor_id == versions[1]["expert_id"] and event.entity_id == created.json()["id"]
 
 
+def test_care_closure_keeps_history_and_blocks_writes_until_reopened(context):
+    client, _, auth, codes = context
+    care = approved(context)
+    path = f"/v1/relationships/{care}"
+    created = post(client, path + "/programs", program_body(), auth["expert"])
+    assert created.status_code == 201
+    program = created.json()
+    document = client.post(path + "/attachments", files={
+        "file": ("example.pdf", b"%PDF-1.7\nexample", "application/pdf"),
+    }, headers=auth["expert"])
+    assert document.status_code == 201
+    attachment = "/v1/attachments/" + document.json()["id"]
+    message = {"body": "Eski kurmaca mesaj"}
+    assert post(client, path + "/messages", message, auth["patient"]).status_code == 201
+
+    close = {"status": "closed", "reason": "Örnek takip tamamlandı.", "expected_revision": 0}
+    assert post(client, path + "/status", close, auth["patient"]).status_code == 403
+    assert post(client, path + "/status", close, auth["other"]).status_code == 404
+    key = str(uuid4())
+    closed = post(client, path + "/status", close, auth["expert"], key)
+    assert closed.status_code == 200, closed.text
+    assert closed.json()["status_revision"] == 1
+    assert post(client, path + "/status", close, auth["expert"], key).json() == closed.json()
+
+    for role in ("patient", "expert"):
+        archive = client.get(path, headers=auth[role]).json()
+        assert archive["status"] == "closed" and archive["closed_at"]
+        assert archive["programs"][0]["id"] == program["id"]
+        assert archive["messages"][0]["body"] == message["body"]
+        assert archive["current_exercise_count"] == 0
+        assert "height_cm" not in archive
+        assert client.get(attachment, headers=auth[role]).status_code == 200
+    assert "closed_reason" not in client.get(path, headers=auth["patient"]).json()
+    assert client.get(attachment, headers=auth["other"]).status_code == 404
+    assert post(client, path + "/programs", program_body(), auth["expert"]).status_code == 409
+    assert post(client, path + "/messages", message, auth["patient"]).status_code == 409
+    assert client.post(path + "/attachments", files={
+        "file": ("example.pdf", b"%PDF-1.7\nexample", "application/pdf"),
+    }, headers=auth["patient"]).status_code == 409
+    feedback = {
+        "item_id": program["items"][0]["id"], "program_revision": 1, "state": "completed",
+        "scheduled_on": datetime.now(ZoneInfo("Europe/Istanbul")).date().isoformat(),
+    }
+    assert post(client, f"/v1/programs/{program['id']}/completions", feedback, auth["patient"]).status_code == 409
+
+    rejoin = client.post("/v1/relationships/join", json={"code": codes[0]["join_code"]}, headers=auth["patient"])
+    assert rejoin.json()["id"] == care and rejoin.json()["status"] == "closed"
+    reopen = {"status": "approved", "reason": "Örnek takip yeniden gerekli.", "expected_revision": 1}
+    assert post(client, path + "/status", {**reopen, "expected_revision": 0}, auth["expert"]).status_code == 409
+    assert post(client, path + "/status", reopen, auth["expert"]).json()["status_revision"] == 2
+    assert post(client, path + "/messages", {"body": "Yeni kurmaca mesaj"}, auth["patient"]).status_code == 201
+    history = client.get(path + "/status-history", headers=auth["expert"]).json()
+    assert [event["status"] for event in history] == ["approved", "closed"]
+    assert history[-1]["reason"] == close["reason"]
+    assert client.get(path + "/status-history", headers=auth["patient"]).status_code == 403
+
+
 def test_messages_unread_files_and_cross_clinic_access(context):
     client, _, auth, _ = context
     care = approved(context)

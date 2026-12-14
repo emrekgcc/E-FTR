@@ -69,10 +69,14 @@ Tablo ürünün hedef davranışını gösterir. İlk serviste klinik sahibi uzm
 
 İlk yerel sürümde boy genel profilde ve onaylı uzmanlara açık; muayene ölçümleri ilgili klinik ilişkisinde tutulur. Hasta tarafından tarihli kilo girişi henüz uygulanmamıştır. Hastaya açık not/tanı ve ayrı özel uzman notu uygulanmış; özel not hasta yanıtından sunucuda çıkarılmıştır. Bu geçici ürün tercihleri kullanıcı/alan uzmanıyla doğrulanmalıdır.
 
-Programın eski sürümleri ve tamamlanma kaydının sürüm bağı saklanır. Muayene düzeltildiğinde önceki ölçümler ve notlar, düzeltmenin gerekçesi, yazan uzman ve işlem zamanı saklanır. Hastanın yanıtında yalnızca muayenenin güncel paylaşılabilir alanları bulunur. Takip sonlandırma, veri saklama/silme ve klinik içi uzman devri açık işlerdir.
+Programın eski sürümleri ve tamamlanma kaydının sürüm bağı saklanır. Muayene düzeltildiğinde önceki ölçümler ve notlar, düzeltmenin gerekçesi, yazan uzman ve işlem zamanı saklanır. Hastanın yanıtında yalnızca muayenenin güncel paylaşılabilir alanları bulunur. Veri saklama ve silme ile klinik içi uzman devri açık işlerdir.
 
 ## 14 Aralık 2026 - FTR klinik ekibi
 
 Klinik sahibinin yeni uzman hesabı davet etmesi ve ekip listesini görmesi uygulanmıştır. Klinik sahibi de ekip üyesi de kendi hasta katılım kodunu oluşturabilir. Aynı hastanın aynı klinikte tek takip kaydı vardır. İstek, katılım kodunun ait olduğu uzmana gider. Mevcut bir kayıt, başka bir uzmanın koduyla otomatik olarak devredilmez.
 
 Klinik ekip üyeliği, diğer uzmanların hasta kayıtlarına veya onay bekleyen isteklerine erişim vermez. Klinik hareket kütüphanesi ile kütüphane medyası ekipçe kullanılabilir. Hasta belgeleri, özel notlar, ölçümler ve mesajlar ilgili takibe bağlıdır. Uzman ayrılığı, mevcut hesapla ekibe katılım ve hasta devri ayrı ürün kararları ve geliştirme işleridir.
+
+### Kapatılan takip
+
+Kapatmayı ve yeniden açmayı yalnızca atanmış uzman gerekçesiyle yapabilir. Kapalı takibin hasta ve uzmanı, kendi yetkilerine göre mevcut programları, muayeneleri, mesajları ve atamaya bağlı medya ile dosyaları okuyabilir. Yeni kayıt ve güncellemeler sunucuda reddedilir. Genel profilin güncel boyu ve profil fotoğrafı kapalı takipten paylaşılmaz. Gerekçeler ve durum geçmişi ilgili uzmana açıktır. Katılım kodunu tekrar girmek kapalı takibi açmaz. Kapatma veri silme işlemi değildir.

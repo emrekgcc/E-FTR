@@ -88,6 +88,16 @@ class CareRelationship(Base):
     expert_seen_at: Mapped[str] = mapped_column(String(40), default="")
 
 
+class CareStateEvent(Base):
+    __tablename__ = "care_state_events"
+    relationship_id: Mapped[str] = mapped_column(ForeignKey("care_relationships.id"), primary_key=True)
+    revision: Mapped[int] = mapped_column(Integer, primary_key=True)
+    expert_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
+    status: Mapped[str] = mapped_column(String(20))
+    reason: Mapped[str] = mapped_column(Text)
+    changed_at: Mapped[str] = mapped_column(String(40), default=timestamp)
+
+
 class Exercise(Base):
     __tablename__ = "exercises"
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=identifier)

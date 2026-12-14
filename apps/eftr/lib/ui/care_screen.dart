@@ -12,6 +12,7 @@ import 'person_avatar.dart';
 import 'media_viewer.dart';
 import 'feedback_history.dart';
 import 'care_overview.dart';
+import 'care_status_dialogs.dart';
 import 'nutrition_plans.dart';
 import 'exercise_diagram.dart';
 import 'web_link.dart';
@@ -43,7 +44,9 @@ class _CareScreenState extends State<CareScreen> {
   String? metricId, method;
   final message = TextEditingController();
   final retry = RetryIdentity();
+  final statusRetry = RetryIdentity();
   bool sending = false, transferring = false;
+  bool changingStatus = false;
   String? actionError;
   String? _seenMessageId;
   DateTime? _seenAttemptAt;
@@ -52,10 +55,12 @@ class _CareScreenState extends State<CareScreen> {
   @override
   void didUpdateWidget(covariant CareScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (!oldWidget.care.closed && widget.care.closed) message.clear();
     if (tab == 3) markVisibleMessages(widget.care);
   }
 
   void markVisibleMessages(Care care) {
+    if (!care.approved) return;
     final state = context.read<Workspace>();
     final accountId = state.account?.id;
     if (accountId == null) return;
@@ -76,7 +81,7 @@ class _CareScreenState extends State<CareScreen> {
     _seenAttemptAt = DateTime.now();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
-      if (tab != 3) {
+      if (tab != 3 || !widget.care.approved) {
         _seenMessageId = null;
         return;
       }
@@ -105,10 +110,8 @@ class _CareScreenState extends State<CareScreen> {
     if (index == 3) markVisibleMessages(widget.care);
   }
 
-  bool get expert => context.read<Workspace>().account!.isExpert;
-
   Future<void> send() async {
-    if (message.text.trim().isEmpty) return;
+    if (!widget.care.approved || message.text.trim().isEmpty) return;
     setState(() {
       sending = true;
       actionError = null;
@@ -133,6 +136,7 @@ class _CareScreenState extends State<CareScreen> {
   }
 
   Future<void> upload() async {
+    if (!widget.care.approved) return;
     final state = context.read<Workspace>();
     final careId = widget.care.id;
     final accountId = state.account!.id;
@@ -168,6 +172,33 @@ class _CareScreenState extends State<CareScreen> {
     } finally {
       if (mounted) setState(() => transferring = false);
     }
+  }
+
+  Future<void> changeStatus() async {
+    final care = widget.care;
+    final reason = await requestCareStatusReason(context, care.approved);
+    if (reason == null || !mounted || widget.care.status != care.status) return;
+    setState(() {
+      changingStatus = true;
+      actionError = null;
+    });
+    final state = context.read<Workspace>();
+    final body = <String, dynamic>{
+      'status': care.approved ? 'closed' : 'approved',
+      'reason': reason,
+      'expected_revision': care.data['status_revision'] ?? 0,
+    };
+    final ok = await state.write(
+      'POST',
+      '/v1/relationships/${care.id}/status',
+      body,
+      key: statusRetry.key(body),
+    );
+    if (!mounted) return;
+    setState(() {
+      changingStatus = false;
+      if (!ok) actionError = state.error;
+    });
   }
 
   Future<void> download(Json attachment) async {
@@ -269,6 +300,36 @@ class _CareScreenState extends State<CareScreen> {
                     ),
                   ],
                 ),
+                if (care.closed || isExpert) ...[
+                  const SizedBox(height: 12),
+                  Wrap(
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      if (care.closed)
+                        const StatusTag('Kapalı takip · Salt okunur'),
+                      if (isExpert && care.canOpen)
+                        TextButton.icon(
+                          onPressed: changingStatus ? null : changeStatus,
+                          icon: Icon(
+                            care.closed
+                                ? Icons.lock_open
+                                : Icons.archive_outlined,
+                          ),
+                          label: Text(
+                            care.closed ? 'Takibi yeniden aç' : 'Takibi kapat',
+                          ),
+                        ),
+                      if (isExpert &&
+                          (care.data['status_revision'] as int? ?? 0) > 0)
+                        TextButton(
+                          onPressed: () => showCareStatusHistory(context, care),
+                          child: const Text('Durum geçmişi'),
+                        ),
+                    ],
+                  ),
+                ],
               ],
             ),
           ),
@@ -324,15 +385,15 @@ class _CareScreenState extends State<CareScreen> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (care.specialty == 'nutrition')
-          NutritionPlans(care: care, isExpert: isExpert),
+          NutritionPlans(care: care, isExpert: isExpert && care.approved),
         SectionTitle(
           care.specialty == 'nutrition'
               ? 'Günlük takip görevleri'
-              : isExpert
+              : isExpert || care.closed
               ? 'Programlar'
               : 'Bugünün programı',
-          subtitle: isExpert ? null : dayLabel(dateOnly(today)),
-          action: isExpert
+          subtitle: isExpert || care.closed ? null : dayLabel(dateOnly(today)),
+          action: isExpert && care.approved
               ? FilledButton.icon(
                   onPressed: () =>
                       openEditor(context, ProgramEditor(care: care)),
@@ -355,7 +416,7 @@ class _CareScreenState extends State<CareScreen> {
                     program.title,
                     subtitle:
                         '${dayLabel(program.data['starts_on'])}${program.data['ends_on'] == null ? '' : ' — ${dayLabel(program.data['ends_on'])}'} · Sürüm ${program.revision}',
-                    action: isExpert
+                    action: isExpert && care.approved
                         ? TextButton.icon(
                             onPressed: () => openEditor(
                               context,
@@ -476,7 +537,7 @@ class _CareScreenState extends State<CareScreen> {
                     Text(program.data['note']),
                   ],
                   const SizedBox(height: 18),
-                  if (!isExpert && !program.scheduled(today))
+                  if (!isExpert && care.approved && !program.scheduled(today))
                     const Padding(
                       padding: EdgeInsets.only(bottom: 14),
                       child: Text(
@@ -571,7 +632,9 @@ class _CareScreenState extends State<CareScreen> {
                                   style: const TextStyle(color: muted),
                                 ),
                               ),
-                            if (!isExpert && program.scheduled(today)) ...[
+                            if (!isExpert &&
+                                care.approved &&
+                                program.scheduled(today)) ...[
                               const SizedBox(height: 14),
                               Align(
                                 alignment: Alignment.centerLeft,
@@ -689,7 +752,7 @@ class _CareScreenState extends State<CareScreen> {
       children: [
         SectionTitle(
           'Ölçüm ve muayeneler',
-          action: isExpert
+          action: isExpert && care.approved
               ? Wrap(
                   spacing: 8,
                   runSpacing: 8,
@@ -811,14 +874,15 @@ class _CareScreenState extends State<CareScreen> {
                     Wrap(
                       spacing: 8,
                       children: [
-                        TextButton.icon(
-                          onPressed: () => openEditor(
-                            context,
-                            AssessmentEditor(care: care, previous: visit),
+                        if (care.approved)
+                          TextButton.icon(
+                            onPressed: () => openEditor(
+                              context,
+                              AssessmentEditor(care: care, previous: visit),
+                            ),
+                            icon: const Icon(Icons.edit_outlined, size: 18),
+                            label: const Text('Muayeneyi düzelt'),
                           ),
-                          icon: const Icon(Icons.edit_outlined, size: 18),
-                          label: const Text('Muayeneyi düzelt'),
-                        ),
                         if ((visit['revision'] as int? ?? 1) > 1)
                           TextButton.icon(
                             onPressed: () =>
@@ -891,29 +955,31 @@ class _CareScreenState extends State<CareScreen> {
             ),
           );
         }),
-        const Divider(),
-        const SizedBox(height: 12),
-        TextField(
-          controller: message,
-          maxLines: 3,
-          minLines: 1,
-          maxLength: 8000,
-          decoration: const InputDecoration(hintText: 'Mesajınızı yazın…'),
-        ),
-        const SizedBox(height: 12),
-        Align(
-          alignment: Alignment.centerRight,
-          child: FilledButton.icon(
-            onPressed: sending ? null : send,
-            icon: const Icon(Icons.send_outlined, size: 18),
-            label: Text(sending ? 'Gönderiliyor…' : 'Gönder'),
+        if (care.approved) ...[
+          const Divider(),
+          const SizedBox(height: 12),
+          TextField(
+            controller: message,
+            maxLines: 3,
+            minLines: 1,
+            maxLength: 8000,
+            decoration: const InputDecoration(hintText: 'Mesajınızı yazın…'),
           ),
-        ),
-        const SizedBox(height: 12),
-        const Text(
-          'Acil yardım kanalı değildir. Uygulama kapalıyken henüz bildirim gönderilmez.',
-          style: TextStyle(color: muted, fontSize: 12),
-        ),
+          const SizedBox(height: 12),
+          Align(
+            alignment: Alignment.centerRight,
+            child: FilledButton.icon(
+              onPressed: sending ? null : send,
+              icon: const Icon(Icons.send_outlined, size: 18),
+              label: Text(sending ? 'Gönderiliyor…' : 'Gönder'),
+            ),
+          ),
+          const SizedBox(height: 12),
+          const Text(
+            'Acil yardım kanalı değildir. Uygulama kapalıyken henüz bildirim gönderilmez.',
+            style: TextStyle(color: muted, fontSize: 12),
+          ),
+        ],
       ],
     ),
   );
@@ -924,12 +990,16 @@ class _CareScreenState extends State<CareScreen> {
       children: [
         SectionTitle(
           'Takip dosyaları',
-          subtitle: 'PDF, PNG, JPEG, MP4 · En fazla 25 MB',
-          action: FilledButton.icon(
-            onPressed: transferring ? null : upload,
-            icon: const Icon(Icons.upload_file_outlined, size: 18),
-            label: Text(transferring ? 'İşleniyor…' : 'Dosya ekle'),
-          ),
+          subtitle: care.approved
+              ? 'PDF, PNG, JPEG, MP4 · En fazla 25 MB'
+              : null,
+          action: care.approved
+              ? FilledButton.icon(
+                  onPressed: transferring ? null : upload,
+                  icon: const Icon(Icons.upload_file_outlined, size: 18),
+                  label: Text(transferring ? 'İşleniyor…' : 'Dosya ekle'),
+                )
+              : null,
         ),
         const SizedBox(height: 20),
         if (care.attachments.isEmpty)

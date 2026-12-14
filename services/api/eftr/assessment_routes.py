@@ -35,12 +35,12 @@ def assessment_routes(database, current_user, mutation):
 
     def authorized_assessment(db, user, assessment_id, *, lock=False):
         query = select(m.Assessment).where(m.Assessment.id == assessment_id)
-        if lock:
-            query = query.with_for_update()
         row = db.scalar(query)
         if not row:
             raise HTTPException(404, "Muayene bulunamadı.")
-        care = care_for_user(db, user, row.relationship_id, expert_only=True)
+        care = care_for_user(db, user, row.relationship_id, expert_only=True, allow_closed=not lock)
+        if lock:
+            db.refresh(row, with_for_update=True)
         return row, care
 
     @router.post("/relationships/{care_id}/assessments", status_code=201)

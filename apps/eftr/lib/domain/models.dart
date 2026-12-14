@@ -42,6 +42,8 @@ class Care {
   String get avatar => data['avatar'] ?? 'leaf';
   int get unread => data['unread'] ?? 0;
   bool get approved => status == 'approved';
+  bool get closed => status == 'closed';
+  bool get canOpen => approved || closed;
   List<Program> get programs =>
       records(data['programs']).map(Program.fromJson).toList();
   List<Json> get metrics => records(data['metrics']);

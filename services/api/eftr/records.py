@@ -50,8 +50,7 @@ def relationship(db, care, user):
     result.update(clinic_name=clinic.name, specialty=clinic.specialty,
                   patient_name=patient.name, expert_name=expert.name,
                   avatar=patient.avatar, unread=unread)
-    if care.status == "approved":
-        result["height_cm"] = patient.height_cm
+    if care.status in ("approved", "closed"):
         latest = db.scalar(select(m.Assessment).where(
             m.Assessment.relationship_id == care.id,
         ).order_by(m.Assessment.occurred_at.desc()).limit(1))
@@ -66,11 +65,13 @@ def relationship(db, care, user):
             m.Program.relationship_id == care.id, m.Program.active.is_(True),
         )).one()
         result["active_program_count"] = active
-        result["current_exercise_count"] = current
+        result["current_exercise_count"] = current if care.status == "approved" else 0
         result['nutrition_plan_count'] = db.scalar(select(func.count()).select_from(m.NutritionPlan).where(m.NutritionPlan.relationship_id == care.id))
-        for role, person in (("patient", patient), ("expert", expert)):
-            photo = db.get(m.ProfilePhoto, person.id)
-            result[role + "_photo_version"] = photo.updated_at if photo else None
+        if care.status == "approved":
+            result["height_cm"] = patient.height_cm
+            for role, person in (("patient", patient), ("expert", expert)):
+                photo = db.get(m.ProfilePhoto, person.id)
+                result[role + "_photo_version"] = photo.updated_at if photo else None
     return result
 
 
@@ -91,6 +92,15 @@ def detail(db, care, user):
             m.Assessment, correction.assessment_id == m.Assessment.id,
         ).where(m.Assessment.relationship_id == care.id).group_by(correction.assessment_id)).all())
     result = relationship(db, care, user)
+    event = db.scalar(select(m.CareStateEvent).where(
+        m.CareStateEvent.relationship_id == care.id,
+    ).order_by(m.CareStateEvent.revision.desc()).limit(1))
+    if user.role == "expert":
+        result["status_revision"] = event.revision if event else 0
+    if event and care.status == "closed":
+        result["closed_at"] = event.changed_at
+        if user.role == "expert":
+            result["closed_reason"] = event.reason
     result.update(
         programs=programs,
         completions=[completion(row) for row in rows(m.Completion, m.Completion.scheduled_on)],

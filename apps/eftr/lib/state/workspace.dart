@@ -127,7 +127,7 @@ class Workspace extends ChangeNotifier {
       account = Account.fromJson(Map<String, dynamic>.from(results[2]));
       if (selectedId != null && selection == _selection) {
         final current = relationships.where(
-          (care) => care.id == selectedId && care.approved,
+          (care) => care.id == selectedId && care.canOpen,
         );
         if (current.isEmpty) {
           selected = null;
@@ -171,7 +171,7 @@ class Workspace extends ChangeNotifier {
     selected = null;
     error = null;
     _notify();
-    if (care == null || !care.approved) return;
+    if (care == null || !care.canOpen) return;
     busy = true;
     _notify();
     try {

@@ -124,7 +124,7 @@ def nutrition_routes(database, current_user, mutation):
         row = db.get(m.NutritionPlan, plan_id)
         if row is None:
             raise HTTPException(404, 'Öğün planı bulunamadı.')
-        care_for_user(db, user, row.relationship_id)
+        care_for_user(db, user, row.relationship_id, allow_closed=True)
         return [version.content for version in db.scalars(select(m.NutritionRevision).where(m.NutritionRevision.plan_id == plan_id).order_by(m.NutritionRevision.revision.desc())).all()]
 
     return router
