@@ -191,3 +191,9 @@ Doğrulama: 27 API ve 19 Flutter testi geçti. Kapatma ve yeniden açma yetkisi,
 Uzman mevcut hesabında Profil alanından kendisine gönderilmiş klinik davetini kabul edebiliyor. Aynı hesap kişiye yetki verilen klinikleri birlikte görüyor. İkinci üyelik eski klinik yetkisini veya hastalarını değiştirmiyor. Yeni uzman için mevcut aktivasyon akışı da kullanılabiliyor. Hasta hesabı ekip davetiyle yetki kazanamıyor.
 
 Doğrulama: 28 API ve 20 Flutter testi geçti. Yanlış hesapla davet kullanma, aynı isteği ikinci kez gönderme, diğer uzmanın hastasına erişim ve mevcut hastaların korunması denendi. Flutter testinde davet kabulünden sonra mevcut hesap ve klinik listesi doğrulandı. Dart biçim ve analiz kontrolleri temiz. Windows release derlendi. Ayrı kurulum isteyen ekran yakalama testi atlandı.
+
+## 14 Aralık 2026 - Bekleyen uzman davetleri
+
+Klinik sahibine henüz kullanılmamış davetleri gösterdim ve iptal etmeyi ekledim. Listede davet kodu yeniden gösterilmiyor. Kullanılmış ya da yenilenmiş bir davet eski ekrandan iptal edilemiyor. Hasta devrinde yetki ve onay koşullarını geliştirme planına yazdım.
+
+Doğrulama: 29 API ve 21 Flutter testi geçti. Başka kliniğin listeleme ve iptal erişimi, yenilenmiş davetin eski ekrandan korunması, iptal edilen kodun kullanılamaması ve ekran listesinin yenilenmesi doğrulandı. Dart biçim ve analiz kontrolleri temiz. Windows release derlendi. Ayrı kurulum isteyen ekran yakalama testi atlandı.

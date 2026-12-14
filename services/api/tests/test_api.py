@@ -161,6 +161,31 @@ def test_existing_expert_accepts_a_second_clinic_without_taking_patient_records(
     assert client.post(f"/v1/clinics/{clinic_id}/join-code", headers=auth["other"]).status_code == 200
 
 
+def test_owner_revokes_pending_invite_without_exposing_codes_or_revoking_a_replacement(context):
+    client, _, auth, codes = context
+    path = f"/v1/clinics/{codes[0]['clinic_id']}/team/invitations"
+    email = {"email": "invited@example.com"}
+    first = client.post(path, json=email, headers=auth["expert"]).json()
+    latest = client.post(path, json=email, headers=auth["expert"]).json()
+    pending = client.get(path, headers=auth["expert"]).json()
+    assert pending == [{**email, "expires_at": latest["expires_at"]}]
+    assert client.get(path, headers=auth["other"]).status_code == 404
+    assert post(client, path + "/revoke", pending[0], auth["other"]).status_code == 404
+    assert post(client, path + "/revoke", {
+        **email, "expires_at": first["expires_at"],
+    }, auth["expert"]).status_code == 409
+    assert client.get(path, headers=auth["expert"]).json() == pending
+
+    key = str(uuid4())
+    revoked = post(client, path + "/revoke", pending[0], auth["expert"], key)
+    assert revoked.status_code == 200
+    assert post(client, path + "/revoke", pending[0], auth["expert"], key).json() == {"ok": True}
+    assert client.get(path, headers=auth["expert"]).json() == []
+    assert client.post("/v1/auth/activate", json={
+        **email, "invitation": latest["code"], "name": "Örnek Uzman", "password": uuid4().hex,
+    }).status_code == 400
+
+
 def test_exercise_templates_are_clinic_scoped_and_keep_assigned_programs(context):
     client, app, auth, codes = context
     clinic_id, other_clinic = (code["clinic_id"] for code in codes)

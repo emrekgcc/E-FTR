@@ -96,4 +96,13 @@ Hasta listesinde Türkçe arama ve klinik kapsamına bağlı filtreler var. Uzma
 
 İlgili uzman bir takibi gerekçeyle kapatıp yeniden açabiliyor. Kapalı takip iki tarafa da geçmişi okuma imkânı veriyor, yeni klinik kaydı kabul etmiyor ve yeniden katılım koduyla kendiliğinden açılmıyor. Durum geçmişini ve gerekçelerini yalnızca ilgili uzman görebiliyor.
 
-Mevcut uzman hesabı kendi e-postasına bağlı daveti kabul ederek başka bir FTR kliniğine katılabiliyor. Sırada bekleyen davetlerin iptali ve uzman ayrılığı var. Bir uzmanın ilişkili hasta kayıtları varken üyelikten çıkarılabilmesi için önce güvenli hasta devri ve özel not erişimi kuralları tamamlanmalı.
+Mevcut uzman hesabı kendi e-postasına bağlı daveti kabul ederek başka bir FTR kliniğine katılabiliyor. Klinik sahibi bekleyen davetleri listeleyip iptal edebiliyor. Kullanılmış veya yenilenmiş bir davet eski ekrandan iptal edilemiyor.
+
+Sırada hasta devri ve ekipten ayrılma var. Devir başlamadan önce mevcut uzman, hedef uzman ve hasta için ayrı yetki ve onay sınırları kurulacak. Önceki uzmanın özel notları yeni uzmana otomatik açılmayacak. Devam eden takipleri bulunan bir uzmanın ekipten çıkarılması, güvenli devir ya da kayıtların nasıl korunacağı netleşene kadar engellenecek.
+
+Devir için kabul ölçütleri:
+
+1. Yalnızca atanmış uzman, aynı kliniğin etkin uzmanlarından birine devir isteği başlatabilir. İstek beklerken hasta dosyasının mevcut yetkileri korunur.
+2. Hasta hedef uzmanı görüp devri kabul edebilir veya reddedebilir. Hedef uzman da devri üstlenmeyi onaylar. İki onay gelmeden dosya açılmaz.
+3. Başarılı devirde tek takip kaydı ve geçmiş sürümler korunur. Eski uzmanın dosya erişimi kapanır. Yeni uzman, paylaşılan geçmişi görür ve yeni kayıt açabilir. Önceki özel notlar ve bu notları içeren düzeltme geçmişi erişim dışında kalır.
+4. İptal, ret, tekrarlı istek, kapanan takip ve ekipten ayrılmış hedef uzman ayrı ayrı sınanır. Eski mesajların yazarı devirden sonra da doğru gösterilir.

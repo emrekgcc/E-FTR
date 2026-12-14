@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../domain/models.dart';
 import '../state/workspace.dart';
 import 'editors.dart';
+import 'theme.dart';
 
 class ClinicTeamScreen extends StatefulWidget {
   const ClinicTeamScreen({super.key, required this.clinic});
@@ -18,7 +19,9 @@ class ClinicTeamScreen extends StatefulWidget {
 class _ClinicTeamScreenState extends State<ClinicTeamScreen> {
   final _form = GlobalKey<FormState>();
   final _email = TextEditingController();
+  final _revokeRetry = RetryIdentity();
   late Future<List<Json>> _team;
+  late Future<List<Json>> _pending;
   bool _busy = false;
   String? _error;
 
@@ -29,6 +32,7 @@ class _ClinicTeamScreenState extends State<ClinicTeamScreen> {
   void initState() {
     super.initState();
     _team = _isOwner ? _loadTeam() : Future.value([]);
+    _pending = _isOwner ? _loadPending() : Future.value([]);
   }
 
   @override
@@ -40,6 +44,61 @@ class _ClinicTeamScreenState extends State<ClinicTeamScreen> {
   Future<List<Json>> _loadTeam() async => records(
     await context.read<Workspace>().api.request('GET', '$_route/team'),
   );
+
+  Future<List<Json>> _loadPending() async => records(
+    await context.read<Workspace>().api.request(
+      'GET',
+      '$_route/team/invitations',
+    ),
+  );
+
+  Future<void> _revokeInvite(Json invite) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Davet iptal edilsin mi?'),
+        content: Text(
+          '${invite['email']} için gönderilen kod geçersiz olacak.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Vazgeç'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Daveti iptal et'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || confirmed != true) return;
+    final body = <String, dynamic>{
+      'email': invite['email'],
+      'expires_at': invite['expires_at'],
+    };
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await context.read<Workspace>().api.request(
+        'POST',
+        '$_route/team/invitations/revoke',
+        body: body,
+        key: _revokeRetry.key(body),
+      );
+    } catch (error) {
+      if (mounted) setState(() => _error = error.toString());
+    } finally {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _pending = _loadPending();
+        });
+      }
+    }
+  }
 
   Future<void> _showCode(String title, String code, String instruction) =>
       showDialog<void>(
@@ -94,7 +153,10 @@ class _ClinicTeamScreenState extends State<ClinicTeamScreen> {
         body: body,
       );
       if (!mounted) return;
-      if (body != null) _email.clear();
+      if (body != null) {
+        _email.clear();
+        setState(() => _pending = _loadPending());
+      }
       if (ModalRoute.of(context)?.isCurrent == true) {
         await _showCode(title, result['code'] as String, instruction);
       }
@@ -196,7 +258,10 @@ class _ClinicTeamScreenState extends State<ClinicTeamScreen> {
                 child: TextButton.icon(
                   onPressed: _busy
                       ? null
-                      : () => setState(() => _team = _loadTeam()),
+                      : () => setState(() {
+                          _team = _loadTeam();
+                          _pending = _loadPending();
+                        }),
                   icon: const Icon(Icons.refresh),
                   label: const Text('Ekibi yenile'),
                 ),
@@ -235,6 +300,45 @@ class _ClinicTeamScreenState extends State<ClinicTeamScreen> {
                   icon: const Icon(Icons.person_add_alt_1_outlined),
                   label: const Text('Uzman daveti oluştur'),
                 ),
+              ),
+              const Divider(height: 40),
+              Text(
+                'Bekleyen davetler',
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              FutureBuilder<List<Json>>(
+                future: _pending,
+                builder: (context, snapshot) {
+                  if (snapshot.connectionState != ConnectionState.done) {
+                    return const LinearProgressIndicator();
+                  }
+                  if (snapshot.hasError) {
+                    return const Text('Bekleyen davetler yüklenemedi.');
+                  }
+                  final invitations = snapshot.data ?? [];
+                  if (invitations.isEmpty) {
+                    return const Text('Bekleyen uzman daveti yok.');
+                  }
+                  return Column(
+                    children: [
+                      for (final invite in invitations)
+                        ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: Text(invite['email'] as String),
+                          subtitle: Text(
+                            'Son gün: ${dayLabel(invite['expires_at'])}',
+                          ),
+                          trailing: IconButton(
+                            tooltip: 'Daveti iptal et',
+                            onPressed: _busy
+                                ? null
+                                : () => _revokeInvite(invite),
+                            icon: const Icon(Icons.cancel_outlined),
+                          ),
+                        ),
+                    ],
+                  );
+                },
               ),
             ],
             if (_busy) const LinearProgressIndicator(),

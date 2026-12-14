@@ -277,6 +277,59 @@ void main() {
     state.dispose();
   });
 
+  testWidgets('The clinic owner can revoke the currently listed invitation', (
+    tester,
+  ) async {
+    await initializeDateFormatting('tr');
+    const invitation = {
+      'email': 'example-expert@example.com',
+      'expires_at': '2026-12-17T10:00:00+00:00',
+    };
+    var revoked = false;
+    final state = Workspace(
+      Api(
+        client: MockClient((request) async {
+          if (request.url.path.endsWith('/revoke')) {
+            expect(request.method, 'POST');
+            expect(jsonDecode(request.body), invitation);
+            revoked = true;
+          }
+          final response = request.url.path.endsWith('/invitations') && !revoked
+              ? [invitation]
+              : [];
+          return http.Response(jsonEncode(response), 200);
+        }),
+      ),
+    );
+    await tester.pumpWidget(
+      ChangeNotifierProvider.value(
+        value: state,
+        child: const MaterialApp(
+          home: ClinicTeamScreen(
+            clinic: {'id': 'clinic', 'name': 'Örnek Klinik', 'is_owner': true},
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final revoke = find.byTooltip('Daveti iptal et');
+    await tester.scrollUntilVisible(
+      revoke,
+      140,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(revoke);
+    await tester.pumpAndSettle();
+    expect(find.text('Davet iptal edilsin mi?'), findsOneWidget);
+    await tester.tap(find.text('Daveti iptal et'));
+    await tester.pumpAndSettle();
+    expect(revoked, isTrue);
+    expect(find.text(invitation['email']!), findsNothing);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+    state.dispose();
+  });
+
   test('Server errors are readable and remote HTTP is refused', () async {
     final api = Api(
       client: MockClient(

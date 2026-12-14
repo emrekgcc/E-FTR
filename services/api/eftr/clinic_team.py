@@ -41,6 +41,10 @@ class AcceptTeamInvite(s.Input):
     invitation: str = Field(min_length=20, max_length=200)
 
 
+class RevokeTeamInvite(s.TeamInvite):
+    expires_at: str = Field(min_length=1, max_length=40)
+
+
 def team_routes(database, current_user, mutation):
     router = APIRouter(prefix="/v1/clinics")
     Db = Annotated[Session, Depends(database)]
@@ -54,6 +58,34 @@ def team_routes(database, current_user, mutation):
             m.ClinicMember, m.ClinicMember.expert_id == m.User.id,
         ).where(m.ClinicMember.clinic_id == clinic_id).order_by(m.User.name)).all()
         return [{"name": member.name, "email": member.email} for member in members]
+
+    @router.get("/{clinic_id}/team/invitations")
+    def pending_invites(clinic_id: str, user: User, db: Db):
+        team_clinic(db, user, clinic_id, owner_only=True)
+        rows = db.scalars(select(m.ClinicTeamInvitation).where(
+            m.ClinicTeamInvitation.clinic_id == clinic_id,
+            m.ClinicTeamInvitation.expires_at > m.timestamp(),
+        ).order_by(m.ClinicTeamInvitation.expires_at.desc(), m.ClinicTeamInvitation.email))
+        return [{"email": row.email, "expires_at": row.expires_at} for row in rows]
+
+    @router.post("/{clinic_id}/team/invitations/revoke")
+    def revoke(clinic_id: str, data: RevokeTeamInvite, request: Request,
+               user: User, db: Db, idempotency_key: Key = None):
+        team_clinic(db, user, clinic_id, owner_only=True)
+
+        def save():
+            removed = db.execute(delete(m.ClinicTeamInvitation).where(
+                m.ClinicTeamInvitation.clinic_id == clinic_id,
+                m.ClinicTeamInvitation.email == str(data.email).lower(),
+                m.ClinicTeamInvitation.expires_at == data.expires_at,
+                m.ClinicTeamInvitation.expires_at > m.timestamp(),
+            )).rowcount
+            if not removed:
+                raise HTTPException(409, "Davet değişti, kullanıldı veya süresi doldu. Listeyi yenileyin.")
+            db.add(m.AuditEntry(actor_id=user.id, entity_id=clinic_id, action="clinic.team_invite_revoked"))
+            return {"ok": True}
+
+        return mutation(db, user, request, data.model_dump(mode="json"), idempotency_key, save)
 
     @router.post("/{clinic_id}/team/invitations", status_code=201)
     def invite(clinic_id: str, data: s.TeamInvite, user: User, db: Db):
