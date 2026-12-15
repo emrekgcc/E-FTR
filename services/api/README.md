@@ -97,6 +97,12 @@ Profil ekranı `GET /v1/auth/sessions` ile hesabın geçerli oturumlarını gös
 
 Arşiv sınırı 50 MB. Büyük ekler ayrı indirilebilir. İndirme sunucuda yetki kontrolünden geçer ve içerik denetim günlüğüne yazılmaz. Uygulama arşivi kullanıcının seçtiği konuma kaydeder.
 
+## Uygulama açıkken mesaj güncellemeleri
+
+`GET /v1/message-updates` geçerli oturumla çağrılır. İlk yanıt bir değişiklik işareti döndürür. İstemci sonraki istekte bu değeri `cursor` olarak gönderir. Yalnızca kullanıcının görebildiği onaylı takipler yaklaşık saniyede bir yeniden kontrol edilir. Değişiklik varsa istek hemen, yoksa yaklaşık 20 saniye sonra döner. Beklerken veritabanı bağlantısı açık tutulmaz.
+
+İşaret mesaj içeriği taşımaz. İstemci değişiklikte takipleri ve açık konuşmayı mevcut yetkili uç noktalardan yeniler. Oturum iptal edilirse istek 401 döner. Bağlantı döndüğünde istemci son işaretinden devam eder. Arka plan cihaz bildirimi için ayrı bir bildirim altyapısı gerekir.
+
 ## Servis davranışı
 
 - Parolalar Argon2 ile özetlenir. Rastgele oturum anahtarlarının yalnızca SHA-256 özeti veritabanında bulunur. Oturum 12 saattir; çıkış sunucu kaydını siler.

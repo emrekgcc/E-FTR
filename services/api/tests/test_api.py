@@ -1,7 +1,8 @@
+import json
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from io import BytesIO
-import json
+from threading import Event
 from uuid import uuid4
 from zipfile import ZipFile
 from zoneinfo import ZoneInfo
@@ -10,16 +11,27 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 
+from eftr import message_updates as live
 from eftr import models as m
 from eftr.app import create_app
 from eftr.cli import create_clinic
+from eftr.database import create_database
+from eftr.schema import upgrade_schema
 from eftr.security import digest, passwords
 
 
 @pytest.fixture
-def context(tmp_path, monkeypatch):
+def context(tmp_path, monkeypatch, request):
     monkeypatch.setenv("EFTR_DATA_DIR", str(tmp_path))
-    app = create_app(f"sqlite:///{tmp_path / 'test.db'}", tmp_path)
+    url = f"sqlite:///{tmp_path / 'test.db'}"
+    if getattr(request, "param", None) == "postgresql":
+        url = request.getfixturevalue("isolated_postgres")
+        engine, _ = create_database(url)
+        try:
+            upgrade_schema(engine)
+        finally:
+            engine.dispose()
+    app = create_app(url, tmp_path)
     password = uuid4().hex
     with app.state.sessions() as db:
         users = [m.User(email=f"{name}@example.com", name=name, role=role, password_hash=passwords.hash(password)) for name, role in [("expert", "expert"), ("other", "expert"), ("patient", "patient")]]
@@ -55,6 +67,75 @@ def post(client, path, body, headers, key=None):
 
 def program_body():
     return {"title": "Ev programı", "starts_on": (datetime.now(timezone.utc) - timedelta(days=7)).date().isoformat(), "weekdays": list(range(1, 8)), "items": [{"name": "Örnek hareket", "sets": 2, "repetitions": 8}]}
+
+
+@pytest.mark.parametrize("context", ["sqlite", "postgresql"], indirect=True)
+def test_message_wait_rechecks_access_and_wakes_only_for_visible_changes(context, monkeypatch):
+    client, app, auth, codes = context
+    care_id = approved(context)
+    updates = "/v1/message-updates"
+    path = f"/v1/relationships/{care_id}"
+    assert client.get(updates).status_code == 401
+    cursors = {name: client.get(updates, headers=headers).json()["cursor"] for name, headers in auth.items()}
+
+    checked = Event()
+    cursor_for_user = live.message_cursor
+
+    def observe(sessions, authorization):
+        cursor = cursor_for_user(sessions, authorization)
+        if authorization == auth["patient"]["Authorization"]:
+            checked.set()
+        return cursor
+
+    monkeypatch.setattr(live, "message_cursor", observe)
+    monkeypatch.setattr(live, "CHECK_INTERVAL", .02)
+    monkeypatch.setattr(live, "WAIT_SECONDS", 4)
+
+    def wait():
+        return client.get(updates, params={"cursor": cursors["patient"]}, headers=auth["patient"])
+
+    body = {"body": "Kurmaca canlı mesaj"}
+    key = str(uuid4())
+    with ThreadPoolExecutor(max_workers=1) as worker:
+        pending = worker.submit(wait)
+        assert checked.wait(3)
+        sent = post(client, path + "/messages", body, auth["expert"], key)
+        assert sent.status_code == 201
+        result = pending.result(timeout=3)
+        assert result.status_code == 200 and result.json()["cursor"] != cursors["patient"]
+        assert set(result.json()) == {"cursor"}
+        assert result.headers["cache-control"] == "no-store"
+        cursors["patient"] = result.json()["cursor"]
+
+        assert post(client, path + "/messages", body, auth["expert"], key).json()["id"] == sent.json()["id"]
+        assert client.get(updates, headers=auth["patient"]).json()["cursor"] == cursors["patient"]
+        assert client.get(updates, headers=auth["other"]).json()["cursor"] == cursors["other"]
+        assert client.get(path, headers=auth["other"]).status_code == 404
+        rows = client.get("/v1/relationships", headers=auth["patient"]).json()
+        assert rows[0]["unread"] == 1
+
+        with app.state.sessions() as db:
+            target = db.scalar(select(m.User.id).where(m.User.email == "other@example.com"))
+            db.add(m.ClinicMember(clinic_id=codes[0]["clinic_id"], expert_id=target))
+            db.commit()
+        assert client.get(updates, headers=auth["other"]).json()["cursor"] == cursors["other"]
+        transfer = post(client, path + "/transfers", {"target_id": target}, auth["expert"])
+        assert transfer.status_code == 201
+        decision = f"/v1/care-transfers/{transfer.json()['id']}/decision"
+        assert post(client, decision, {"decision": "accept"}, auth["patient"]).status_code == 200
+        assert post(client, decision, {"decision": "accept"}, auth["other"]).status_code == 200
+        assert client.get(updates, headers=auth["other"]).json()["cursor"] != cursors["other"]
+        previous = client.get(updates, headers=auth["expert"]).json()["cursor"]
+        assert post(client, path + "/messages", {"body": "Devirden sonraki kurmaca mesaj"}, auth["other"]).status_code == 201
+        assert client.get(updates, headers=auth["expert"]).json()["cursor"] == previous
+        assert client.get(path, headers=auth["expert"]).status_code == 404
+        cursors["patient"] = client.get(updates, headers=auth["patient"]).json()["cursor"]
+
+        checked.clear()
+        pending = worker.submit(wait)
+        assert checked.wait(3)
+        assert client.post("/v1/auth/logout", headers=auth["patient"]).status_code == 200
+        assert pending.result(timeout=3).status_code == 401
 
 
 def test_followup_export_preserves_scope_and_works_after_closure(context):

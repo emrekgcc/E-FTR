@@ -90,9 +90,6 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(messagesTab);
       await tester.pumpAndSettle();
-      await tester.ensureVisible(find.byTooltip('Takibi yenile'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('Takibi yenile'));
       await waitFor(find.text(message));
       expect(tester.takeException(), isNull);
       await patientApi.request('POST', '/v1/auth/logout');

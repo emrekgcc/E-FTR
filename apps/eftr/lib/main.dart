@@ -18,6 +18,7 @@ Future<void> main([List<String> arguments = const []]) async {
         final api = Api(baseUrl: options.apiUrl);
         return Workspace(
           api,
+          liveMessages: true,
           scenarios: options.scenarios,
           sessionStorage: options.scenarios.isEmpty
               ? DeviceSessionStorage.forEndpoint(api.baseUrl)

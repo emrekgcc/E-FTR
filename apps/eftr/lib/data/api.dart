@@ -105,6 +105,27 @@ class Api {
     }
   }
 
+  Future<String> waitForMessageUpdate(
+    String? cursor,
+    Future<void> abort,
+  ) async {
+    final url = _url(
+      '/v1/message-updates',
+    ).replace(queryParameters: cursor == null ? null : {'cursor': cursor});
+    final request = http.AbortableRequest('GET', url, abortTrigger: abort)
+      ..headers.addAll(_headers)
+      ..followRedirects = false;
+    final response = await _client
+        .send(request)
+        .then(http.Response.fromStream)
+        .timeout(const Duration(seconds: 30));
+    final body = _decode(response);
+    if (body is! Map || body['cursor'] is! String) {
+      throw const ApiFailure('Mesaj güncellemesi alınamadı.');
+    }
+    return body['cursor'] as String;
+  }
+
   Future<Json> upload(
     String careId,
     String filename,

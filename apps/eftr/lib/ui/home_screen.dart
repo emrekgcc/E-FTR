@@ -310,8 +310,12 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                   label: account.isExpert ? 'Programlar' : 'Gelişim',
                 ),
-                const NavigationDestination(
-                  icon: Icon(Icons.chat_bubble_outline),
+                NavigationDestination(
+                  icon: Badge.count(
+                    count: state.unreadMessages,
+                    isLabelVisible: state.unreadMessages > 0,
+                    child: const Icon(Icons.chat_bubble_outline),
+                  ),
                   label: 'Mesajlar',
                 ),
                 const NavigationDestination(
@@ -372,7 +376,12 @@ class _HomeScreenState extends State<HomeScreen> {
             expert ? 'Muayene ve Ölçümler' : 'Gelişim',
             3,
           ),
-          _nav(Icons.chat_bubble_outline, 'Mesajlar', 4),
+          _nav(
+            Icons.chat_bubble_outline,
+            'Mesajlar',
+            4,
+            unread: state.unreadMessages,
+          ),
           if (expert) _nav(Icons.person_add_alt, 'Katılım İstekleri', 5),
           if (!expert)
             Padding(
@@ -458,30 +467,34 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _nav(IconData icon, String title, int index) => Padding(
-    padding: const EdgeInsets.only(bottom: 5),
-    child: Material(
-      color: page == index ? accent : Colors.transparent,
-      borderRadius: BorderRadius.circular(9),
-      child: ListTile(
-        minTileHeight: 46,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
-        selected: page == index,
-        selectedTileColor: Colors.transparent,
-        selectedColor: Colors.white,
-        textColor: muted,
-        iconColor: muted,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 14),
-        minLeadingWidth: 20,
-        leading: Icon(icon, size: 20),
-        title: Text(
-          title,
-          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+  Widget _nav(IconData icon, String title, int index, {int unread = 0}) =>
+      Padding(
+        padding: const EdgeInsets.only(bottom: 5),
+        child: Material(
+          color: page == index ? accent : Colors.transparent,
+          borderRadius: BorderRadius.circular(9),
+          child: ListTile(
+            minTileHeight: 46,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(9),
+            ),
+            selected: page == index,
+            selectedTileColor: Colors.transparent,
+            selectedColor: Colors.white,
+            textColor: muted,
+            iconColor: muted,
+            contentPadding: const EdgeInsets.symmetric(horizontal: 14),
+            minLeadingWidth: 20,
+            leading: Icon(icon, size: 20),
+            title: Text(
+              title,
+              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+            ),
+            trailing: unread > 0 ? StatusTag('$unread', color: accent) : null,
+            onTap: () => _navigate(index),
+          ),
         ),
-        onTap: () => _navigate(index),
-      ),
-    ),
-  );
+      );
 
   Widget _list(Workspace state, bool wide) {
     final expert = state.account!.isExpert;

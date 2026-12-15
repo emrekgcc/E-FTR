@@ -269,3 +269,9 @@ Doğrulama: Geçici PostgreSQL ve SQLite dahil 49 API testi geçti. Aynı sürü
 Üretim modunda PostgreSQL bağlantısı, ayrı veri klasörü, SMTP göndereni ve HTTPS adresi istedim. Uygulama yalnızca yapılandırılan HTTPS sunucu adına yanıt veriyor. Üretim modunda örnek kurulum ve API belgeleri kapalı.
 
 Doğrulama: SQLite ve geçici PostgreSQL dahil 51 API testi geçti. Yanlış sunucu adı, düz HTTP ve güvenilmeyen vekil başlıkları reddedildi. Geçici sertifikaya güvenen istemciyle yerel HTTPS sağlık yanıtını açtım. Son Windows uygulamasında dört kurmaca hesap, hasta–uzman takibi ve özel MP4 oynatımı yeniden geçti. Canlı sunucu, gerçek SMTP teslimi, fiziksel Android/iOS ve klinik kabulü doğrulanmayı bekliyor.
+
+## 15 Aralık 2026 - Canlı mesajlar
+
+Uygulama açıkken yeni mesaj geldiğinde konuşmayı ve okunmamış sayısını kendiliğinden yeniledim. Bağlantı geri geldiğinde istemci son işaretten devam ediyor. Bekleyen istek mesaj içeriği taşımıyor. Her denetimde oturum ve takip erişimini yeniden doğruladım. Çıkışta bekleyen istemci isteği kapatılıyor.
+
+Doğrulama: SQLite ve PostgreSQL ile 53 API testi geçti. İki ayrı oturumda yeni mesaj, tekrarlı gönderim, aynı klinikteki yetkisiz uzman, hasta devri ve oturum iptali sınandı. 30 Flutter testi geçti, ayrı ekran yakalama testi atlandı. Dart biçimi ve analizi temiz. Gerçek Windows uygulamasında ikinci oturumdan gönderilen mesaj manuel yenileme olmadan göründü. Özel MP4 denemesi geçti. Arka plan cihaz bildirimi ve gerçek mobil cihaz testi açık.

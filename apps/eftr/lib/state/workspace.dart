@@ -7,22 +7,33 @@ import '../data/session_storage.dart';
 import '../domain/models.dart';
 
 class Workspace extends ChangeNotifier {
-  Workspace(this.api, {this.scenarios = const [], this.sessionStorage});
+  Workspace(
+    this.api, {
+    this.scenarios = const [],
+    this.sessionStorage,
+    this.liveMessages = false,
+  });
   final Api api;
   final List<DemoScenario> scenarios;
   final SessionStorage? sessionStorage;
+  final bool liveMessages;
   bool get isDemo => scenarios.isNotEmpty;
   bool get canRememberSession => !isDemo && sessionStorage != null;
   Account? account;
   List<Care> relationships = [];
+  int get unreadMessages =>
+      relationships.fold(0, (total, care) => total + care.unread);
   List<Json> clinics = [];
   Care? selected;
   String? error;
   bool busy = false;
   DateTime? refreshedAt;
   Timer? _timer;
+  Completer<void>? _messageWatch;
+  Completer<void>? _messageRequest;
   int _identity = 0;
   int _selection = 0;
+  int _refreshRevision = 0;
   bool _refreshing = false;
   Completer<void>? _refreshFinished;
   bool _disposed = false;
@@ -139,6 +150,58 @@ class Workspace extends ChangeNotifier {
       const Duration(seconds: 12),
       (_) => refresh(silent: true),
     );
+    if (liveMessages) {
+      _stopWatchingMessages();
+      final stop = _messageWatch = Completer<void>();
+      unawaited(_watchMessages(identity, stop));
+    }
+  }
+
+  Future<void> _watchMessages(int identity, Completer<void> stop) async {
+    String? cursor;
+    while (identity == _identity && !stop.isCompleted) {
+      final request = _messageRequest = Completer<void>();
+      try {
+        final next = await api.waitForMessageUpdate(cursor, request.future);
+        if (identity != _identity || stop.isCompleted) return;
+        if (next != cursor) {
+          // Refresh even on the first cursor, covering the gap after initial login.
+          final before = _refreshRevision;
+          await refresh();
+          if (_refreshRevision == before) {
+            throw const ApiFailure('Mesajlar yenilenemedi.');
+          }
+          cursor = next;
+        }
+      } catch (failure) {
+        if (identity != _identity || stop.isCompleted) return;
+        if (failure is ApiFailure) {
+          if (failure.status == 401) {
+            _clear();
+            unawaited(_forgetSavedSession());
+            error = 'Oturum sona erdi. Yeniden giriş yapın.';
+            _notify();
+            return;
+          }
+          if (failure.status == 404 || failure.status == 405) return;
+        }
+        await Future.any<void>([
+          stop.future,
+          Future<void>.delayed(const Duration(seconds: 2)),
+        ]);
+      } finally {
+        if (!request.isCompleted) request.complete();
+        if (identical(_messageRequest, request)) _messageRequest = null;
+      }
+    }
+  }
+
+  void _stopWatchingMessages() {
+    _messageWatch?.complete();
+    _messageWatch = null;
+    final request = _messageRequest;
+    _messageRequest = null;
+    if (request != null && !request.isCompleted) request.complete();
   }
 
   Future<bool> _forgetSavedSession() async {
@@ -186,6 +249,7 @@ class Workspace extends ChangeNotifier {
     ++_identity;
     ++_selection;
     _timer?.cancel();
+    _stopWatchingMessages();
     api.token = null;
     account = null;
     relationships = [];
@@ -252,6 +316,7 @@ class Workspace extends ChangeNotifier {
       }
       if (identity != _identity) return;
       refreshedAt = DateTime.now();
+      _refreshRevision++;
       error = null;
     } on ApiFailure catch (e) {
       if (identity == _identity) {
@@ -335,6 +400,7 @@ class Workspace extends ChangeNotifier {
     _disposed = true;
     ++_identity;
     _timer?.cancel();
+    _stopWatchingMessages();
     api.close();
     super.dispose();
   }

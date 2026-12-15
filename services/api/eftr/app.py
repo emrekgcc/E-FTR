@@ -26,6 +26,7 @@ from .care_transfers import transfer_routes
 from .clinic_membership import lock_member, membership_routes
 from .clinic_team import claim_invitation, team_routes
 from .database import create_database
+from .message_updates import message_update_routes
 from .deployment import production_host
 from .schema import prepare_schema
 from .security import authenticate, check_login, digest, new_session, passwords, public_user
@@ -70,6 +71,7 @@ def create_app(database_url=None, data_directory=None, email_sender=None):
     User = Annotated[m.User, Depends(current_user)]
     app.include_router(account_email_routes(database, sessions, current_user, sender))
     app.include_router(session_routes(database, current_user))
+    app.include_router(message_update_routes(sessions))
     app.include_router(photo_routes(database, current_user, storage))
     app.include_router(media_routes(database, current_user, storage))
     app.include_router(export_routes(database, current_user, storage))
