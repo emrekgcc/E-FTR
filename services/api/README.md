@@ -115,6 +115,15 @@ Arşiv sınırı 50 MB. Büyük ekler ayrı indirilebilir. İndirme sunucuda yet
 
 ## Üretimden önce
 
+Yerel geliştirme varsayılan olarak `EFTR_MODE=local` ile çalışır. Üretim kurulumu için `EFTR_MODE=production`, ayrı bir PostgreSQL bağlantısı, `EFTR_DATA_DIR`, hesap e-postası ayarları ve kök HTTPS adresi olarak `EFTR_PUBLIC_URL` gerekir. Üretim modu örnek veri kurulumunu ve etkileşimli API belgelerini kapatır. Servis yalnızca yapılandırılan sunucu adı ve HTTPS şemasıyla gelen istekleri işler.
+
+TLS'yi aynı makinedeki bir ters vekil sunucuda sonlandırıyorsanız Uvicorn'u yerel adrese bağlayın. Vekil sunucunun `Host` ve `X-Forwarded-Proto` değerlerini ayarlamasını ve `X-Forwarded-For` değerini gördüğü istemci adresiyle yeniden yazmasını sağlayın. Uvicorn portunu dışarı açmayın. Örnekte güvenilen vekil yalnızca yerel IPv4 adresidir. [Uvicorn dağıtım belgeleri](https://uvicorn.dev/deployment/#proxies-and-forwarded-headers)
+
+```sh
+python -m eftr.cli migrate
+python -m uvicorn eftr.app:create_app --factory --host 127.0.0.1 --port 8765 --proxy-headers --forwarded-allow-ips 127.0.0.1 --no-access-log
+```
+
 Üretimden önce SMTP teslimi, fiziksel cihazlarda güvenli kalıcı oturum testi, HTTPS alan adı, güvenli yedek saklama ve geri yükleme provası, veri saklama ve silme politikası, mevzuat ve açık rıza incelemesi, dosya taraması, kapasite çalışması, izleme ve bağımsız güvenlik incelemesi tamamlanmalıdır. PostgreSQL şema komutu üretim kurulumu sırasında seçilen ortamda ayrıca denenmelidir. API şu anda erişilebilir kayıtları tek yanıtta getirir. Büyük hasta geçmişi için sayfalama gereklidir.
 
 Okuma konumu `POST /v1/relationships/{id}/seen` isteğindeki `message_id` ile ilerletilir. Kimlik aynı takipteki yüklenmiş bir mesajı göstermelidir. Yeni mesajlar otomatik olarak araya katılmaz; daha eski bir mesajla yapılan istek konumu geriye almaz.

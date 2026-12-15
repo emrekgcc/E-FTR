@@ -9,6 +9,7 @@ from sqlalchemy import select
 
 from . import models as m
 from .database import create_database
+from .deployment import production_mode, require_postgres
 from .schema import prepare_schema, upgrade_schema
 from .security import digest, expires, passwords
 
@@ -96,6 +97,10 @@ def main():
     clinic.add_argument("--email", required=True)
     clinic.add_argument("--output", required=True)
     args = parser.parse_args()
+    if production_mode():
+        if args.command in ("seed-demo", "seed-scenarios"):
+            raise SystemExit("Üretim modunda örnek veri kurulumu kapalı.")
+        require_postgres()
     if args.command in ("backup", "restore"):
         from .backup import BackupError, backup_database, restore_database
 

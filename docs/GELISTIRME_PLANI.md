@@ -121,4 +121,6 @@ Hasta ve atanmış fizyoterapist, açık veya kapalı FTR takibinin paylaşılab
 
 Tek uzmanlı ve ekipli kurmaca klinikler API'de hasta kabulünden kapalı takip arşivine kadar aynı sürümle sınandı. Ekipli akışta iki onaylı hasta devri de denendi. Windows örnek akışları çalıştı ve Android debug APK derlendi.
 
+API'nin üretim modu PostgreSQL, açık veri klasörü, e-posta göndereni ve HTTPS adresi bekliyor. Üretimde örnek veri yüklenemiyor. Güvenilen vekilin HTTPS bilgisiyle çalışan istekleri ve yanlış sunucu adının reddedildiğini otomatik testlerle sınadım. Ayrıca geçici sertifikayla gerçek yerel HTTPS açılışını denedim.
+
 FTR pilotuna geçiş için ayrı bir HTTPS ortamında kurmaca kayıtlarla tekrar kabul yapılır. Gerçek göndericiyle SMTP, üretim yedeğinin şifreli saklanması ve geri yüklenmesi, saklama ve silme kuralları, bağımsız güvenlik incelemesi ve fiziksel Android/iOS cihaz senaryoları açık.

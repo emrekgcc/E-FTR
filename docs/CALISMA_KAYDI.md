@@ -263,3 +263,9 @@ Doğrulama: 28 Flutter testi geçti, ayrı ekran yakalama testi atlandı. Dart b
 Açık ve kapalı FTR takiplerinde hasta ile atanmış fizyoterapiste paylaşılabilir kayıtları ZIP olarak kaydetme seçeneği verdim. Ekler isteğe bağlı. Özel muayene notları, düzeltme geçmişi ve kapatma gerekçeleri arşive girmez. Başka uzman arşivi alamaz. Arşiv isteğinin kullanıcı ve takip kimliğini denetime ekledim.
 
 Doğrulama: Geçici PostgreSQL ve SQLite dahil 49 API testi geçti. Aynı sürümde tek uzmanlı ve ekipli örnek klinikler için hasta kabulü, şablondan program atama, sıfır ağrı geri bildirimi, kapanış ve arşiv akışı sınandı. Ekipli senaryoda devrin iki onayı, öncesinde yeni uzmanın ve sonrasında eski uzmanın erişiminin engellenmesi de denendi. 29 Flutter testi geçti, ayrı ekran yakalama testi atlandı. Dart biçimi ve analizi temiz. Windows release ve Android debug APK derlendi. Önceki güvenli giriş sürümünün GitHub API ve Windows işleri geçti. Gerçek HTTPS/SMTP ortamı, üretim yedeği provası, fiziksel telefon deneyleri ve klinik kabulü açık.
+
+## 15 Aralık 2026 - Üretim başlangıç kontrolleri
+
+Üretim modunda PostgreSQL bağlantısı, ayrı veri klasörü, SMTP göndereni ve HTTPS adresi istedim. Uygulama yalnızca yapılandırılan HTTPS sunucu adına yanıt veriyor. Üretim modunda örnek kurulum ve API belgeleri kapalı.
+
+Doğrulama: SQLite ve geçici PostgreSQL dahil 51 API testi geçti. Yanlış sunucu adı, düz HTTP ve güvenilmeyen vekil başlıkları reddedildi. Geçici sertifikaya güvenen istemciyle yerel HTTPS sağlık yanıtını açtım. Son Windows uygulamasında dört kurmaca hesap, hasta–uzman takibi ve özel MP4 oynatımı yeniden geçti. Canlı sunucu, gerçek SMTP teslimi, fiziksel Android/iOS ve klinik kabulü doğrulanmayı bekliyor.

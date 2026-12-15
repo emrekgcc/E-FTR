@@ -10,6 +10,7 @@ from zoneinfo import ZoneInfo
 from fastapi import Depends, FastAPI, Header, HTTPException, Request, UploadFile
 from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from sqlalchemy import delete, select, update
 from sqlalchemy.exc import IntegrityError
@@ -25,6 +26,7 @@ from .care_transfers import transfer_routes
 from .clinic_membership import lock_member, membership_routes
 from .clinic_team import claim_invitation, team_routes
 from .database import create_database
+from .deployment import production_host
 from .schema import prepare_schema
 from .security import authenticate, check_login, digest, new_session, passwords, public_user
 from .session_routes import session_routes
@@ -38,8 +40,13 @@ from .exercise_templates import template_routes
 
 
 def create_app(database_url=None, data_directory=None, email_sender=None):
-    app = FastAPI(title="E-FTR ortak servis", version="0.3.0")
+    sender = email_sender if email_sender is not None else configured_sender()
+    public_host = production_host(database_url, data_directory, sender)
+    documentation = {"openapi_url": None} if public_host else {}
+    app = FastAPI(title="E-FTR ortak servis", version="0.3.0", **documentation)
     app.add_middleware(RequestSizeLimit)
+    if public_host:
+        app.add_middleware(TrustedHostMiddleware, allowed_hosts=[public_host], www_redirect=False)
     engine, sessions = create_database(database_url)
     try:
         prepare_schema(engine)
@@ -61,7 +68,6 @@ def create_app(database_url=None, data_directory=None, email_sender=None):
         return authenticate(db, authorization)
 
     User = Annotated[m.User, Depends(current_user)]
-    sender = email_sender if email_sender is not None else configured_sender()
     app.include_router(account_email_routes(database, sessions, current_user, sender))
     app.include_router(session_routes(database, current_user))
     app.include_router(photo_routes(database, current_user, storage))
@@ -70,7 +76,10 @@ def create_app(database_url=None, data_directory=None, email_sender=None):
 
     @app.middleware("http")
     async def private_responses(request, call_next):
-        response = await call_next(request)
+        if public_host and request.url.scheme != "https":
+            response = JSONResponse({"detail": "HTTPS bağlantısı gerekli."}, status_code=400)
+        else:
+            response = await call_next(request)
         response.headers["Cache-Control"] = "no-store"
         response.headers["X-Content-Type-Options"] = "nosniff"
         return response
