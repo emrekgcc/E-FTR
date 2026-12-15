@@ -36,7 +36,7 @@ Uygulamayı Flutter ve Dart ile geliştirdim. Mobil ve masaüstü uygulamaların
 - Mesajlaşmayı, okunmamış mesaj sayısını ve yetkiye göre dosya paylaşımını ekledim. Profilde simge seçme veya fotoğraf yükleme seçeneğini de koydum.
 - Uzman hasta listesine Türkçe arama, muayenesi ya da güncel egzersiz programı olmayanları bulma ve hasta adı, son muayene veya son katılım isteğine göre sıralama ekledim.
 
-Uygulama açıkken verileri 12 saniyede bir yenilettim; elle yenileme düğmesi de var. Çevrimdışı kayıt ve uygulama kapalıyken bildirim gönderme kısmını henüz yapmadım. Tanı koyan veya tedavi öneren bir sistem kurmadım. Programı uzman hazırlıyor; örnek kurulumdaki içerikler tedavi önerisi değil.
+Uygulama açıkken yeni mesajı ve okunmamış sayısını kendiliğinden güncelliyorum. Diğer çalışma alanı değişikliklerini düzenli olarak yeniliyorum. Çevrimdışı kayıt ve uygulama kapalıyken cihaz bildirimi açık işler. Egzersiz programını fizyoterapist hazırlıyor.
 
 ## Bu bilgisayarda açma
 
@@ -69,6 +69,18 @@ flutter build windows --release
 Kurulum komutunu sadece boş veritabanında çalışacak şekilde yazdım; mevcut kayıtların üzerine yazmıyor. Kurulumdan sonra kökteki başlatıcı kullanılabilir. Servisi ayrı açma ve uzman daveti oluşturma komutlarını [API kurulumuna](services/api/README.md) ekledim.
 
 Farklı sunucu için `flutter run -d windows --dart-define=API_BASE_URL=https://sunucu-adresi` kullanılabilir. Mobil cihazlar aynı HTTPS servisine bağlanmalıdır; bu depoda uzaktaki bir sağlık sunucusu yayımlanmış değildir. Android emülatöründe yerel geliştirme için `http://10.0.2.2:8765` kullanılabilir. Düz HTTP yalnızca yerel adreslerde kabul edilir; Android debug yapılandırması bu adresleri kapsar. Release hedefinde HTTPS kullanılmalıdır.
+
+## FTR klinik sürümü
+
+Tek uzmanlı ve ekipli klinikler aynı uygulamayı kullanır. İlk klinik sahibine servis üzerinden uzman daveti oluşturuyorum. Klinik sahibi Profil ekranından diğer fizyoterapistleri davet edebilir. Fizyoterapist kendi katılım kodunu paylaşır, hastanın isteği ilgili uzmana gider. Bir hasta aynı hesabıyla başka kliniğe de katılabilir. Her klinikteki takip ayrı saklanır.
+
+Klinik paketi için `apps/eftr` altında aşağıdaki komutta örnek adresi üretim servisinin kök HTTPS adresiyle değiştirin. Windows, Android ve iOS derlemelerine aynı iki ayarı verin.
+
+```powershell
+flutter build windows --release --dart-define=FTR_CLINIC_RELEASE=true --dart-define=API_BASE_URL=https://ftr.example.com
+```
+
+Klinik paketinde örnek hesap seçimini ve beslenme menülerini kapattım. Sunucunun üretim modunda FTR klinikleri açılıyor. Klinik oluşturma adımları ve servis ayarları [API kurulumunda](services/api/README.md).
 
 ## Kontroller
 

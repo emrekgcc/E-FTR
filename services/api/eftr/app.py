@@ -17,7 +17,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from . import models as m, records as out, schemas as s
-from .access import care_for_user, clinic_for_expert, expert_clinic_ids, is_clinic_expert
+from .access import care_for_user, clinic_available, clinic_for_expert, expert_clinic_ids, is_clinic_expert
 from .account_email import account_email_routes, configured_sender
 from .assessment_routes import assessment_routes
 from .care_export import export_routes
@@ -49,6 +49,7 @@ def create_app(database_url=None, data_directory=None, email_sender=None):
     if public_host:
         app.add_middleware(TrustedHostMiddleware, allowed_hosts=[public_host], www_redirect=False)
     engine, sessions = create_database(database_url)
+    sessions.configure(info={"ftr_only": bool(public_host)})
     try:
         prepare_schema(engine)
     except Exception:
@@ -71,7 +72,7 @@ def create_app(database_url=None, data_directory=None, email_sender=None):
     User = Annotated[m.User, Depends(current_user)]
     app.include_router(account_email_routes(database, sessions, current_user, sender))
     app.include_router(session_routes(database, current_user))
-    app.include_router(message_update_routes(sessions))
+    app.include_router(message_update_routes(sessions, ftr_only=bool(public_host)))
     app.include_router(photo_routes(database, current_user, storage))
     app.include_router(media_routes(database, current_user, storage))
     app.include_router(export_routes(database, current_user, storage))
@@ -124,7 +125,8 @@ def create_app(database_url=None, data_directory=None, email_sender=None):
         return result
 
     Key = Annotated[str | None, Header(alias="Idempotency-Key")]
-    app.include_router(nutrition_routes(database, current_user, mutation))
+    if not public_host:
+        app.include_router(nutrition_routes(database, current_user, mutation))
     app.include_router(template_routes(database, current_user, mutation))
     app.include_router(assessment_routes(database, current_user, mutation))
     app.include_router(lifecycle_routes(database, current_user, mutation))
@@ -167,6 +169,8 @@ def create_app(database_url=None, data_directory=None, email_sender=None):
             clinic_id = owner_invitation.clinic_id
         else:
             clinic_id = claim_invitation(db, email, token_hash)
+        if not clinic_available(db, db.get(m.Clinic, clinic_id)):
+            raise HTTPException(400, "Davet geçersiz veya süresi dolmuş.")
         if db.scalar(select(m.User.id).where(m.User.email == email)):
             raise HTTPException(409, "Bu e-postayla hesap zaten var. Uzman hesabınız varsa giriş yapıp Profil’den klinik davetini kabul edin.")
         user = m.User(email=email, name=data.name, password_hash=passwords.hash(data.password), role="expert")
@@ -216,9 +220,10 @@ def create_app(database_url=None, data_directory=None, email_sender=None):
     def clinics(user: User, db: Db):
         if user.role != "expert":
             return []
-        rows = db.scalars(select(m.Clinic).where(
-            m.Clinic.id.in_(expert_clinic_ids(user.id)),
-        ).order_by(m.Clinic.name)).all()
+        query = select(m.Clinic).where(m.Clinic.id.in_(expert_clinic_ids(user.id)))
+        if public_host:
+            query = query.where(m.Clinic.specialty == "physiotherapy")
+        rows = db.scalars(query.order_by(m.Clinic.name)).all()
         return [{**out.fields(row, "id name specialty"), "is_owner": row.owner_id == user.id} for row in rows]
 
     @app.get("/v1/relationships")
@@ -226,6 +231,8 @@ def create_app(database_url=None, data_directory=None, email_sender=None):
         care = m.CareRelationship
         predicate = ((care.expert_id == user.id) & care.clinic_id.in_(expert_clinic_ids(user.id))
                      if user.role == "expert" else care.patient_id == user.id)
+        if public_host:
+            predicate &= care.clinic_id.in_(select(m.Clinic.id).where(m.Clinic.specialty == "physiotherapy"))
         rows = db.scalars(select(m.CareRelationship).where(predicate).order_by(m.CareRelationship.requested_at.desc())).all()
         return [out.relationship(db, row, user) for row in rows]
 
@@ -243,7 +250,7 @@ def create_app(database_url=None, data_directory=None, email_sender=None):
         else:
             clinic = db.scalar(select(m.Clinic).where(m.Clinic.invite_hash == code_hash))
             clinic_id, expert_id = (clinic.id, clinic.owner_id) if clinic else (None, None)
-        if not expert_id:
+        if not expert_id or not clinic_available(db, db.get(m.Clinic, clinic_id)):
             raise HTTPException(400, "Katılım kodu geçersiz.")
         care = db.scalar(select(m.CareRelationship).where(m.CareRelationship.patient_id == user.id, m.CareRelationship.clinic_id == clinic_id))
         if care:

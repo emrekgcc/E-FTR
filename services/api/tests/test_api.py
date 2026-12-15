@@ -81,8 +81,8 @@ def test_message_wait_rechecks_access_and_wakes_only_for_visible_changes(context
     checked = Event()
     cursor_for_user = live.message_cursor
 
-    def observe(sessions, authorization):
-        cursor = cursor_for_user(sessions, authorization)
+    def observe(sessions, authorization, ftr_only):
+        cursor = cursor_for_user(sessions, authorization, ftr_only)
         if authorization == auth["patient"]["Authorization"]:
             checked.set()
         return cursor

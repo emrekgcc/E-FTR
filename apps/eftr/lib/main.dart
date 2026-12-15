@@ -11,7 +11,18 @@ import 'ui/theme.dart';
 
 Future<void> main([List<String> arguments = const []]) async {
   WidgetsFlutterBinding.ensureInitialized();
-  final options = await LocalOptions.read(arguments);
+  final LocalOptions options;
+  try {
+    options = await LocalOptions.read(arguments);
+  } on FormatException catch (error) {
+    runApp(
+      MaterialApp(
+        theme: appTheme(),
+        home: Scaffold(body: Center(child: Text(error.message))),
+      ),
+    );
+    return;
+  }
   runApp(
     ChangeNotifierProvider(
       create: (_) {
@@ -19,6 +30,7 @@ Future<void> main([List<String> arguments = const []]) async {
         return Workspace(
           api,
           liveMessages: true,
+          ftrOnly: options.clinicRelease,
           scenarios: options.scenarios,
           sessionStorage: options.scenarios.isEmpty
               ? DeviceSessionStorage.forEndpoint(api.baseUrl)

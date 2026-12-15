@@ -112,7 +112,7 @@ def transfer_routes(database, current_user, mutation):
         result = []
         for row, care in items:
             clinic = db.get(m.Clinic, care.clinic_id)
-            if user.role == "expert" and not is_clinic_expert(db, user, clinic):
+            if clinic.specialty != "physiotherapy" or (user.role == "expert" and not is_clinic_expert(db, user, clinic)):
                 continue
             result.append({
                 "id": row.id,
@@ -135,7 +135,8 @@ def transfer_routes(database, current_user, mutation):
                user: User, db: Db, idempotency_key: Key = None):
         row = db.get(m.CareTransfer, transfer_id)
         care = db.get(m.CareRelationship, row.relationship_id) if row else None
-        if not care or user.id not in (care.patient_id, row.source_id, row.target_id):
+        if (not care or user.id not in (care.patient_id, row.source_id, row.target_id)
+                or db.get(m.Clinic, care.clinic_id).specialty != "physiotherapy"):
             raise HTTPException(404, "Devir isteği bulunamadı.")
         if user.id == row.target_id and not row.patient_accepted_at:
             raise HTTPException(404, "Devir isteği bulunamadı.")

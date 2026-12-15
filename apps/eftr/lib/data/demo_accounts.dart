@@ -22,11 +22,35 @@ class DemoScenario {
 }
 
 class LocalOptions {
-  const LocalOptions({this.apiUrl, this.scenarios = const []});
+  const LocalOptions({
+    this.apiUrl,
+    this.scenarios = const [],
+    this.clinicRelease = false,
+  });
   final String? apiUrl;
   final List<DemoScenario> scenarios;
+  final bool clinicRelease;
 
-  static Future<LocalOptions> read(List<String> arguments) async {
+  static Future<LocalOptions> read(
+    List<String> arguments, {
+    bool clinicRelease = const bool.fromEnvironment('FTR_CLINIC_RELEASE'),
+    String configuredApiUrl = const String.fromEnvironment('API_BASE_URL'),
+  }) async {
+    final endpoint = Uri.tryParse(configuredApiUrl.trim());
+    if (clinicRelease || endpoint?.scheme == 'https') {
+      if (endpoint == null ||
+          endpoint.scheme != 'https' ||
+          endpoint.host.isEmpty ||
+          endpoint.userInfo.isNotEmpty ||
+          endpoint.hasQuery ||
+          endpoint.hasFragment ||
+          !['', '/'].contains(endpoint.path)) {
+        throw const FormatException(
+          'FTR klinik sürümü için HTTPS sunucu adresi gerekli.',
+        );
+      }
+      return LocalOptions(apiUrl: endpoint.origin, clinicRelease: true);
+    }
     String? manifest, apiUrl;
     for (final argument in arguments) {
       if (argument.startsWith('--local-api-port=')) {

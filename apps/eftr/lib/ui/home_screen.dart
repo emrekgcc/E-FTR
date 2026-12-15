@@ -203,10 +203,11 @@ class _HomeScreenState extends State<HomeScreen> {
                                 value: 2,
                                 child: Text('Egzersizler'),
                               ),
-                              const PopupMenuItem(
-                                value: 7,
-                                child: Text('Öğünler'),
-                              ),
+                              if (!state.ftrOnly)
+                                const PopupMenuItem(
+                                  value: 7,
+                                  child: Text('Öğünler'),
+                                ),
                               const PopupMenuItem(
                                 value: 3,
                                 child: Text('Gelişim'),
@@ -328,6 +329,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _navigate(int value) {
+    if (value == 7 && context.read<Workspace>().ftrOnly) return;
     setState(() {
       page = value;
       filter = WorklistFilter.all;
@@ -366,11 +368,12 @@ class _HomeScreenState extends State<HomeScreen> {
             expert ? 'Egzersiz Atama' : 'Egzersizler',
             2,
           ),
-          _nav(
-            Icons.restaurant_outlined,
-            expert ? 'Öğün Planları' : 'Öğünlerim',
-            7,
-          ),
+          if (!state.ftrOnly)
+            _nav(
+              Icons.restaurant_outlined,
+              expert ? 'Öğün Planları' : 'Öğünlerim',
+              7,
+            ),
           _nav(
             Icons.insights_outlined,
             expert ? 'Muayene ve Ölçümler' : 'Gelişim',

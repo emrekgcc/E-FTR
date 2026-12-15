@@ -119,7 +119,8 @@ class _AuthScreenState extends State<AuthScreen> {
                         for (final entry in [
                           (Icons.fitness_center, 'Egzersiz programları'),
                           (Icons.insights_outlined, 'Muayene ve ölçümler'),
-                          (Icons.restaurant_outlined, 'Beslenme planları'),
+                          if (!state.ftrOnly)
+                            (Icons.restaurant_outlined, 'Beslenme planları'),
                         ])
                           Padding(
                             padding: const EdgeInsets.symmetric(vertical: 14),

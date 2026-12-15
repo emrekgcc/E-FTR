@@ -15,7 +15,7 @@ WAIT_SECONDS = 20
 CHECK_INTERVAL = 1
 
 
-def message_cursor(sessions, authorization):
+def message_cursor(sessions, authorization, ftr_only):
     with sessions() as db:
         user = authenticate(db, authorization)
         care = m.CareRelationship
@@ -23,6 +23,8 @@ def message_cursor(sessions, authorization):
             (care.expert_id == user.id) & care.clinic_id.in_(expert_clinic_ids(user.id))
             if user.role == "expert" else care.patient_id == user.id
         )
+        if ftr_only:
+            scope &= care.clinic_id.in_(select(m.Clinic.id).where(m.Clinic.specialty == "physiotherapy"))
         rows = db.execute(select(care.id, care.expert_id, func.count(m.Message.id)).outerjoin(
             m.Message, m.Message.relationship_id == care.id,
         ).where(
@@ -32,7 +34,7 @@ def message_cursor(sessions, authorization):
         return digest(json.dumps([user.id, [tuple(row) for row in rows]], separators=(",", ":")))
 
 
-def message_update_routes(sessions):
+def message_update_routes(sessions, *, ftr_only=False):
     router = APIRouter(prefix="/v1")
 
     @router.get("/message-updates")
@@ -45,7 +47,7 @@ def message_update_routes(sessions):
         while True:
             if await request.is_disconnected():
                 return Response(status_code=204)
-            current = await run_in_threadpool(message_cursor, sessions, authorization)
+            current = await run_in_threadpool(message_cursor, sessions, authorization, ftr_only)
             if current != cursor or monotonic() >= deadline:
                 return {"cursor": current}
             # Each check uses a fresh session. A waiting client holds no database connection.

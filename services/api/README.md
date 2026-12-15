@@ -123,6 +123,8 @@ Arşiv sınırı 50 MB. Büyük ekler ayrı indirilebilir. İndirme sunucuda yet
 
 Yerel geliştirme varsayılan olarak `EFTR_MODE=local` ile çalışır. Üretim kurulumu için `EFTR_MODE=production`, ayrı bir PostgreSQL bağlantısı, `EFTR_DATA_DIR`, hesap e-postası ayarları ve kök HTTPS adresi olarak `EFTR_PUBLIC_URL` gerekir. Üretim modu örnek veri kurulumunu ve etkileşimli API belgelerini kapatır. Servis yalnızca yapılandırılan sunucu adı ve HTTPS şemasıyla gelen istekleri işler.
 
+Üretim servisi FTR kliniklerini listeler ve FTR katılım kodlarını kabul eder. İlk uzman davetini `create-clinic --specialty physiotherapy` komutuyla oluşturun. Üretimde beslenme rotaları, eski beslenme kliniklerine ait davetler ve doğrudan takip erişimi kapalıdır. Veritabanı geçişi önceki kayıtları korur.
+
 TLS'yi aynı makinedeki bir ters vekil sunucuda sonlandırıyorsanız Uvicorn'u yerel adrese bağlayın. Vekil sunucunun `Host` ve `X-Forwarded-Proto` değerlerini ayarlamasını ve `X-Forwarded-For` değerini gördüğü istemci adresiyle yeniden yazmasını sağlayın. Uvicorn portunu dışarı açmayın. Örnekte güvenilen vekil yalnızca yerel IPv4 adresidir. [Uvicorn dağıtım belgeleri](https://uvicorn.dev/deployment/#proxies-and-forwarded-headers)
 
 ```sh

@@ -12,11 +12,13 @@ class Workspace extends ChangeNotifier {
     this.scenarios = const [],
     this.sessionStorage,
     this.liveMessages = false,
+    this.ftrOnly = false,
   });
   final Api api;
   final List<DemoScenario> scenarios;
   final SessionStorage? sessionStorage;
   final bool liveMessages;
+  final bool ftrOnly;
   bool get isDemo => scenarios.isNotEmpty;
   bool get canRememberSession => !isDemo && sessionStorage != null;
   Account? account;
@@ -281,8 +283,13 @@ class Workspace extends ChangeNotifier {
         api.request('GET', '/v1/auth/me'),
       ]);
       if (identity != _identity) return;
-      relationships = records(results[0]).map(Care.fromJson).toList();
-      clinics = records(results[1]);
+      relationships = records(results[0])
+          .map(Care.fromJson)
+          .where((care) => !ftrOnly || care.specialty == 'physiotherapy')
+          .toList();
+      clinics = records(results[1])
+          .where((clinic) => !ftrOnly || clinic['specialty'] == 'physiotherapy')
+          .toList();
       account = Account.fromJson(Map<String, dynamic>.from(results[2]));
       if (selectedId != null && selection == _selection) {
         final current = relationships.where(
@@ -345,7 +352,11 @@ class Workspace extends ChangeNotifier {
     selected = null;
     error = null;
     _notify();
-    if (care == null || !care.canOpen) return;
+    if (care == null ||
+        !care.canOpen ||
+        (ftrOnly && care.specialty != 'physiotherapy')) {
+      return;
+    }
     busy = true;
     _notify();
     try {

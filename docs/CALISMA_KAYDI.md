@@ -275,3 +275,9 @@ Doğrulama: SQLite ve geçici PostgreSQL dahil 51 API testi geçti. Yanlış sun
 Uygulama açıkken yeni mesaj geldiğinde konuşmayı ve okunmamış sayısını kendiliğinden yeniledim. Bağlantı geri geldiğinde istemci son işaretten devam ediyor. Bekleyen istek mesaj içeriği taşımıyor. Her denetimde oturum ve takip erişimini yeniden doğruladım. Çıkışta bekleyen istemci isteği kapatılıyor.
 
 Doğrulama: SQLite ve PostgreSQL ile 53 API testi geçti. İki ayrı oturumda yeni mesaj, tekrarlı gönderim, aynı klinikteki yetkisiz uzman, hasta devri ve oturum iptali sınandı. 30 Flutter testi geçti, ayrı ekran yakalama testi atlandı. Dart biçimi ve analizi temiz. Gerçek Windows uygulamasında ikinci oturumdan gönderilen mesaj manuel yenileme olmadan göründü. Özel MP4 denemesi geçti. Arka plan cihaz bildirimi ve gerçek mobil cihaz testi açık.
+
+## 15 Aralık 2026 - FTR klinik paketi
+
+Klinik paketini örnek başlatıcıdan ayırdım. Paket kök HTTPS adresine bağlanıyor, yerel örnek hesap dosyasını açmıyor ve beslenme menülerini göstermiyor. Üretim sunucusunu FTR klinikleriyle sınırladım. Önceden oluşturulmuş beslenme verilerini korudum. Üretimde eski beslenme daveti, hasta kodu ve takip kimliğiyle erişim kapanıyor.
+
+Geçici PostgreSQL ve SQLite ile 54 API testi geçti. Üretim testi FTR katılım kodu, fizyoterapist onayı ve hastanın canlı mesaj işaretini birlikte doğruladı. Flutter'da 32 test geçti, ayrı ekran yakalama testi atlandı. Dart analizi temiz. Gerçek HTTPS ve SMTP ortamı, fiziksel Android/iOS doğrulaması ve uygulama kapalıyken cihaz bildirimi açık.

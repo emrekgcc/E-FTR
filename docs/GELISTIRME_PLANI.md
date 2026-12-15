@@ -125,4 +125,6 @@ API'nin üretim modu PostgreSQL, açık veri klasörü, e-posta göndereni ve HT
 
 FTR pilotuna geçiş için ayrı bir HTTPS ortamında kurmaca kayıtlarla tekrar kabul yapılır. Gerçek göndericiyle SMTP, üretim yedeğinin şifreli saklanması ve geri yüklenmesi, saklama ve silme kuralları, bağımsız güvenlik incelemesi ve fiziksel Android/iOS cihaz senaryoları açık.
 
-Uygulama açıkken konuşma ve okunmamış sayaçları yeni mesaj geldiğinde kendiliğinden yenilenir. İstemci bağlantı yeniden kurulduğunda son değişiklik işaretinden devam eder. Sonraki sırada klinik dağıtımının örnek girişlerden ayrılması ve uygulama kapalıyken cihaz bildirimi var.
+Uygulama açıkken konuşma ve okunmamış sayaçları yeni mesaj geldiğinde kendiliğinden yenilenir. İstemci bağlantı yeniden kurulduğunda son değişiklik işaretinden devam eder.
+
+FTR klinik paketi kök HTTPS adresiyle derlenir ve örnek hesapları açmaz. Üretim sunucusu yalnız FTR kliniklerinin katılım ve takip akışını sunar. Gerçek sunucu adresiyle dağıtım, fiziksel cihaz doğrulaması ve uygulama kapalıyken cihaz bildirimi açık.

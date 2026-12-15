@@ -100,6 +100,8 @@ def main():
     if production_mode():
         if args.command in ("seed-demo", "seed-scenarios"):
             raise SystemExit("Üretim modunda örnek veri kurulumu kapalı.")
+        if args.command == "create-clinic" and args.specialty != "physiotherapy":
+            raise SystemExit("E-FTR üretim modunda yalnız FTR kliniği açılır.")
         require_postgres()
     if args.command in ("backup", "restore"):
         from .backup import BackupError, backup_database, restore_database
