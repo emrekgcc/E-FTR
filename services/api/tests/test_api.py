@@ -1,6 +1,9 @@
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
+from io import BytesIO
+import json
 from uuid import uuid4
+from zipfile import ZipFile
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -52,6 +55,125 @@ def post(client, path, body, headers, key=None):
 
 def program_body():
     return {"title": "Ev programı", "starts_on": (datetime.now(timezone.utc) - timedelta(days=7)).date().isoformat(), "weekdays": list(range(1, 8)), "items": [{"name": "Örnek hareket", "sets": 2, "repetitions": 8}]}
+
+
+def test_followup_export_preserves_scope_and_works_after_closure(context):
+    client, app, auth, codes = context
+    care_id = approved(context)
+    path = f"/v1/relationships/{care_id}"
+    metric = client.post(path + "/metrics", json={"name": "Örnek açı", "unit": "°"}, headers=auth["expert"]).json()
+    client.post(path + "/metrics", json={"name": "Kullanılmamış ölçüt", "unit": "°"}, headers=auth["expert"])
+    assessed = post(client, path + "/assessments", {
+        "occurred_at": (datetime.now(timezone.utc) - timedelta(minutes=1)).isoformat(),
+        "values": [{"metric_id": metric["id"], "value": 0, "method": "Kurmaca ölçüm"}],
+        "shared_note": "Paylaşılabilir not", "private_note": "Dosyaya girmeyen özel not",
+    }, auth["expert"])
+    assert assessed.status_code == 201
+    assert post(client, path + "/programs", program_body(), auth["expert"]).status_code == 201
+    pdf = b"%PDF-1.7\nKurmaca rapor"
+    uploaded = client.post(path + "/attachments", files={
+        "file": ("../ornek.pdf", pdf, "application/pdf"),
+    }, headers=auth["expert"])
+    assert uploaded.status_code == 201
+    attachment_id = uploaded.json()["id"]
+
+    with app.state.sessions() as db:
+        other_id = db.scalar(select(m.User.id).where(m.User.email == "other@example.com"))
+        db.add(m.ClinicMember(clinic_id=codes[0]["clinic_id"], expert_id=other_id))
+        db.commit()
+    assert client.post(path + "/export", json={}, headers=auth["other"]).status_code == 404
+    assert post(client, path + "/status", {
+        "status": "closed", "reason": "Dosyaya girmeyen kapatma gerekçesi", "expected_revision": 0,
+    }, auth["expert"]).status_code == 200
+
+    for user in ("patient", "expert"):
+        result = client.post(path + "/export", json={"include_attachments": user == "patient"}, headers=auth[user])
+        assert result.status_code == 200
+        assert result.headers["content-type"] == "application/zip"
+        assert result.headers["cache-control"] == "no-store"
+        with ZipFile(BytesIO(result.content)) as archive:
+            report = json.loads(archive.read("takip.json"))
+            assert report["followup"]["id"] == care_id and report["followup"]["status"] == "closed"
+            assert report["assessments"][0]["shared_note"] == "Paylaşılabilir not"
+            assert report["assessments"][0]["values"][0]["value"] == 0
+            assert [entry["id"] for entry in report["metrics"]] == [metric["id"]]
+            assert report["programs"][0]["history"]
+            serialized = json.dumps(report, ensure_ascii=False)
+            assert all(key not in serialized for key in ("private_note", "closed_reason", "storage_key", "Dosyaya girmeyen"))
+            if user == "patient":
+                entry = f"ekler/{attachment_id}.pdf"
+                assert archive.namelist() == ["takip.json", entry]
+                assert report["attachments"][0]["archive_path"] == entry
+                assert archive.read(entry) == pdf
+            else:
+                assert archive.namelist() == ["takip.json"]
+                assert report["attachments"][0]["filename"] == "ornek.pdf"
+
+    with app.state.sessions() as db:
+        actions = db.scalars(select(m.AuditEntry).where(m.AuditEntry.action == "care.exported")).all()
+        assert len(actions) == 2 and all(row.entity_id == care_id for row in actions)
+
+
+@pytest.mark.parametrize("with_team", [False, True], ids=["tek-uzman", "ekipli-klinik"])
+def test_ftr_pilot_from_join_to_closed_export(context, with_team):
+    client, _, auth, codes = context
+    clinic_id = codes[0]["clinic_id"]
+    clinic = f"/v1/clinics/{clinic_id}"
+    responsible = auth["expert"]
+    care_id = approved(context)
+    path = f"/v1/relationships/{care_id}"
+    today = datetime.now(ZoneInfo("Europe/Istanbul")).date()
+
+    template = post(client, clinic + "/exercise-templates", {
+        "title": "Kurmaca FTR programı", "weekdays": [today.isoweekday()],
+        "items": [{"exercise_id": "eftr-neck-rotation", "sets": 2, "repetitions": 8}],
+    }, responsible)
+    assert template.status_code == 201, template.text
+    draft = client.get(
+        clinic + "/exercise-templates/" + template.json()["id"], headers=responsible,
+    ).json()
+    assigned = post(client, path + "/programs", {
+        "title": draft["title"], "weekdays": draft["weekdays"],
+        "items": draft["items"], "starts_on": today.isoformat(),
+    }, responsible)
+    assert assigned.status_code == 201, assigned.text
+    program = assigned.json()
+    feedback = {"scheduled_on": today.isoformat(), "program_revision": 1,
+                "item_id": program["items"][0]["id"], "state": "completed", "pain": 0}
+    feedback_path = f"/v1/programs/{program['id']}/completions"
+    assert post(client, feedback_path, feedback, auth["patient"]).status_code == 200
+
+    if with_team:
+        invitation = client.post(clinic + "/team/invitations", json={
+            "email": "other@example.com",
+        }, headers=responsible)
+        assert invitation.status_code == 201
+        assert post(client, "/v1/clinics/team/accept", {
+            "invitation": invitation.json()["code"],
+        }, auth["other"]).status_code == 200
+        assert client.get(path, headers=auth["other"]).status_code == 404
+        target = client.get(path + "/transfer-targets", headers=responsible).json()[0]["id"]
+        transfer = post(client, path + "/transfers", {"target_id": target}, responsible)
+        assert transfer.status_code == 201
+        decision = f"/v1/care-transfers/{transfer.json()['id']}/decision"
+        assert post(client, decision, {"decision": "accept"}, auth["patient"]).status_code == 200
+        assert client.get(path, headers=auth["other"]).status_code == 404
+        assert post(client, decision, {"decision": "accept"}, auth["other"]).status_code == 200
+        assert client.get(path, headers=responsible).status_code == 404
+        responsible = auth["other"]
+
+    closed = post(client, path + "/status", {
+        "status": "closed", "reason": "Kurmaca pilot takibi tamamlandı", "expected_revision": 0,
+    }, responsible)
+    assert closed.status_code == 200
+    assert post(client, feedback_path, feedback, auth["patient"]).status_code == 409
+    result = client.post(path + "/export", json={}, headers=responsible)
+    assert result.status_code == 200
+    with ZipFile(BytesIO(result.content)) as archive:
+        report = json.loads(archive.read("takip.json"))
+        assert report["followup"]["status"] == "closed"
+        assert report["programs"][0]["id"] == program["id"]
+        assert report["feedback"][0]["pain"] == 0
 
 
 def test_care_transfer_requires_both_approvals_and_hides_previous_private_notes(context):

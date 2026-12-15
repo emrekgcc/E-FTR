@@ -78,8 +78,10 @@ class Api {
     String path, {
     Json? body,
     String? key,
+    bool asBytes = false,
   }) async {
     try {
+      final timeout = Duration(seconds: asBytes ? 90 : 20);
       final request = http.Request(method, _url(path));
       request.headers.addAll({
         ..._headers,
@@ -88,8 +90,9 @@ class Api {
       });
       if (body != null) request.body = jsonEncode(body);
       final response = await http.Response.fromStream(
-        await _client.send(request).timeout(const Duration(seconds: 20)),
-      ).timeout(const Duration(seconds: 20));
+        await _client.send(request).timeout(timeout),
+      ).timeout(timeout);
+      if (asBytes && response.statusCode < 400) return response.bodyBytes;
       return _decode(response);
     } on TimeoutException {
       throw const ApiFailure(

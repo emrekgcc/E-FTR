@@ -88,3 +88,7 @@ Ekip üyesi gerekçe belirterek ayrılabilir. Klinik sahibi de başka bir ekip �
 ### Kapatılan takip
 
 Kapatmayı ve yeniden açmayı yalnızca atanmış uzman gerekçesiyle yapabilir. Kapalı takibin hasta ve uzmanı, kendi yetkilerine göre mevcut programları, muayeneleri, mesajları ve atamaya bağlı medya ile dosyaları okuyabilir. Yeni kayıt ve güncellemeler sunucuda reddedilir. Genel profilin güncel boyu ve profil fotoğrafı kapalı takipten paylaşılmaz. Gerekçeler ve durum geçmişi ilgili uzmana açıktır. Katılım kodunu tekrar girmek kapalı takibi açmaz. Kapatma veri silme işlemi değildir.
+
+### FTR takip arşivi
+
+Hasta ve atanmış fizyoterapist, açık veya kapalı bir FTR takibinin iki tarafa da açık kayıtlarını arşivleyebilir. Aynı klinikteki diğer uzmanlara arşiv yetkisi verilmez. Özel muayene notları, düzeltme geçmişi ve durum gerekçeleri arşiv kapsamı dışında kalır. Ekler yalnızca seçilirse arşive konur. İşlem için kullanıcı ve takip kimliği denetime yazılır. Arşiv içeriği denetim kaydına girmez. Saklama ve silme kurallarının işletim karşılığı ayrıca belirlenir.

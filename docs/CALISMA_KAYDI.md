@@ -257,3 +257,9 @@ Doğrulama: Geçici PostgreSQL ve SQLite dahil 46 API ve 26 Flutter testi geçti
 HTTPS sunucusuna bağlanan Windows, Android ve iOS istemcilerine isteğe bağlı oturum saklamayı ekledim. İşletim sisteminin güvenli deposunda, sunucuya özgü bir anahtarla yalnızca oturum anahtarı saklanıyor. Uygulama açıldığında sunucuya doğrulatılıyor. Geçersiz anahtar siliniyor. Sunucudaki 12 saatlik süre korunuyor. Android’de uygulama yedeğini kapattım, iOS’ta Keychain yapılandırmasını ekledim.
 
 Doğrulama: 28 Flutter testi geçti, ayrı ekran yakalama testi atlandı. Dart biçimi ve analizi temiz. Windows release derlendi. Gerçek Windows uygulamasındaki test, kurmaca anahtarı güvenli depoda yazdı, aynı sunucu için okudu, başka sunucudan erişemedi ve sildi. iOS yapılandırma dosyası denetlendi. Fiziksel Android ve iOS testi açık.
+
+## 15 Aralık 2026 - FTR takip arşivi ve pilot senaryoları
+
+Açık ve kapalı FTR takiplerinde hasta ile atanmış fizyoterapiste paylaşılabilir kayıtları ZIP olarak kaydetme seçeneği verdim. Ekler isteğe bağlı. Özel muayene notları, düzeltme geçmişi ve kapatma gerekçeleri arşive girmez. Başka uzman arşivi alamaz. Arşiv isteğinin kullanıcı ve takip kimliğini denetime ekledim.
+
+Doğrulama: Geçici PostgreSQL ve SQLite dahil 49 API testi geçti. Aynı sürümde tek uzmanlı ve ekipli örnek klinikler için hasta kabulü, şablondan program atama, sıfır ağrı geri bildirimi, kapanış ve arşiv akışı sınandı. Ekipli senaryoda devrin iki onayı, öncesinde yeni uzmanın ve sonrasında eski uzmanın erişiminin engellenmesi de denendi. 29 Flutter testi geçti, ayrı ekran yakalama testi atlandı. Dart biçimi ve analizi temiz. Windows release ve Android debug APK derlendi. Önceki güvenli giriş sürümünün GitHub API ve Windows işleri geçti. Gerçek HTTPS/SMTP ortamı, üretim yedeği provası, fiziksel telefon deneyleri ve klinik kabulü açık.

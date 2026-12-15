@@ -272,6 +272,59 @@ void main() {
     tester.view.resetDevicePixelRatio();
   });
 
+  testWidgets('Patient can request a closed FTR archive with attachments', (
+    tester,
+  ) async {
+    var requested = false;
+    final state =
+        Workspace(
+            Api(
+              client: MockClient((request) async {
+                expect(request.url.path, '/v1/relationships/care/export');
+                expect(request.method, 'POST');
+                expect(jsonDecode(request.body), {'include_attachments': true});
+                requested = true;
+                return http.Response('{"detail":"Kurgu sinir hatasi."}', 413);
+              }),
+            ),
+          )
+          ..account = const Account(
+            id: 'patient',
+            name: 'Kurmaca Hasta',
+            email: 'hasta@example.com',
+            role: 'patient',
+          );
+    final care = Care.fromJson({
+      'id': 'care',
+      'clinic_id': 'clinic',
+      'clinic_name': 'Kurmaca FTR',
+      'patient_id': 'patient',
+      'expert_id': 'expert',
+      'patient_name': 'Kurmaca Hasta',
+      'expert_name': 'Kurmaca Uzman',
+      'specialty': 'physiotherapy',
+      'status': 'closed',
+    });
+    await tester.pumpWidget(
+      ChangeNotifierProvider.value(
+        value: state,
+        child: MaterialApp(
+          home: Scaffold(body: CareScreen(care: care)),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Takibi dışa aktar'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ek dosyaları dahil et'));
+    await tester.tap(find.text('Arşivi hazırla'));
+    await tester.pumpAndSettle();
+    expect(requested, isTrue);
+    expect(find.text('Kurgu sinir hatasi.'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    state.dispose();
+  });
+
   testWidgets(
     'Closed care keeps messages and files visible without write actions',
     (tester) async {

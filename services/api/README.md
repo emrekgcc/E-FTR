@@ -91,6 +91,12 @@ Profil ekranı `GET /v1/auth/sessions` ile hesabın geçerli oturumlarını gös
 
 `DELETE /v1/auth/sessions/{id}` kullanıcının seçtiği diğer oturumu kapatır. `DELETE /v1/auth/sessions/others` bu işlemi hesabın diğer bütün oturumlarına uygular. Kullanıcının işlem yaptığı oturum açık kalır ve Çıkış yap seçeneğiyle kapatılabilir. Diğer hesapların oturumlarına erişim verilmez. Önceki sürümlerde açılmış geçerli oturumlar cihaz bilgisi olmadan listelenir.
 
+## FTR takibini dışa aktarma
+
+`POST /v1/relationships/{id}/export` açık veya kapalı FTR takibinin hastasına ve atanmış fizyoterapistine bir ZIP verir. Arşivdeki `takip.json` paylaşılabilir muayeneleri, kullanılan ölçütleri, egzersiz programlarını ve sürümlerini, geri bildirimleri, mesajları ve ek listesini taşır. `include_attachments: true` seçilirse dosyalar da eklenir. Özel notlar ve durum değişikliği gerekçeleri arşive girmez.
+
+Arşiv sınırı 50 MB. Büyük ekler ayrı indirilebilir. İndirme sunucuda yetki kontrolünden geçer ve içerik denetim günlüğüne yazılmaz. Uygulama arşivi kullanıcının seçtiği konuma kaydeder.
+
 ## Servis davranışı
 
 - Parolalar Argon2 ile özetlenir. Rastgele oturum anahtarlarının yalnızca SHA-256 özeti veritabanında bulunur. Oturum 12 saattir; çıkış sunucu kaydını siler.

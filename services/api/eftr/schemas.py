@@ -60,6 +60,10 @@ class CareStateInput(Input):
     reason: str = Field(min_length=3, max_length=1000)
 
 
+class CareExportInput(Input):
+    include_attachments: bool = False
+
+
 class SeenInput(Input):
     message_id: str = Field(min_length=1, max_length=36)
 

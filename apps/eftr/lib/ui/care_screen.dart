@@ -236,11 +236,85 @@ class _CareScreenState extends State<CareScreen> {
     }
   }
 
+  Future<void> exportFollowup(Care care) async {
+    var includeAttachments = false;
+    final include = await showDialog<bool>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, update) => AlertDialog(
+          title: const Text('Takibi dışa aktar'),
+          scrollable: true,
+          content: SizedBox(
+            width: 390,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Paylaşılabilir takip kayıtları bir ZIP dosyasına kaydedilir.',
+                ),
+                CheckboxListTile(
+                  contentPadding: EdgeInsets.zero,
+                  value: includeAttachments,
+                  onChanged: (value) =>
+                      update(() => includeAttachments = value == true),
+                  title: const Text('Ek dosyaları dahil et'),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Vazgeç'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, includeAttachments),
+              child: const Text('Arşivi hazırla'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (include == null || !mounted) return;
+    final state = context.read<Workspace>();
+    final accountId = state.account?.id;
+    setState(() {
+      transferring = true;
+      actionError = null;
+    });
+    try {
+      final bytes = await state.api.request(
+        'POST',
+        '/v1/relationships/${care.id}/export',
+        body: {'include_attachments': include},
+        asBytes: true,
+      );
+      if (!mounted || accountId != state.account?.id) return;
+      final path = await FilePicker.saveFile(
+        dialogTitle: 'Takip arşivini kaydet',
+        fileName: 'eftr-takip.zip',
+        bytes: bytes,
+        mimeType: 'application/zip',
+      );
+      if (mounted && path != null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Takip arşivi kaydedildi.')),
+        );
+      }
+    } catch (failure) {
+      if (mounted) setState(() => actionError = failure.toString());
+    } finally {
+      if (mounted) setState(() => transferring = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = context.watch<Workspace>();
     final care = widget.care;
     final isExpert = state.account!.isExpert;
+    final canExport = care.canOpen && care.specialty == 'physiotherapy';
     final wide = MediaQuery.sizeOf(context).width >= 900;
     final tabs = [
       'Genel bakış',
@@ -304,7 +378,7 @@ class _CareScreenState extends State<CareScreen> {
                     ),
                   ],
                 ),
-                if (care.closed || isExpert) ...[
+                if (care.closed || isExpert || canExport) ...[
                   const SizedBox(height: 12),
                   Wrap(
                     crossAxisAlignment: WrapCrossAlignment.center,
@@ -336,6 +410,14 @@ class _CareScreenState extends State<CareScreen> {
                           label: Text(
                             care.closed ? 'Takibi yeniden aç' : 'Takibi kapat',
                           ),
+                        ),
+                      if (canExport)
+                        TextButton.icon(
+                          onPressed: transferring
+                              ? null
+                              : () => exportFollowup(care),
+                          icon: const Icon(Icons.download_outlined, size: 18),
+                          label: const Text('Takibi dışa aktar'),
                         ),
                       if (isExpert &&
                           (care.data['status_revision'] as int? ?? 0) > 0)

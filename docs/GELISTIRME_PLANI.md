@@ -117,4 +117,8 @@ E-posta doğrulama ve hesap kurtarma için uygulamada tek kullanımlık kod kull
 
 Kullanıcı Profil ekranından etkin oturumlarını görüyor ve diğer cihazlardan tek tek veya toplu çıkış yapabiliyor. Windows, Android ve iOS istemcileri HTTPS sunucusunda açılan oturumu kullanıcı seçerse cihazın güvenli deposunda saklıyor. Uygulama yeniden açıldığında sunucu oturumu doğruluyor. Fiziksel telefon denemesi açık.
 
-Sonraki üretim adımı, yetkili kişinin seçtiği takip kayıtlarını dışa aktarmasıdır. Dışa aktarma sırasında klinik ayrımı, kapalı takip kuralları ve paylaşılabilir kayıt sınırları korunur.
+Hasta ve atanmış fizyoterapist, açık veya kapalı FTR takibinin paylaşılabilir kayıtlarını ZIP olarak dışa aktarabiliyor. Muayene, egzersiz programı ve sürümleri, geri bildirim ve mesajlar JSON dosyasında yer alıyor. Ek dosyalar isteğe bağlı. Başka klinik veya uzmanın dosyası, özel notlar ve kapatma gerekçeleri arşiv dışında kalıyor.
+
+Tek uzmanlı ve ekipli kurmaca klinikler API'de hasta kabulünden kapalı takip arşivine kadar aynı sürümle sınandı. Ekipli akışta iki onaylı hasta devri de denendi. Windows örnek akışları çalıştı ve Android debug APK derlendi.
+
+FTR pilotuna geçiş için ayrı bir HTTPS ortamında kurmaca kayıtlarla tekrar kabul yapılır. Gerçek göndericiyle SMTP, üretim yedeğinin şifreli saklanması ve geri yüklenmesi, saklama ve silme kuralları, bağımsız güvenlik incelemesi ve fiziksel Android/iOS cihaz senaryoları açık.

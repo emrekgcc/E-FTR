@@ -19,6 +19,7 @@ from . import models as m, records as out, schemas as s
 from .access import care_for_user, clinic_for_expert, expert_clinic_ids, is_clinic_expert
 from .account_email import account_email_routes, configured_sender
 from .assessment_routes import assessment_routes
+from .care_export import export_routes
 from .care_lifecycle import lifecycle_routes
 from .care_transfers import transfer_routes
 from .clinic_membership import lock_member, membership_routes
@@ -65,6 +66,7 @@ def create_app(database_url=None, data_directory=None, email_sender=None):
     app.include_router(session_routes(database, current_user))
     app.include_router(photo_routes(database, current_user, storage))
     app.include_router(media_routes(database, current_user, storage))
+    app.include_router(export_routes(database, current_user, storage))
 
     @app.middleware("http")
     async def private_responses(request, call_next):
