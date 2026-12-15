@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../domain/models.dart';
 import '../state/workspace.dart';
 import 'account_email_dialog.dart';
+import 'account_sessions_dialog.dart';
 import 'clinic_team_screen.dart';
 import 'theme.dart';
 import 'person_avatar.dart';
@@ -149,6 +150,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   )
                 : const SizedBox.shrink(),
           ),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            onPressed: () => showAccountSessions(context),
+            icon: const Icon(Icons.devices_outlined, size: 18),
+            label: const Text('Açık oturumlar'),
+          ),
+        ),
         const SizedBox(height: 28),
         Align(
           alignment: Alignment.centerLeft,

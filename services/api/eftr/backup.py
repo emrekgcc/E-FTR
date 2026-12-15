@@ -119,6 +119,7 @@ def backup_database(engine, data_directory, destination):
             run_pg_tool(
                 engine, "pg_dump", "--format=custom", "--no-privileges",
                 "--exclude-table-data=*.sessions", "--exclude-table-data=*.login_attempts",
+                "--exclude-table-data=*.session_devices",
                 "--exclude-table-data=*.account_email_codes",
                 f"--snapshot={snapshot}", f"--file={dump}",
             )

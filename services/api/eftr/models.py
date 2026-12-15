@@ -34,6 +34,13 @@ class LoginSession(Base):
     expires_at: Mapped[str] = mapped_column(String(40))
 
 
+class SessionDevice(Base):
+    __tablename__ = "session_devices"
+    token_hash: Mapped[str] = mapped_column(ForeignKey("sessions.token_hash", ondelete="CASCADE"), primary_key=True)
+    platform: Mapped[str] = mapped_column(String(16))
+    created_at: Mapped[str] = mapped_column(String(40), default=timestamp)
+
+
 class LoginAttempt(Base):
     __tablename__ = "login_attempts"
     key: Mapped[str] = mapped_column(String(64), primary_key=True)

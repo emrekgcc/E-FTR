@@ -245,3 +245,9 @@ Doğrulama: PostgreSQL ve SQLite dahil 44 API ve 25 Flutter testi geçti. Başka
 Hasta ana sayfasında klinik kartının başlığından takip özetini açmayı ekledim. Karttaki program ve mesaj düğmeleri kendi sekmelerine doğrudan gidiyor. Windows testinde takip içindeki Mesajlar sekmesini yan menüdeki aynı adlı öğeden ayırdım.
 
 Doğrulama: Dart biçim ve analiz kontrolleri temiz. 25 Flutter testi geçti, ayrı ekran yakalama testi atlandı. Kurmaca verilerle gerçek Windows uygulamasında dört hesaplı klinik ayrımı, uzman ve hasta takip akışı, mesaj, egzersiz geri bildirimi ve MP4 oynatma denemeleri tamamlandı. Windows release yeniden derlendi. Fiziksel Android ve iOS testi açık.
+
+## 15 Aralık 2026 - Açık oturumlar
+
+Profil'e açık oturum listesini ekledim. Uygulama cihaz platformunu, açılış ve bitiş zamanını ve kullanılan oturumu gösteriyor. Kullanıcı diğer oturumları tek tek veya toplu kapatabiliyor. Önceki sürümde açılmış oturumlar cihaz bilgisi olmadan listeleniyor. Önceden yedek dışı kalan oturumlarla birlikte yeni cihaz kayıtlarını da yedek dışında bıraktım.
+
+Doğrulama: Geçici PostgreSQL ve SQLite dahil 46 API ve 26 Flutter testi geçti. Başka hesabın oturumunu kapatma, iptal edilen oturumla erişim, kullanılan oturumun korunması, önceki oturum kayıtları ve veritabanı geçişi sınandı. Dart biçimi ve analizi temiz. Yerel Windows release derlemesi kısıtlı çalıştırma ortamında MSBuild aşamasında durdu. Önceki sürümün Windows derlemesi ve gerçek Windows denemeleri geçmişti. Kalıcı güvenli giriş, üretim SMTP teslimi ve fiziksel mobil cihaz testi açık.

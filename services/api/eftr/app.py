@@ -26,6 +26,7 @@ from .clinic_team import claim_invitation, team_routes
 from .database import create_database
 from .schema import prepare_schema
 from .security import authenticate, check_login, digest, new_session, passwords, public_user
+from .session_routes import session_routes
 from .photos import photo_routes
 from .media import media_routes
 from .files import store_upload
@@ -61,6 +62,7 @@ def create_app(database_url=None, data_directory=None, email_sender=None):
     User = Annotated[m.User, Depends(current_user)]
     sender = email_sender if email_sender is not None else configured_sender()
     app.include_router(account_email_routes(database, sessions, current_user, sender))
+    app.include_router(session_routes(database, current_user))
     app.include_router(photo_routes(database, current_user, storage))
     app.include_router(media_routes(database, current_user, storage))
 
@@ -122,7 +124,7 @@ def create_app(database_url=None, data_directory=None, email_sender=None):
         return {"status": "ok", "service": "eftr", "version": app.version}
 
     @app.post("/v1/auth/register", status_code=201)
-    def register(data: s.Register, db: Db):
+    def register(data: s.Register, request: Request, db: Db):
         email = str(data.email).lower()
         if db.scalar(select(m.User.id).where(m.User.email == email)):
             raise HTTPException(409, "Bu e-posta ile hesap oluşturulamıyor. Giriş yapmayı deneyin.")
@@ -130,7 +132,7 @@ def create_app(database_url=None, data_directory=None, email_sender=None):
         db.add(user)
         try:
             db.flush()
-            result = new_session(db, user)
+            result = new_session(db, user, request.headers.get("x-eftr-platform"))
             db.commit()
         except IntegrityError:
             db.rollback()
@@ -138,7 +140,7 @@ def create_app(database_url=None, data_directory=None, email_sender=None):
         return result
 
     @app.post("/v1/auth/activate")
-    def activate(data: s.Activate, db: Db):
+    def activate(data: s.Activate, request: Request, db: Db):
         email = str(data.email).lower()
         token_hash = digest(data.invitation)
         owner_invitation = db.get(m.ExpertInvitation, token_hash)
@@ -166,7 +168,7 @@ def create_app(database_url=None, data_directory=None, email_sender=None):
                     raise HTTPException(409, "Kliniğin sahibi daha önce etkinleştirildi.")
             else:
                 db.add(m.ClinicMember(clinic_id=clinic_id, expert_id=user.id))
-            result = new_session(db, user)
+            result = new_session(db, user, request.headers.get("x-eftr-platform"))
             db.commit()
         except IntegrityError:
             db.rollback()
@@ -176,7 +178,7 @@ def create_app(database_url=None, data_directory=None, email_sender=None):
     @app.post("/v1/auth/login")
     def login(data: s.Login, request: Request, db: Db):
         user = check_login(db, str(data.email).lower(), data.password, request.client.host if request.client else "local")
-        result = new_session(db, user)
+        result = new_session(db, user, request.headers.get("x-eftr-platform"))
         db.commit()
         return result
 

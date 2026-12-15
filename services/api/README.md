@@ -85,6 +85,12 @@ Hesap e-postası, örtük TLS kullanan bir SMTP sunucusuyla gönderilir. Sunucun
 
 PostgreSQL'de uygulamayı bu sürüme yükseltmeden önce şemayı `migrate` ile güncelleyin. Önceki hesaplar korunur. Daha önce doğrulanmamış hesaplar Profil ekranında adresini doğrulayabilir. SMTP teslimi testlerde kurmaca göndericiyle çalıştırılır. Üretim gönderen adresinin teslimi henüz doğrulanmadı.
 
+## Açık oturumlar
+
+Profil ekranı `GET /v1/auth/sessions` ile hesabın geçerli oturumlarını gösterir. Son kullanma zamanı ve varsa platform ile açılış zamanı listelenir. Yanıta oturum anahtarı veya özeti eklenmez.
+
+`DELETE /v1/auth/sessions/{id}` kullanıcının seçtiği diğer oturumu kapatır. `DELETE /v1/auth/sessions/others` bu işlemi hesabın diğer bütün oturumlarına uygular. Kullanıcının işlem yaptığı oturum açık kalır ve Çıkış yap seçeneğiyle kapatılabilir. Diğer hesapların oturumlarına erişim verilmez. Önceki sürümlerde açılmış geçerli oturumlar cihaz bilgisi olmadan listelenir.
+
 ## Servis davranışı
 
 - Parolalar Argon2 ile özetlenir. Rastgele oturum anahtarlarının yalnızca SHA-256 özeti veritabanında bulunur. Oturum 12 saattir; çıkış sunucu kaydını siler.
@@ -103,7 +109,7 @@ PostgreSQL'de uygulamayı bu sürüme yükseltmeden önce şemayı `migrate` ile
 
 ## Üretimden önce
 
-Üretimden önce SMTP teslimi, oturum yönetimi, HTTPS alan adı, güvenli yedek saklama ve geri yükleme provası, veri saklama ve silme politikası, mevzuat ve açık rıza incelemesi, dosya taraması, kapasite çalışması, izleme ve bağımsız güvenlik incelemesi tamamlanmalıdır. PostgreSQL şema komutu üretim kurulumu sırasında seçilen ortamda ayrıca denenmelidir. API şu anda erişilebilir kayıtları tek yanıtta getirir. Büyük hasta geçmişi için sayfalama gereklidir.
+Üretimden önce SMTP teslimi, güvenli kalıcı oturum, HTTPS alan adı, güvenli yedek saklama ve geri yükleme provası, veri saklama ve silme politikası, mevzuat ve açık rıza incelemesi, dosya taraması, kapasite çalışması, izleme ve bağımsız güvenlik incelemesi tamamlanmalıdır. PostgreSQL şema komutu üretim kurulumu sırasında seçilen ortamda ayrıca denenmelidir. API şu anda erişilebilir kayıtları tek yanıtta getirir. Büyük hasta geçmişi için sayfalama gereklidir.
 
 Okuma konumu `POST /v1/relationships/{id}/seen` isteğindeki `message_id` ile ilerletilir. Kimlik aynı takipteki yüklenmiş bir mesajı göstermelidir. Yeni mesajlar otomatik olarak araya katılmaz; daha eski bir mesajla yapılan istek konumu geriye almaz.
 

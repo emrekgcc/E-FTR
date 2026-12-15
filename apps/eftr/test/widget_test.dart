@@ -3,6 +3,7 @@ import 'package:eftr/data/api.dart';
 import 'package:eftr/domain/models.dart';
 import 'package:eftr/main.dart';
 import 'package:eftr/state/workspace.dart';
+import 'package:eftr/ui/account_sessions_dialog.dart';
 import 'package:eftr/ui/care_screen.dart';
 import 'package:eftr/ui/clinic_team_screen.dart';
 import 'package:eftr/ui/theme.dart';
@@ -15,6 +16,69 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:provider/provider.dart';
 
 void main() {
+  testWidgets(
+    'Session dialog closes another device and keeps the current one',
+    (tester) async {
+      var revoked = false;
+      final state = Workspace(
+        Api(
+          client: MockClient((request) async {
+            if (request.method == 'DELETE') {
+              expect(request.url.path, '/v1/auth/sessions/other');
+              revoked = true;
+              return http.Response('{"ok":true}', 200);
+            }
+            expect(request.url.path, '/v1/auth/sessions');
+            return http.Response(
+              jsonEncode([
+                {
+                  'id': 'current',
+                  'current': true,
+                  'platform': 'windows',
+                  'expires_at': '2026-12-15T10:00:00Z',
+                },
+                if (!revoked)
+                  {
+                    'id': 'other',
+                    'current': false,
+                    'platform': 'android',
+                    'expires_at': '2026-12-15T11:00:00Z',
+                  },
+              ]),
+              200,
+            );
+          }),
+        ),
+      );
+      await tester.pumpWidget(
+        ChangeNotifierProvider.value(
+          value: state,
+          child: MaterialApp(
+            home: Scaffold(
+              body: Builder(
+                builder: (context) => TextButton(
+                  onPressed: () => showAccountSessions(context),
+                  child: const Text('Oturumları göster'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Oturumları göster'));
+      await tester.pumpAndSettle();
+      expect(find.text('Windows'), findsOneWidget);
+      expect(find.text('Android'), findsOneWidget);
+      await tester.tap(find.byTooltip('Bu oturumu kapat'));
+      await tester.pumpAndSettle();
+      expect(revoked, isTrue);
+      expect(find.text('Windows'), findsOneWidget);
+      expect(find.text('Android'), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+      state.dispose();
+    },
+  );
+
   testWidgets('Unified login fits phone and desktop without a role gate', (
     tester,
   ) async {

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 import 'dart:typed_data';
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:http/http.dart' as http;
 import '../domain/models.dart';
 
@@ -46,6 +47,7 @@ class Api {
   }
 
   Map<String, String> get _headers => {
+    'X-EFTR-Platform': kIsWeb ? 'web' : defaultTargetPlatform.name,
     if (token != null) 'Authorization': 'Bearer $token',
   };
   Uri libraryMediaUri(String id) => _url('/v1/library-media/$id');

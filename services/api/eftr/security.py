@@ -6,7 +6,7 @@ from fastapi import HTTPException
 from pwdlib import PasswordHash
 from sqlalchemy import case, select, update
 
-from .models import EmailVerification, LoginAttempt, LoginSession, ProfilePhoto, User, timestamp
+from .models import EmailVerification, LoginAttempt, LoginSession, ProfilePhoto, SessionDevice, User, timestamp
 
 passwords = PasswordHash.recommended()
 dummy_hash = passwords.hash(secrets.token_urlsafe(32))
@@ -29,10 +29,15 @@ def public_user(user: User, db) -> dict:
     return result
 
 
-def new_session(db, user):
+def new_session(db, user, platform=None):
     token = secrets.token_urlsafe(32)
+    token_hash = digest(token)
     end = expires()
-    db.add(LoginSession(token_hash=digest(token), user_id=user.id, expires_at=end))
+    supported = {"android", "ios", "windows", "macos", "linux", "web"}
+    device = platform if platform in supported else "unknown"
+    db.add(LoginSession(token_hash=token_hash, user_id=user.id, expires_at=end))
+    db.flush()
+    db.add(SessionDevice(token_hash=token_hash, platform=device))
     return {"token": token, "expires_at": end, "user": public_user(user, db)}
 
 
