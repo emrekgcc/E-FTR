@@ -18,7 +18,7 @@ class _AuthScreenState extends State<AuthScreen> {
   final name = TextEditingController();
   final invitation = TextEditingController();
   String mode = 'login';
-  bool obscure = true, manualLogin = false;
+  bool obscure = true, manualLogin = false, rememberSession = false;
   String? signingEmail;
   @override
   void dispose() {
@@ -35,6 +35,7 @@ class _AuthScreenState extends State<AuthScreen> {
       password.text,
       name: mode == 'login' ? null : name.text,
       invitation: mode == 'activate' ? invitation.text : null,
+      rememberSession: mode == 'login' && rememberSession,
     );
   }
 
@@ -42,6 +43,7 @@ class _AuthScreenState extends State<AuthScreen> {
     setState(() {
       mode = value;
       password.clear();
+      rememberSession = false;
     });
     context.read<Workspace>().clearError();
   }
@@ -378,6 +380,16 @@ class _AuthScreenState extends State<AuthScreen> {
                 : null,
           ),
         ],
+        if (mode == 'login' && state.canRememberSession)
+          CheckboxListTile(
+            contentPadding: EdgeInsets.zero,
+            controlAffinity: ListTileControlAffinity.leading,
+            value: rememberSession,
+            onChanged: state.busy
+                ? null
+                : (value) => setState(() => rememberSession = value == true),
+            title: const Text('Bu cihazda oturumumu açık tut'),
+          ),
         if (state.error != null) ...[
           const SizedBox(height: 18),
           Text(

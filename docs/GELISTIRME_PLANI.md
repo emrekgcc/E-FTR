@@ -63,7 +63,7 @@ Bu kontroller arayüz taslağına aittir. Ürün uygulamasında sunucu erişim k
 2. Klinik sahipliği değişikliğini ve hasta tarafından tarihli kilo girişini ayrıca tasarlamak.
 3. Program revizyonunun geçmiş gün planına etkisini ve program sonlandırma kurallarını netleştirmek. Kapalı takipler için üretim saklama süreleri ayrıca belirlenmeli.
 4. Android SDK lisansları sonrasında Android cihaz derlemesi; macOS/Xcode ile iOS testi.
-5. Üretimde SMTP teslimi ve güvenli kalıcı giriş.
+5. Üretimde SMTP teslimi ve kalıcı girişin fiziksel telefonlarda doğrulanması.
 6. HTTPS sunucusu, PostgreSQL/göçler, şifreleme, yedekleme/geri yükleme, veri politikaları ve bağımsız güvenlik incelemesi.
 7. Sayfalama, kapasite, çevrimdışı kuyruk ve push bildirimleri.
 
@@ -115,4 +115,6 @@ PostgreSQL ve bağlı ek dosyalar birlikte yedeklenebiliyor. Yedekten dönüş a
 
 E-posta doğrulama ve hesap kurtarma için uygulamada tek kullanımlık kod kullanılıyor. Parola sıfırlaması önceki oturumları kapatıyor. Yerel testlerde kurmaca teslim kullanılıyor. Üretim göndereni, teslim provası ve klinik kabulü açık.
 
-Kullanıcı Profil ekranından etkin oturumlarını görüyor ve diğer cihazlardan tek tek veya toplu çıkış yapabiliyor. Sonraki üretim adımı, cihazda güvenli kalıcı girişin kullanıcı tercihiyle açılmasıdır.
+Kullanıcı Profil ekranından etkin oturumlarını görüyor ve diğer cihazlardan tek tek veya toplu çıkış yapabiliyor. Windows, Android ve iOS istemcileri HTTPS sunucusunda açılan oturumu kullanıcı seçerse cihazın güvenli deposunda saklıyor. Uygulama yeniden açıldığında sunucu oturumu doğruluyor. Fiziksel telefon denemesi açık.
+
+Sonraki üretim adımı, yetkili kişinin seçtiği takip kayıtlarını dışa aktarmasıdır. Dışa aktarma sırasında klinik ayrımı, kapalı takip kuralları ve paylaşılabilir kayıt sınırları korunur.

@@ -3,6 +3,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
 import 'data/api.dart';
 import 'data/demo_accounts.dart';
+import 'data/session_storage.dart';
 import 'state/workspace.dart';
 import 'ui/auth_screen.dart';
 import 'ui/home_screen.dart';
@@ -13,8 +14,16 @@ Future<void> main([List<String> arguments = const []]) async {
   final options = await LocalOptions.read(arguments);
   runApp(
     ChangeNotifierProvider(
-      create: (_) =>
-          Workspace(Api(baseUrl: options.apiUrl), scenarios: options.scenarios),
+      create: (_) {
+        final api = Api(baseUrl: options.apiUrl);
+        return Workspace(
+          api,
+          scenarios: options.scenarios,
+          sessionStorage: options.scenarios.isEmpty
+              ? DeviceSessionStorage.forEndpoint(api.baseUrl)
+              : null,
+        )..restoreSession();
+      },
       child: const EftrApp(),
     ),
   );

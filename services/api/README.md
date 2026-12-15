@@ -109,7 +109,7 @@ Profil ekranı `GET /v1/auth/sessions` ile hesabın geçerli oturumlarını gös
 
 ## Üretimden önce
 
-Üretimden önce SMTP teslimi, güvenli kalıcı oturum, HTTPS alan adı, güvenli yedek saklama ve geri yükleme provası, veri saklama ve silme politikası, mevzuat ve açık rıza incelemesi, dosya taraması, kapasite çalışması, izleme ve bağımsız güvenlik incelemesi tamamlanmalıdır. PostgreSQL şema komutu üretim kurulumu sırasında seçilen ortamda ayrıca denenmelidir. API şu anda erişilebilir kayıtları tek yanıtta getirir. Büyük hasta geçmişi için sayfalama gereklidir.
+Üretimden önce SMTP teslimi, fiziksel cihazlarda güvenli kalıcı oturum testi, HTTPS alan adı, güvenli yedek saklama ve geri yükleme provası, veri saklama ve silme politikası, mevzuat ve açık rıza incelemesi, dosya taraması, kapasite çalışması, izleme ve bağımsız güvenlik incelemesi tamamlanmalıdır. PostgreSQL şema komutu üretim kurulumu sırasında seçilen ortamda ayrıca denenmelidir. API şu anda erişilebilir kayıtları tek yanıtta getirir. Büyük hasta geçmişi için sayfalama gereklidir.
 
 Okuma konumu `POST /v1/relationships/{id}/seen` isteğindeki `message_id` ile ilerletilir. Kimlik aynı takipteki yüklenmiş bir mesajı göstermelidir. Yeni mesajlar otomatik olarak araya katılmaz; daha eski bir mesajla yapılan istek konumu geriye almaz.
 

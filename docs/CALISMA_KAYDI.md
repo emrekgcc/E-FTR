@@ -251,3 +251,9 @@ Doğrulama: Dart biçim ve analiz kontrolleri temiz. 25 Flutter testi geçti, ay
 Profil'e açık oturum listesini ekledim. Uygulama cihaz platformunu, açılış ve bitiş zamanını ve kullanılan oturumu gösteriyor. Kullanıcı diğer oturumları tek tek veya toplu kapatabiliyor. Önceki sürümde açılmış oturumlar cihaz bilgisi olmadan listeleniyor. Önceden yedek dışı kalan oturumlarla birlikte yeni cihaz kayıtlarını da yedek dışında bıraktım.
 
 Doğrulama: Geçici PostgreSQL ve SQLite dahil 46 API ve 26 Flutter testi geçti. Başka hesabın oturumunu kapatma, iptal edilen oturumla erişim, kullanılan oturumun korunması, önceki oturum kayıtları ve veritabanı geçişi sınandı. Dart biçimi ve analizi temiz. İlk Windows derlemesi Flutter telemetri dosyasına yazamadı. Yazılabilir bir SDK kopyasıyla telemetriyi kapatıp Windows release derlemesini tamamladım. Kalıcı güvenli giriş, üretim SMTP teslimi ve fiziksel mobil cihaz testi açık.
+
+## 15 Aralık 2026 - Cihazda oturum
+
+HTTPS sunucusuna bağlanan Windows, Android ve iOS istemcilerine isteğe bağlı oturum saklamayı ekledim. İşletim sisteminin güvenli deposunda, sunucuya özgü bir anahtarla yalnızca oturum anahtarı saklanıyor. Uygulama açıldığında sunucuya doğrulatılıyor. Geçersiz anahtar siliniyor. Sunucudaki 12 saatlik süre korunuyor. Android’de uygulama yedeğini kapattım, iOS’ta Keychain yapılandırmasını ekledim.
+
+Doğrulama: 28 Flutter testi geçti, ayrı ekran yakalama testi atlandı. Dart biçimi ve analizi temiz. Windows release derlendi. Gerçek Windows uygulamasındaki test, kurmaca anahtarı güvenli depoda yazdı, aynı sunucu için okudu, başka sunucudan erişemedi ve sildi. iOS yapılandırma dosyası denetlendi. Fiziksel Android ve iOS testi açık.

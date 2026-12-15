@@ -3,13 +3,16 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
 import '../data/api.dart';
 import '../data/demo_accounts.dart';
+import '../data/session_storage.dart';
 import '../domain/models.dart';
 
 class Workspace extends ChangeNotifier {
-  Workspace(this.api, {this.scenarios = const []});
+  Workspace(this.api, {this.scenarios = const [], this.sessionStorage});
   final Api api;
   final List<DemoScenario> scenarios;
+  final SessionStorage? sessionStorage;
   bool get isDemo => scenarios.isNotEmpty;
+  bool get canRememberSession => !isDemo && sessionStorage != null;
   Account? account;
   List<Care> relationships = [];
   List<Json> clinics = [];
@@ -42,17 +45,51 @@ class Workspace extends ChangeNotifier {
     if (!_disposed) notifyListeners();
   }
 
+  Future<void> restoreSession() async {
+    if (!canRememberSession || busy || account != null) return;
+    busy = true;
+    _notify();
+    final identity = ++_identity;
+    try {
+      final token = await sessionStorage!.read();
+      if (identity != _identity || token == null || token.isEmpty) return;
+      api.token = token;
+      final result = await api.request('GET', '/v1/auth/me');
+      if (identity != _identity) return;
+      await _startSession(result, identity);
+    } catch (failure) {
+      if (identity != _identity) return;
+      api.token = null;
+      if (failure is ApiFailure && failure.status == 401) {
+        await _forgetSavedSession();
+      } else {
+        error = 'Kayıtlı oturum açılmadı. Yeniden giriş yapabilirsiniz.';
+      }
+    } finally {
+      if (identity == _identity) {
+        busy = false;
+        _notify();
+      }
+    }
+  }
+
   Future<void> signIn(
     String email,
     String password, {
     String? name,
     String? invitation,
+    bool rememberSession = false,
   }) async {
+    if (busy) return;
     busy = true;
     error = null;
     _notify();
     final identity = ++_identity;
     try {
+      if (canRememberSession && !await _forgetSavedSession()) {
+        throw const ApiFailure('Cihazdaki oturum kaydı temizlenemedi.');
+      }
+      if (identity != _identity) return;
       final route = invitation != null
           ? 'activate'
           : name != null
@@ -70,13 +107,19 @@ class Workspace extends ChangeNotifier {
       );
       if (identity != _identity) return;
       api.token = result['token'];
-      account = Account.fromJson(Map<String, dynamic>.from(result['user']));
-      await refresh();
-      _timer?.cancel();
-      _timer = Timer.periodic(
-        const Duration(seconds: 12),
-        (_) => refresh(silent: true),
-      );
+      var saved = true;
+      if (canRememberSession && rememberSession) {
+        try {
+          await sessionStorage!.write(api.token!);
+        } catch (_) {
+          saved = false;
+        }
+      }
+      if (identity != _identity) return;
+      await _startSession(result['user'], identity);
+      if (!saved && identity == _identity) {
+        error = 'Giriş açıldı ancak oturum bu cihaza kaydedilemedi.';
+      }
     } catch (e) {
       if (identity == _identity) error = e.toString();
     } finally {
@@ -87,7 +130,45 @@ class Workspace extends ChangeNotifier {
     }
   }
 
+  Future<void> _startSession(dynamic user, int identity) async {
+    account = Account.fromJson(Map<String, dynamic>.from(user));
+    await refresh();
+    if (identity != _identity || account == null) return;
+    _timer?.cancel();
+    _timer = Timer.periodic(
+      const Duration(seconds: 12),
+      (_) => refresh(silent: true),
+    );
+  }
+
+  Future<bool> _forgetSavedSession() async {
+    if (!canRememberSession) return true;
+    try {
+      await sessionStorage!.clear();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<void> signOut() async {
+    final identity = _identity;
+    final removed = !canRememberSession || await _forgetSavedSession();
+    if (identity != _identity) return;
+    if (!removed) {
+      try {
+        await api.request('POST', '/v1/auth/logout');
+      } on ApiFailure catch (failure) {
+        if (failure.status != 401) {
+          error =
+              'Çıkış tamamlanamadı. Bağlantıyı kontrol edip tekrar deneyin.';
+          _notify();
+          return;
+        }
+      }
+      if (identity == _identity) _clear();
+      return;
+    }
     final request = api.token != null
         ? api.request('POST', '/v1/auth/logout')
         : null;
@@ -176,6 +257,7 @@ class Workspace extends ChangeNotifier {
       if (identity == _identity) {
         if (e.status == 401) {
           _clear();
+          unawaited(_forgetSavedSession());
           error = 'Oturum sona erdi. Yeniden giriş yapın.';
         } else if (!silent || error == null) {
           error = e.message;
@@ -232,7 +314,10 @@ class Workspace extends ChangeNotifier {
       return true;
     } catch (e) {
       if (identity == _identity) {
-        if (e is ApiFailure && e.status == 401) _clear();
+        if (e is ApiFailure && e.status == 401) {
+          _clear();
+          unawaited(_forgetSavedSession());
+        }
         error = e.toString();
         _notify();
       }

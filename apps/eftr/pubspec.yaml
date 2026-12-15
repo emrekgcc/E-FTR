@@ -17,6 +17,7 @@ dependencies:
   video_player_win:
     path: ../../packages/video_player_win
   url_launcher: ^6.3.2
+  flutter_secure_storage: 11.2.0
 
 
 dev_dependencies:
