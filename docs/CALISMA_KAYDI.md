@@ -281,3 +281,9 @@ Doğrulama: SQLite ve PostgreSQL ile 53 API testi geçti. İki ayrı oturumda ye
 Klinik paketini örnek başlatıcıdan ayırdım. Paket kök HTTPS adresine bağlanıyor, yerel örnek hesap dosyasını açmıyor ve beslenme menülerini göstermiyor. Üretim sunucusunu FTR klinikleriyle sınırladım. Önceden oluşturulmuş beslenme verilerini korudum. Üretimde eski beslenme daveti, hasta kodu ve takip kimliğiyle erişim kapanıyor.
 
 Geçici PostgreSQL ve SQLite ile 54 API testi geçti. Üretim testi FTR katılım kodu, fizyoterapist onayı ve hastanın canlı mesaj işaretini birlikte doğruladı. Flutter'da 32 test geçti, ayrı ekran yakalama testi atlandı. Dart analizi temiz. Gerçek HTTPS ve SMTP ortamı, fiziksel Android/iOS doğrulaması ve uygulama kapalıyken cihaz bildirimi açık.
+
+## 18 Aralık 2026 - Android klinik paketinin imzası
+
+Android release derlemesini dağıtım anahtarını kullanacak şekilde düzenledim. İmza ayarları eksikken ve düz HTTP adresi verildiğinde release kontrolünün durduğunu sınadım. Debug APK imza ayarları olmadan derlendi.
+
+İlk release denemesinde debug derlemesinden kalan test eklentisi kaydı Java derlemesini engelledi. README'deki normal Flutter derleme komutuyla kayıt yenilendi. Geçici bir anahtar ve test HTTPS adresiyle ürettiğim x86_64 APK'nın imzasını Android SDK ile doğruladım ve sertifikasını anahtar deposundaki sertifikayla karşılaştırdım. Paketi Android 36 Pixel 7 emülatörüne kurdum ve E-FTR'nin ön planda açıldığını doğruladım. Geçici anahtarı sildim. Gerçek dağıtım anahtarıyla imzalama, canlı servis ve fiziksel cihazda hasta–uzman mesaj teslimi açık.

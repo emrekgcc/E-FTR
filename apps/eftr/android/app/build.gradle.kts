@@ -1,9 +1,21 @@
+import java.util.Properties
+import java.net.URI
+import java.util.Base64
+
 plugins {
     id("com.android.application")
     id("kotlin-android")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
+
+val signingProperties = Properties()
+val signingFile = rootProject.file("key.properties")
+if (signingFile.isFile) {
+    signingFile.inputStream().use { signingProperties.load(it) }
+}
+val hasReleaseSigning = listOf("storeFile", "storePassword", "keyAlias", "keyPassword")
+    .all { !signingProperties.getProperty(it).isNullOrBlank() }
 
 android {
     namespace = "com.emrekucukgocer.eftr"
@@ -30,11 +42,36 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        create("release") {
+            storeFile = signingProperties.getProperty("storeFile")?.let { rootProject.file(it) }
+            storePassword = signingProperties.getProperty("storePassword")
+            keyAlias = signingProperties.getProperty("keyAlias")
+            keyPassword = signingProperties.getProperty("keyPassword")
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("release")
+        }
+    }
+}
+
+val dartDefines = providers.gradleProperty("dart-defines").orElse("")
+tasks.matching { it.name == "preReleaseBuild" }.configureEach {
+    doFirst {
+        check(hasReleaseSigning) {
+            "Android release için android/key.properties dosyasına imza ayarlarını girin."
+        }
+        val apiUrl = dartDefines.get().split(",").map {
+            String(Base64.getDecoder().decode(it), Charsets.UTF_8)
+        }.lastOrNull { it.startsWith("API_BASE_URL=") }?.substringAfter("=")
+        val endpoint = apiUrl?.let { runCatching { URI(it) }.getOrNull() }
+        check(endpoint != null && endpoint.scheme == "https" && !endpoint.host.isNullOrBlank()
+            && endpoint.rawUserInfo == null && endpoint.rawQuery == null && endpoint.rawFragment == null
+            && endpoint.rawPath in listOf("", "/") && (endpoint.port == -1 || endpoint.port in 1..65535)) {
+            "Android release için API_BASE_URL geçerli bir kök HTTPS adresi olmalı."
         }
     }
 }

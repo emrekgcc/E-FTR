@@ -82,6 +82,14 @@ flutter build windows --release --dart-define=FTR_CLINIC_RELEASE=true --dart-def
 
 Klinik paketinde örnek hesap seçimini ve beslenme menülerini kapattım. Sunucunun üretim modunda FTR klinikleri açılıyor. Klinik oluşturma adımları ve servis ayarları [API kurulumunda](services/api/README.md).
 
+Android dağıtımı için `apps/eftr/android/key.properties` içinde `storeFile`, `storePassword`, `keyAlias` ve `keyPassword` alanlarını tanımlayın. `storeFile` için anahtar deposunun tam yolunu kullanın. Windows yollarında ileri eğik çizgi kullanabilirsiniz. Anahtar deposunu ve parola dosyasını Git dışında saklayın. [Flutter imzalama kılavuzu](https://docs.flutter.dev/deployment/android#sign-the-app)
+
+```powershell
+flutter build apk --release --dart-define=FTR_CLINIC_RELEASE=true --dart-define=API_BASE_URL=https://ftr.example.com
+```
+
+Bu komutta örnek alan adını kliniğin bağlanacağı ortak servis adresiyle değiştirin. Android release derlemesine imza ayarlarını ve kök HTTPS adresini zorunlu tuttum. Geliştirme sırasında `flutter run` ile debug sürümünü açabilirsiniz.
+
 ## Kontroller
 
 ```powershell
