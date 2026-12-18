@@ -293,3 +293,5 @@ Android release derlemesini dağıtım anahtarını kullanacak şekilde düzenle
 PostgreSQL 17, E-FTR ve Caddy için ortak Docker Compose kurulumunu ekledim. PostgreSQL uygulama rolünü yönetici hesabından ayırdım. Yalnız HTTPS girişini dışarıya açan yapılandırmada uygulama ve veritabanı dosyaları kalıcı birimlerde tutuluyor. Klinik davet dosyasının erişim izinlerini Unix ortamında yalnız dosya sahibiyle sınırlandırdım.
 
 Kurmaca PostgreSQL sunucusuna gerçek yerel HTTPS üzerinden hasta kaydı açılışı, kodla katılım, onay ve iki yönlü mesaj teslimi geçti. 54 API testinin tamamı tekrar geçti. Compose 5.8.1 ve Caddy 2.11.9 araçlarıyla yapılandırma doğrulandı. GitHub'a Docker imajı, Caddy üzerinden HTTPS kabulü ve yedekten dönüşü çalıştıracak iş ekledim. Bu bilgisayarda Docker motoru olmadığı için konteynerlerin ilk tam çalıştırmasını Actions'ta doğrulamak gerekiyor.
+
+İlk Actions kurulumunda API'ye otomatik olarak verilen IP, Caddy'nin sabit adresiyle çakıştı. Sabit adresi otomatik IP dağıtım aralığının dışında bıraktım. API ve Windows işleri geçmişti, dağıtım işinin yeni sürümü tekrar çalışacak.

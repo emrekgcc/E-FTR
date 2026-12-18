@@ -16,7 +16,7 @@ docker compose run --rm --no-deps api python -m eftr.cli migrate
 docker compose up -d api proxy
 ```
 
-Caddy DNS doğru yönlendirilmişse HTTPS sertifikasını otomatik alır. API ve PostgreSQL ayrı kapalı portlarda çalışır. Uvicorn yalnızca Caddy'nin Docker ağındaki adresinden gelen yönlendirme bilgilerini kabul eder. Varsayılan ağ adresi sunucudaki diğer Docker ağlarıyla çakışırsa `EFTR_PROXY_SUBNET` ve `EFTR_PROXY_IP` değerlerini birlikte değiştirin. PostgreSQL ve servis dosyaları kalıcı Docker birimlerindedir. [Caddy HTTPS belgeleri](https://caddyserver.com/docs/automatic-https)
+Caddy DNS doğru yönlendirilmişse HTTPS sertifikasını otomatik alır. API ve PostgreSQL ayrı kapalı portlarda çalışır. Uvicorn yalnızca Caddy'nin Docker ağındaki adresinden gelen yönlendirme bilgilerini kabul eder. Caddy'nin sabit IP'si otomatik adres dağıtım aralığı dışında kalır. Varsayılan ağ adresi sunucudaki diğer Docker ağlarıyla çakışırsa `EFTR_PROXY_SUBNET`, `EFTR_PROXY_DYNAMIC_RANGE` ve `EFTR_PROXY_IP` değerlerini birlikte değiştirin. PostgreSQL ve servis dosyaları kalıcı Docker birimlerindedir. [Caddy HTTPS belgeleri](https://caddyserver.com/docs/automatic-https)
 
 Dışarıdan `curl --fail https://ftr.example.com/health` ile servis yanıtını kontrol edin. Komuttaki örnek alan adını gerçek adresinizle değiştirin. Aynı adresi Windows, Android ve iOS klinik dağıtımlarında `API_BASE_URL` olarak kullanın.
 

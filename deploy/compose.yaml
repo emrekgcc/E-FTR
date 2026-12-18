@@ -82,6 +82,7 @@ networks:
     ipam:
       config:
         - subnet: ${EFTR_PROXY_SUBNET:-172.28.251.0/24}
+          ip_range: ${EFTR_PROXY_DYNAMIC_RANGE:-172.28.251.128/25}
   database:
     internal: true
 
