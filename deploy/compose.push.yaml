@@ -1,0 +1,29 @@
+services:
+  api:
+    environment:
+      EFTR_PUSH_ENABLED: "1"
+
+  push:
+    build:
+      context: ../services/api
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    command: ["python", "-m", "eftr.push_worker"]
+    environment:
+      EFTR_DATABASE_URL: postgresql+psycopg://eftr:${EFTR_DB_PASSWORD:?PostgreSQL parolası gerekli}@db:5432/eftr
+      EFTR_FCM_PROJECT: ${EFTR_FCM_PROJECT:?FCM proje kimliği gerekli}
+      GOOGLE_APPLICATION_CREDENTIALS: /run/secrets/fcm_credentials
+    secrets:
+      - fcm_credentials
+    networks:
+      - frontend
+      - database
+    security_opt:
+      - no-new-privileges:true
+    init: true
+
+secrets:
+  fcm_credentials:
+    file: ${EFTR_FCM_CREDENTIALS_FILE:?FCM hizmet hesabı dosyası gerekli}

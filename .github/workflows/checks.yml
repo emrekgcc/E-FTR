@@ -35,6 +35,8 @@ jobs:
       - name: Üretim paketini kur
         run: |
           docker compose config --quiet
+          touch "$RUNNER_TEMP/fcm-config-placeholder.json"
+          EFTR_FCM_PROJECT=eftr-kabul EFTR_FCM_CREDENTIALS_FILE="$RUNNER_TEMP/fcm-config-placeholder.json" docker compose -f compose.yaml -f compose.push.yaml config --quiet
           docker compose build api
           docker compose up -d --wait db
           docker compose run --rm --no-deps api python -m eftr.cli migrate
@@ -49,6 +51,7 @@ jobs:
             sleep 2
           done
           curl --silent --show-error --fail --cacert "$RUNNER_TEMP/eftr-ca.crt" https://localhost/health
+          curl --silent --show-error --fail --cacert "$RUNNER_TEMP/eftr-ca.crt" https://localhost/ready
           docker compose exec -T api python -m eftr.cli create-clinic --specialty physiotherapy --name 'Kurmaca kabul kliniği' --email eftr-kabul-ci@example.com --output /var/lib/eftr/kabul-daveti.json
           test "$(docker compose exec -T api stat -c %a /var/lib/eftr/kabul-daveti.json)" = 600
           docker compose exec -T api test -f /app/eftr/data/exercises.json

@@ -41,6 +41,23 @@ class SessionDevice(Base):
     created_at: Mapped[str] = mapped_column(String(40), default=timestamp)
 
 
+class PushDevice(Base):
+    __tablename__ = "push_devices"
+    token_hash: Mapped[str] = mapped_column(ForeignKey("sessions.token_hash", ondelete="CASCADE"), primary_key=True)
+    installation_id: Mapped[str] = mapped_column(String(1024), unique=True)
+
+
+class PushDelivery(Base):
+    __tablename__ = "push_deliveries"
+    __table_args__ = (UniqueConstraint("message_id", "token_hash"),)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=identifier)
+    message_id: Mapped[str] = mapped_column(ForeignKey("messages.id", ondelete="CASCADE"))
+    token_hash: Mapped[str] = mapped_column(ForeignKey("push_devices.token_hash", ondelete="CASCADE"), index=True)
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    available_at: Mapped[str] = mapped_column(String(40), default=timestamp, index=True)
+    lease_until: Mapped[str | None] = mapped_column(String(40), nullable=True)
+
+
 class LoginAttempt(Base):
     __tablename__ = "login_attempts"
     key: Mapped[str] = mapped_column(String(64), primary_key=True)

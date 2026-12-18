@@ -99,7 +99,9 @@ Arşiv sınırı 50 MB. Büyük ekler ayrı indirilebilir. İndirme sunucuda yet
 
 ## Uygulama açıkken mesaj güncellemeleri
 
-`GET /v1/message-updates` geçerli oturumla çağrılır. İlk yanıt bir değişiklik işareti döndürür. İstemci sonraki istekte bu değeri `cursor` olarak gönderir. Yalnızca kullanıcının görebildiği onaylı takipler yaklaşık saniyede bir yeniden kontrol edilir. Değişiklik varsa istek hemen, yoksa yaklaşık 20 saniye sonra döner. Beklerken veritabanı bağlantısı açık tutulmaz.
+`GET /v1/message-updates` geçerli oturumla çağrılır. İlk yanıt bir değişiklik işareti döndürür. İstemci sonraki istekte bu değeri `cursor` olarak gönderir. Yalnızca kullanıcının görebildiği ilişkilerin katılım durumu ile onaylı takiplerin mesaj değişiklikleri yaklaşık saniyede bir yeniden kontrol edilir. Değişiklik varsa istek hemen, yoksa yaklaşık 20 saniye sonra döner. Beklerken veritabanı bağlantısı açık tutulmaz.
+
+Telefon bildirimi hizmeti `EFTR_PUSH_ENABLED=1` ile etkinleşir. `GET /v1/push-device` geçerli Android veya iOS oturumu için kullanılabilirlik ve kayıt durumunu döndürür. `PUT` ile `installation_id` bildirilir, `DELETE` geçerli cihaz kaydını kaldırır. Aynı Firebase kurulum kimliği bir oturuma bağlanır ve çıkış veya oturum iptaliyle kayıt silinir. Mesaj işlemiyle birlikte yalnız yetkili alıcı cihazları için teslim kaydı oluşturulur. `python -m eftr.push_worker` kuyruktaki kayıtları işler ve FCM'ye yalnız genel yeni mesaj uyarısı gönderir. Oturum dışı cihaz kayıtları ve teslim kuyruğu yedeğe taşınmaz.
 
 İşaret mesaj içeriği taşımaz. İstemci değişiklikte takipleri ve açık konuşmayı mevcut yetkili uç noktalardan yeniler. Oturum iptal edilirse istek 401 döner. Bağlantı döndüğünde istemci son işaretinden devam eder. Arka plan cihaz bildirimi için ayrı bir bildirim altyapısı gerekir.
 

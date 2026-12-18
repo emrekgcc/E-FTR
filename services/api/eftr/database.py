@@ -21,8 +21,13 @@ def create_database(url: str | None = None):
     is_sqlite = database_url.get_backend_name() == "sqlite"
     if is_sqlite:
         data_directory.mkdir(parents=True, exist_ok=True)
-    options = {"check_same_thread": False} if is_sqlite else {}
-    engine = create_engine(database_url, connect_args=options, hide_parameters=True)
+    options = {"check_same_thread": False} if is_sqlite else (
+        {} if "connect_timeout" in database_url.query else {"connect_timeout": 5}
+    )
+    engine = create_engine(
+        database_url, connect_args=options, hide_parameters=True,
+        pool_pre_ping=not is_sqlite,
+    )
     if is_sqlite:
         @event.listens_for(engine, "connect")
         def configure_sqlite(connection, _):

@@ -8,3 +8,4 @@ pydantic[email]>=2.13,<3
 python-multipart>=0.0.20,<1
 tzdata>=2025.2
 pillow>=12,<13
+google-auth[requests]>=2.40,<3

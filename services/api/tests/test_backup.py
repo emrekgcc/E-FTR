@@ -4,10 +4,11 @@ from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import inspect, text
+from sqlalchemy import inspect, select, text
 from sqlalchemy.engine import make_url
 
 from eftr.app import create_app
+from eftr import models as m
 from eftr.cli import create_clinic, main
 from eftr.database import create_database
 
@@ -52,6 +53,7 @@ def test_backup_and_restore_care_with_attachment_permissions(tmp_path, monkeypat
     backup = tmp_path / "snapshot"
     monkeypatch.setenv("EFTR_DATABASE_URL", source_url)
     monkeypatch.setenv("EFTR_DATA_DIR", str(original))
+    monkeypatch.setenv("EFTR_PUSH_ENABLED", "1")
     call_cli(monkeypatch, "migrate")
     app = create_app()
     expert = {"email": "uzman@example.com", "password": uuid4().hex}
@@ -66,7 +68,10 @@ def test_backup_and_restore_care_with_attachment_permissions(tmp_path, monkeypat
             expert_auth = headers(client.post("/v1/auth/activate", json={
                 **expert, "name": "Örnek Uzman", "invitation": clinic["invitation"],
             }))
-            patient_auth = headers(client.post("/v1/auth/register", json={**patient, "name": "Örnek Hasta"}))
+            patient_auth = headers(client.post("/v1/auth/register", json={**patient, "name": "Örnek Hasta"},
+                                               headers={"X-EFTR-Platform": "android"}))
+            assert client.put("/v1/push-device", json={"installation_id": uuid4().hex},
+                              headers=patient_auth).status_code == 200
             headers(client.post("/v1/auth/register", json={**stranger, "name": "Örnek Başka Hasta"}))
             joined = client.post("/v1/relationships/join", json={"code": clinic["join_code"]}, headers=patient_auth)
             assert joined.status_code == 200
@@ -76,6 +81,8 @@ def test_backup_and_restore_care_with_attachment_permissions(tmp_path, monkeypat
             sent = client.post(path + "/messages", json={"body": "Kurmaca takip mesajı"},
                                headers={**expert_auth, "Idempotency-Key": str(uuid4())})
             assert sent.status_code == 201
+            with app.state.sessions() as db:
+                assert db.scalar(select(m.PushDelivery.id))
             saved = client.post(path + "/attachments", headers=expert_auth,
                                 files={"file": ("deneme.pdf", pdf, "application/pdf")})
             assert saved.status_code == 201
@@ -106,6 +113,9 @@ def test_backup_and_restore_care_with_attachment_permissions(tmp_path, monkeypat
         call_cli(monkeypatch, "restore", "--input", backup)
     app = create_app()
     try:
+        with app.state.sessions() as db:
+            assert db.scalar(select(m.PushDevice.token_hash)) is None
+            assert db.scalar(select(m.PushDelivery.id)) is None
         with TestClient(app) as client:
             assert client.get(path, headers=patient_auth).status_code == 401
             patient_auth = headers(client.post("/v1/auth/login", json=patient))

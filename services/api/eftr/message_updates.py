@@ -25,11 +25,9 @@ def message_cursor(sessions, authorization, ftr_only):
         )
         if ftr_only:
             scope &= care.clinic_id.in_(select(m.Clinic.id).where(m.Clinic.specialty == "physiotherapy"))
-        rows = db.execute(select(care.id, care.expert_id, func.count(m.Message.id)).outerjoin(
-            m.Message, m.Message.relationship_id == care.id,
-        ).where(
-            scope, care.status == "approved",
-        ).group_by(care.id, care.expert_id).order_by(care.id))
+        rows = db.execute(select(care.id, care.expert_id, care.status, func.count(m.Message.id)).outerjoin(
+            m.Message, (m.Message.relationship_id == care.id) & (care.status == "approved"),
+        ).where(scope).group_by(care.id, care.expert_id, care.status).order_by(care.id))
         # Include the count so a message committed out of timestamp order still changes the cursor.
         return digest(json.dumps([user.id, [tuple(row) for row in rows]], separators=(",", ":")))
 

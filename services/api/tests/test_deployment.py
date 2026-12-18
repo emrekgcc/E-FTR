@@ -3,6 +3,7 @@ from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy.exc import OperationalError
 from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 
 from eftr.app import create_app
@@ -73,6 +74,16 @@ def test_production_accepts_only_the_configured_https_host(tmp_path, monkeypatch
     try:
         with TestClient(app, base_url="https://eftr.example.com") as client:
             assert client.get("/health").status_code == 200
+            assert client.get("/ready").json() == {"status": "ready"}
+            def unavailable(*args, **kwargs):
+                raise OperationalError(None, None, Exception("synthetic database outage"))
+            with monkeypatch.context() as outage:
+                outage.setattr(app.state.engine, "connect", unavailable)
+                assert client.get("/health").status_code == 200
+                result = client.get("/ready")
+                assert result.status_code == 503
+                assert result.json() == {"status": "unavailable"}
+            assert client.get("/ready").status_code == 200
             assert client.get("/health", headers={"Host": "other.example.com"}).status_code == 400
             assert client.get("/docs").status_code == 404
             assert client.get("/openapi.json").status_code == 404

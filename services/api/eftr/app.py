@@ -13,7 +13,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from sqlalchemy import delete, select, update
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from . import models as m, records as out, schemas as s
@@ -31,6 +31,7 @@ from .deployment import production_host
 from .schema import prepare_schema
 from .security import authenticate, check_login, digest, new_session, passwords, public_user
 from .session_routes import session_routes
+from .push_routes import enqueue_message, push_enabled, push_routes
 from .photos import photo_routes
 from .media import media_routes
 from .files import store_upload
@@ -43,6 +44,7 @@ from .exercise_templates import template_routes
 def create_app(database_url=None, data_directory=None, email_sender=None):
     sender = email_sender if email_sender is not None else configured_sender()
     public_host = production_host(database_url, data_directory, sender)
+    notifications = push_enabled()
     documentation = {"openapi_url": None} if public_host else {}
     app = FastAPI(title="E-FTR ortak servis", version="0.3.0", **documentation)
     app.add_middleware(RequestSizeLimit)
@@ -72,6 +74,7 @@ def create_app(database_url=None, data_directory=None, email_sender=None):
     User = Annotated[m.User, Depends(current_user)]
     app.include_router(account_email_routes(database, sessions, current_user, sender))
     app.include_router(session_routes(database, current_user))
+    app.include_router(push_routes(database, current_user, notifications))
     app.include_router(message_update_routes(sessions, ftr_only=bool(public_host)))
     app.include_router(photo_routes(database, current_user, storage))
     app.include_router(media_routes(database, current_user, storage))
@@ -89,7 +92,7 @@ def create_app(database_url=None, data_directory=None, email_sender=None):
 
     @app.exception_handler(RequestValidationError)
     async def validation_error(request, error):
-        if not request.url.path.startswith("/v1/auth/"):
+        if not request.url.path.startswith(("/v1/auth/", "/v1/push-device")):
             return await request_validation_exception_handler(request, error)
         details = [{key: value for key, value in item.items() if key not in ("input", "ctx")}
                    for item in error.errors()]
@@ -137,6 +140,16 @@ def create_app(database_url=None, data_directory=None, email_sender=None):
     @app.get("/health")
     def health():
         return {"status": "ok", "service": "eftr", "version": app.version}
+
+    @app.get("/ready")
+    def ready(db: Db):
+        try:
+            db.scalar(select(m.User.id).limit(1))
+            if storage.is_dir() and os.access(storage, os.W_OK):
+                return {"status": "ready"}
+        except SQLAlchemyError:
+            pass
+        return JSONResponse({"status": "unavailable"}, status_code=503)
 
     @app.post("/v1/auth/register", status_code=201)
     def register(data: s.Register, request: Request, db: Db):
@@ -456,7 +469,7 @@ def create_app(database_url=None, data_directory=None, email_sender=None):
 
     @app.post("/v1/relationships/{care_id}/messages", status_code=201)
     def send_message(care_id: str, data: s.MessageInput, request: Request, user: User, db: Db, idempotency_key: Key = None):
-        care_for_user(db, user, care_id, write=True)
+        care = care_for_user(db, user, care_id, write=True)
         if data.attachment_id:
             file = db.get(m.Attachment, data.attachment_id)
             if not file or file.relationship_id != care_id or file.uploader_id != user.id:
@@ -465,6 +478,8 @@ def create_app(database_url=None, data_directory=None, email_sender=None):
             row = m.Message(relationship_id=care_id, sender_id=user.id, **data.model_dump())
             db.add(row)
             db.flush()
+            if notifications:
+                enqueue_message(db, care, row, user)
             return out.message(row)
         return mutation(db, user, request, data.model_dump(mode="json"), idempotency_key, save)
 

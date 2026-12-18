@@ -295,3 +295,11 @@ PostgreSQL 17, E-FTR ve Caddy için ortak Docker Compose kurulumunu ekledim. Pos
 Kurmaca PostgreSQL sunucusuna gerçek yerel HTTPS üzerinden hasta kaydı açılışı, kodla katılım, onay ve iki yönlü mesaj teslimi geçti. 54 API testinin tamamı tekrar geçti. Compose 5.8.1 ve Caddy 2.11.9 araçlarıyla yapılandırma doğrulandı. GitHub'a Docker imajı, Caddy üzerinden HTTPS kabulü ve yedekten dönüşü çalıştıracak iş ekledim. Bu bilgisayarda Docker motoru olmadığı için konteynerlerin ilk tam çalıştırmasını Actions'ta doğrulamak gerekiyor.
 
 İlk Actions kurulumunda API'ye otomatik olarak verilen IP, Caddy'nin sabit adresiyle çakıştı. Sabit adresi otomatik IP dağıtım aralığının dışında bıraktım. API ve Windows işleri geçmişti, dağıtım işinin yeni sürümü tekrar çalışacak.
+
+IP düzeltmesinin ardından `d94e798` sürümünde GitHub'ın dağıtım, API ve Windows işleri geçti. Kurmaca Docker ortamında Caddy HTTPS bağlantısı, PostgreSQL uygulama rolü, hasta katılımı, iki yönlü mesaj teslimi ve yedekten dönüş doğrulandı.
+
+## 18 Aralık 2026 - Canlı katılım ve telefon bildirimi servisi
+
+Katılım isteği ve uzman onayı da canlı değişiklik işaretini güncelliyor. Firebase Installation ID kaydını geçerli telefon oturumuna bağladım. Mesaj veritabanına kaydedilirken yalnız yetkili alıcının kayıtlı cihazı için bildirim kuyruğu oluşturuluyor. İşçi teslim öncesinde erişimi kontrol ediyor, geçici hataları yeniden deniyor ve çıkış, süre sonu veya geçersiz cihaz kayıtlarını temizliyor. Sağlık bilgileri ve mesaj metni bildirim sağlayıcısına taşınmıyor. Cihaz kayıtları ve kuyruğu yedek dışında bıraktım.
+
+PostgreSQL şema sürümü 0004. Kurmaca sağlayıcıyla alıcı ayrımı, tekrar eden işlem, cihaz değişikliği, çıkış, kapalı takip, süre sonu, yeniden deneme ve yedek geri dönüşü sınandı. Sunucuya `/ready` denetimini ve PostgreSQL bağlantı yenilemesini ekledim. 63 API testi SQLite ve PostgreSQL ile geçti. Firebase proje erişimi HTTP 401 döndüğü için gerçek sağlayıcı teslimi doğrulanmayı bekliyor.

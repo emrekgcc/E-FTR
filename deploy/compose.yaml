@@ -49,6 +49,8 @@ services:
       - --forwarded-allow-ips
       - ${EFTR_PROXY_IP:-172.28.251.2}
       - --no-access-log
+      - --timeout-keep-alive
+      - "30"
     volumes:
       - service-data:/var/lib/eftr
       - backups:/var/lib/eftr-backups

@@ -70,6 +70,25 @@ def program_body():
 
 
 @pytest.mark.parametrize("context", ["sqlite", "postgresql"], indirect=True)
+def test_live_updates_include_join_and_approval_without_notifying_another_clinic(context):
+    client, app, auth, codes = context
+    route = "/v1/message-updates"
+    before = {name: client.get(route, headers=headers).json()["cursor"] for name, headers in auth.items()}
+    result = client.post("/v1/relationships/join", json={"code": codes[0]["join_code"]}, headers=auth["patient"])
+    assert result.status_code == 200
+    pending = {name: client.get(route, headers=headers).json()["cursor"] for name, headers in auth.items()}
+    assert pending["patient"] != before["patient"]
+    assert pending["expert"] != before["expert"]
+    assert pending["other"] == before["other"]
+    path = f"/v1/relationships/{result.json()['id']}"
+    assert client.post(path + "/decision", json={"decision": "approved"}, headers=auth["expert"]).status_code == 200
+    after = {name: client.get(route, headers=headers).json()["cursor"] for name, headers in auth.items()}
+    assert after["patient"] != pending["patient"]
+    assert after["expert"] != pending["expert"]
+    assert after["other"] == before["other"]
+
+
+@pytest.mark.parametrize("context", ["sqlite", "postgresql"], indirect=True)
 def test_message_wait_rechecks_access_and_wakes_only_for_visible_changes(context, monkeypatch):
     client, app, auth, codes = context
     care_id = approved(context)
