@@ -38,6 +38,7 @@ class _CareScreenState extends State<CareScreen> {
   void initState() {
     super.initState();
     tab = widget.initialTab;
+    if (tab == 3) _scrollToLatestMessage();
   }
 
   bool fullHistory = false;
@@ -57,7 +58,27 @@ class _CareScreenState extends State<CareScreen> {
   void didUpdateWidget(covariant CareScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (!oldWidget.care.closed && widget.care.closed) message.clear();
-    if (tab == 3) markVisibleMessages(widget.care);
+    if (tab == 3) {
+      if (oldWidget.care.messages.lastOrNull?['id'] !=
+          widget.care.messages.lastOrNull?['id']) {
+        final nearEnd = !scroll.hasClients || scroll.position.extentAfter < 160;
+        if (nearEnd ||
+            widget.care.messages.lastOrNull?['sender_id'] ==
+                context.read<Workspace>().account?.id) {
+          _scrollToLatestMessage();
+        }
+      }
+      markVisibleMessages(widget.care);
+    }
+  }
+
+  void _scrollToLatestMessage() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || tab != 3 || !scroll.hasClients) return;
+      if (scroll.position.hasContentDimensions) {
+        scroll.jumpTo(scroll.position.maxScrollExtent);
+      }
+    });
   }
 
   void markVisibleMessages(Care care) {
@@ -108,20 +129,24 @@ class _CareScreenState extends State<CareScreen> {
       actionError = null;
     });
     if (scroll.hasClients) scroll.jumpTo(0);
-    if (index == 3) markVisibleMessages(widget.care);
+    if (index == 3) {
+      _scrollToLatestMessage();
+      markVisibleMessages(widget.care);
+    }
   }
 
   Future<void> openCareEditor(Widget child) =>
       openEditor(context, child, careId: widget.care.id);
 
   Future<void> send() async {
-    if (!widget.care.approved || message.text.trim().isEmpty) return;
+    if (sending || !widget.care.approved || message.text.trim().isEmpty) return;
+    final draft = message.text;
     setState(() {
       sending = true;
       actionError = null;
     });
     final state = context.read<Workspace>();
-    final body = <String, dynamic>{'body': message.text.trim()};
+    final body = <String, dynamic>{'body': draft.trim()};
     final ok = await state.write(
       'POST',
       '/v1/relationships/${widget.care.id}/messages',
@@ -132,7 +157,8 @@ class _CareScreenState extends State<CareScreen> {
     setState(() {
       sending = false;
       if (ok) {
-        message.clear();
+        retry.complete();
+        if (message.text == draft) message.clear();
       } else {
         actionError = state.error;
       }
@@ -1000,6 +1026,7 @@ class _CareScreenState extends State<CareScreen> {
         ...care.messages.map((entry) {
           final own = entry['sender_id'] == state.account!.id;
           return Align(
+            key: ValueKey('message-${entry['id']}'),
             alignment: own ? Alignment.centerRight : Alignment.centerLeft,
             child: Container(
               constraints: const BoxConstraints(maxWidth: 530),
@@ -1043,6 +1070,7 @@ class _CareScreenState extends State<CareScreen> {
           const Divider(),
           const SizedBox(height: 12),
           TextField(
+            key: const ValueKey('message-composer'),
             controller: message,
             maxLines: 3,
             minLines: 1,
@@ -1051,6 +1079,7 @@ class _CareScreenState extends State<CareScreen> {
           ),
           const SizedBox(height: 12),
           Align(
+            key: const ValueKey('message-send-action'),
             alignment: Alignment.centerRight,
             child: FilledButton.icon(
               onPressed: sending ? null : send,
@@ -1059,9 +1088,11 @@ class _CareScreenState extends State<CareScreen> {
             ),
           ),
           const SizedBox(height: 12),
-          const Text(
-            'Acil yardım kanalı değildir. Uygulama kapalıyken henüz bildirim gönderilmez.',
-            style: TextStyle(color: muted, fontSize: 12),
+          Text(
+            state.notificationAvailable
+                ? 'Acil yardım kanalı değildir. Telefon bildirimlerini Profil’den yönetebilirsiniz.'
+                : 'Acil yardım kanalı değildir.',
+            style: const TextStyle(color: muted, fontSize: 12),
           ),
         ],
       ],

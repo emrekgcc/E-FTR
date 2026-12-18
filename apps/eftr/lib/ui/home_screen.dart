@@ -32,7 +32,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final form = GlobalKey<FormState>();
     bool sending = false;
     final state = context.read<Workspace>();
-    await showDialog(
+    final route = DialogRoute<void>(
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, update) => AlertDialog(
@@ -80,7 +80,10 @@ class _HomeScreenState extends State<HomeScreen> {
                         '/v1/relationships/join',
                         {'code': code.text.trim()},
                       );
-                      if (!context.mounted) return;
+                      if (!context.mounted ||
+                          ModalRoute.of(context)?.isCurrent != true) {
+                        return;
+                      }
                       if (ok) {
                         Navigator.pop(context);
                       } else {
@@ -100,6 +103,8 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
       ),
     );
+    await Navigator.of(context, rootNavigator: true).push(route);
+    await route.completed;
     code.dispose();
   }
 

@@ -138,3 +138,36 @@ jobs:
           name: E-FTR-Windows
           path: apps/eftr/build/windows/x64/runner/Release/
           retention-days: 14
+
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: apps/eftr
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          flutter-version: '3.38.3'
+          channel: stable
+          cache: true
+      - run: flutter pub get --enforce-lockfile
+      - name: Kurmaca Android klinik paketi
+        run: |
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          password=$(openssl rand -hex 24)
+          keytool -genkeypair -alias eftr-qa -keyalg EC -groupname secp256r1 -validity 2 -keystore "$RUNNER_TEMP/eftr-qa.p12" -storetype PKCS12 -storepass "$password" -keypass "$password" -dname 'CN=E-FTR QA'
+          umask 077
+          printf 'storeFile=%s\nkeyAlias=eftr-qa\nstorePassword=%s\nkeyPassword=%s\n' "$RUNNER_TEMP/eftr-qa.p12" "$password" "$password" > android/key.properties
+          cat > android/app/google-services.json <<'JSON'
+          {"project_info":{"project_number":"123456789012","project_id":"eftr-qa-synthetic","storage_bucket":"eftr-qa-synthetic.appspot.com"},"client":[{"client_info":{"mobilesdk_app_id":"1:123456789012:android:0123456789abcdef012345","android_client_info":{"package_name":"com.emrekucukgocer.eftr"}},"api_key":[{"current_key":"AIzaSySyntheticExampleOnlyNotARealKey123"}],"services":{}}],"configuration_version":"1"}
+          JSON
+          flutter build apk --release --target-platform android-arm64 \
+            --dart-define=FTR_CLINIC_RELEASE=true --dart-define=API_BASE_URL=https://ftr.example.test \
+            --dart-define=EFTR_FCM_PROJECT=eftr-qa-synthetic \
+            --dart-define=EFTR_FCM_APP_ID=1:123456789012:android:0123456789abcdef012345 \
+            --dart-define=EFTR_FCM_API_KEY=AIzaSySyntheticExampleOnlyNotARealKey123 \
+            --dart-define=EFTR_FCM_SENDER_ID=123456789012
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify build/app/outputs/flutter-apk/app-release.apk

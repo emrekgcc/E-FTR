@@ -1,9 +1,11 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:http/http.dart' as http;
+import 'package:http/io_client.dart';
 import '../domain/models.dart';
 
 class ApiFailure implements Exception {
@@ -27,7 +29,13 @@ String mutationId() {
 
 class Api {
   Api({http.Client? client, String? baseUrl})
-    : _client = client ?? http.Client(),
+    : _client =
+          client ??
+          (kIsWeb
+              ? http.Client()
+              : IOClient(
+                  HttpClient()..idleTimeout = const Duration(seconds: 3),
+                )),
       baseUrl =
           baseUrl ??
           const String.fromEnvironment(
@@ -80,28 +88,36 @@ class Api {
     String? key,
     bool asBytes = false,
   }) async {
-    try {
-      final timeout = Duration(seconds: asBytes ? 90 : 20);
-      final request = http.Request(method, _url(path));
-      request.headers.addAll({
-        ..._headers,
-        'Content-Type': 'application/json',
-        'Idempotency-Key': ?key,
-      });
-      if (body != null) request.body = jsonEncode(body);
-      final response = await http.Response.fromStream(
-        await _client.send(request).timeout(timeout),
-      ).timeout(timeout);
-      if (asBytes && response.statusCode < 400) return response.bodyBytes;
-      return _decode(response);
-    } on TimeoutException {
-      throw const ApiFailure(
-        'Sunucuya ulaşılamadı. Bağlantınızı kontrol edip tekrar deneyin.',
-      );
-    } on http.ClientException {
-      throw const ApiFailure(
-        'Sunucu bağlantısı kurulamadı. Yerel servis açık mı kontrol edin.',
-      );
+    final timeout = Duration(seconds: asBytes ? 90 : 20);
+    final url = _url(path);
+    final headers = {
+      ..._headers,
+      'Content-Type': 'application/json',
+      'Idempotency-Key': ?key,
+    };
+    final encoded = body == null ? null : jsonEncode(body);
+    final canRetry =
+        method == 'GET' ||
+        (method == 'POST' && path.endsWith('/messages') && key != null);
+    for (var attempt = 0; ; attempt++) {
+      try {
+        final request = http.Request(method, url)..headers.addAll(headers);
+        if (encoded != null) request.body = encoded;
+        final response = await http.Response.fromStream(
+          await _client.send(request).timeout(timeout),
+        ).timeout(timeout);
+        if (asBytes && response.statusCode < 400) return response.bodyBytes;
+        return _decode(response);
+      } on TimeoutException {
+        throw const ApiFailure(
+          'Sunucuya ulaşılamadı. Bağlantınızı kontrol edip tekrar deneyin.',
+        );
+      } on http.ClientException {
+        if (canRetry && attempt == 0) continue;
+        throw const ApiFailure(
+          'Sunucu bağlantısı kurulamadı. İnternet bağlantınızı ve servis erişimini kontrol edin.',
+        );
+      }
     }
   }
 

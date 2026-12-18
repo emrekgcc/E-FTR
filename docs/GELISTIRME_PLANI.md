@@ -127,6 +127,8 @@ FTR pilotuna geçiş için ayrı bir HTTPS ortamında kurmaca kayıtlarla tekrar
 
 Uygulama açıkken konuşma ve okunmamış sayaçları yeni mesaj geldiğinde kendiliğinden yenilenir. İstemci bağlantı yeniden kurulduğunda son değişiklik işaretinden devam eder.
 
-FTR klinik paketi kök HTTPS adresiyle derlenir ve örnek hesapları açmaz. Üretim sunucusu yalnız FTR kliniklerinin katılım ve takip akışını sunar. Gerçek sunucu adresiyle dağıtım, fiziksel cihaz doğrulaması ve uygulama kapalıyken cihaz bildirimi açık.
+FTR klinik paketi kök HTTPS adresiyle derlenir ve örnek hesapları açmaz. Üretim sunucusu yalnız FTR kliniklerinin katılım ve takip akışını sunar. Gerçek sunucu adresiyle dağıtım ve fiziksel cihaz doğrulaması açık.
 
-Ortak sunucu için PostgreSQL, API ve Caddy içeren Docker Compose yapılandırmasını ekledim. Kurmaca HTTPS ortamında hesap, kodla katılım, uzman onayı ve iki yönlü mesaj teslimi otomatik doğrulanıyor. Gerçek alan adında kurulum ve ilk klinik kabulü açık.
+Ortak sunucu için PostgreSQL, API ve Caddy içeren Docker Compose yapılandırmasını ekledim. Kurmaca HTTPS ortamında hesap, kodla katılım, uzman onayı, iki yönlü mesaj teslimi ve yedekten dönüş otomatik doğrulanıyor. Telefon bildirim istemcisi ve teslim kuyruğu eklendi. Firebase proje ayarlarıyla gerçek arka plan bildirimi kabulü, gerçek alan adında kurulum ve ilk klinik kabulü açık.
+
+Windows fizyoterapist uygulaması ve Android Pixel 7 emülatöründeki hasta uygulaması aynı geçici HTTPS/PostgreSQL servisine bağlandı. Hasta kodla katıldı, uzman onayladı ve iki tarafta da gelen mesaj kendiliğinden göründü. ARM64 ve x86_64 Android release paketleri kurmaca imza ve Firebase ayarlarıyla derlenip doğrulandı. Gerçek Firebase proje erişimi 401 hatası döndüğü için fiziksel telefonlarda arka plan teslimi sınanamadı.

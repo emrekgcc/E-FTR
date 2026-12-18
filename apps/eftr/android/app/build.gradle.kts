@@ -1,12 +1,19 @@
 import java.util.Properties
 import java.net.URI
 import java.util.Base64
+import groovy.json.JsonSlurper
 
 plugins {
     id("com.android.application")
     id("kotlin-android")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
+    id("com.google.gms.google-services") apply false
+}
+
+val firebaseConfig = file("google-services.json")
+if (firebaseConfig.isFile) {
+    apply(plugin = "com.google.gms.google-services")
 }
 
 val signingProperties = Properties()
@@ -64,14 +71,41 @@ tasks.matching { it.name == "preReleaseBuild" }.configureEach {
         check(hasReleaseSigning) {
             "Android release için android/key.properties dosyasına imza ayarlarını girin."
         }
-        val apiUrl = dartDefines.get().split(",").map {
+        val defines = dartDefines.get().split(",").map {
             String(Base64.getDecoder().decode(it), Charsets.UTF_8)
-        }.lastOrNull { it.startsWith("API_BASE_URL=") }?.substringAfter("=")
+        }
+        val apiUrl = defines.lastOrNull { it.startsWith("API_BASE_URL=") }?.substringAfter("=")
         val endpoint = apiUrl?.let { runCatching { URI(it) }.getOrNull() }
         check(endpoint != null && endpoint.scheme == "https" && !endpoint.host.isNullOrBlank()
             && endpoint.rawUserInfo == null && endpoint.rawQuery == null && endpoint.rawFragment == null
             && endpoint.rawPath in listOf("", "/") && (endpoint.port == -1 || endpoint.port in 1..65535)) {
             "Android release için API_BASE_URL geçerli bir kök HTTPS adresi olmalı."
+        }
+        val firebaseKeys = listOf("EFTR_FCM_PROJECT", "EFTR_FCM_APP_ID",
+            "EFTR_FCM_API_KEY", "EFTR_FCM_SENDER_ID")
+        val firebaseValues = firebaseKeys.map { key ->
+            defines.lastOrNull { it.startsWith("$key=") }?.substringAfter("=")
+        }
+        if (firebaseValues.any { it != null }) {
+            check(firebaseValues.all { !it.isNullOrBlank() } && firebaseConfig.isFile) {
+                "FCM bildirimli release için dört Firebase ayarı ve app/google-services.json gerekli."
+            }
+            val config = runCatching {
+                JsonSlurper().parse(firebaseConfig) as? Map<*, *>
+            }.getOrNull()
+            val project = config?.get("project_info") as? Map<*, *>
+            val clients = (config?.get("client") as? List<*>).orEmpty()
+                .filterIsInstance<Map<*, *>>()
+            val client = clients.firstOrNull {
+                (it["client_info"] as? Map<*, *>)?.get("mobilesdk_app_id") == firebaseValues[1]
+            }
+            val apiKeys = (client?.get("api_key") as? List<*>).orEmpty()
+                .filterIsInstance<Map<*, *>>()
+            check(project?.get("project_id") == firebaseValues[0]
+                && project?.get("project_number").toString() == firebaseValues[3]
+                && apiKeys.any { it["current_key"] == firebaseValues[2] }) {
+                "Firebase istemci ayarları google-services.json ile eşleşmeli."
+            }
         }
     }
 }

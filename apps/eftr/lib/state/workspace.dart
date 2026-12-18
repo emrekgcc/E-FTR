@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
 import '../data/api.dart';
 import '../data/demo_accounts.dart';
+import '../data/phone_notifications.dart';
 import '../data/session_storage.dart';
 import '../domain/models.dart';
 
@@ -13,12 +14,14 @@ class Workspace extends ChangeNotifier {
     this.sessionStorage,
     this.liveMessages = false,
     this.ftrOnly = false,
+    this.phoneNotifications,
   });
   final Api api;
   final List<DemoScenario> scenarios;
   final SessionStorage? sessionStorage;
   final bool liveMessages;
   final bool ftrOnly;
+  final PhoneNotifications? phoneNotifications;
   bool get isDemo => scenarios.isNotEmpty;
   bool get canRememberSession => !isDemo && sessionStorage != null;
   Account? account;
@@ -29,6 +32,13 @@ class Workspace extends ChangeNotifier {
   Care? selected;
   String? error;
   bool busy = false;
+  bool notificationAvailable = false;
+  bool notificationActive = false;
+  bool notificationBusy = false;
+  String? notificationError;
+  bool _phoneWasUsed = false;
+  Future<void> _phoneTasks = Future<void>.value();
+  StreamSubscription<String>? _tokenRefresh;
   DateTime? refreshedAt;
   Timer? _timer;
   Completer<void>? _messageWatch;
@@ -157,6 +167,205 @@ class Workspace extends ChangeNotifier {
       final stop = _messageWatch = Completer<void>();
       unawaited(_watchMessages(identity, stop));
     }
+    unawaited(_loadPhoneNotifications(identity));
+  }
+
+  void onResume() {
+    if (account == null) return;
+    unawaited(refresh(silent: true));
+    unawaited(_loadPhoneNotifications(_identity));
+  }
+
+  Future<void> _queuePhone(Future<void> Function() operation) {
+    final next = _phoneTasks.then((_) => operation());
+    _phoneTasks = next.catchError((Object _) {});
+    return next;
+  }
+
+  Future<void> _loadPhoneNotifications(int identity) {
+    final phone = phoneNotifications;
+    final accountId = account?.id;
+    if (phone == null || accountId == null) return Future<void>.value();
+    return _queuePhone(() async {
+      if (identity != _identity) return;
+      notificationBusy = true;
+      _notify();
+      try {
+        final status = await api.request('GET', '/v1/push-device');
+        if (identity != _identity) return;
+        notificationAvailable = status['available'] == true;
+        notificationActive =
+            status['registered'] == true && notificationAvailable;
+        if (!notificationAvailable) {
+          await _tokenRefresh?.cancel();
+          _tokenRefresh = null;
+          return;
+        }
+        final optedIn = await phone.optedIn(accountId);
+        if (identity != _identity) return;
+        if (optedIn) {
+          await _registerPhone(
+            phone,
+            identity,
+            accountId,
+            askPermission: false,
+          );
+        } else if (notificationActive) {
+          await api.request('DELETE', '/v1/push-device');
+          if (identity == _identity) notificationActive = false;
+        }
+      } catch (_) {
+        if (identity == _identity) {
+          notificationError =
+              'Telefon bildirimi ayarı doğrulanamadı. Tekrar deneyin.';
+        }
+      } finally {
+        if (identity == _identity) {
+          notificationBusy = false;
+          _notify();
+        }
+      }
+    });
+  }
+
+  Future<void> _registerPhone(
+    PhoneNotifications phone,
+    int identity,
+    String accountId, {
+    required bool askPermission,
+  }) async {
+    await _tokenRefresh?.cancel();
+    _tokenRefresh = null;
+    if (identity != _identity) return;
+    _phoneWasUsed = true;
+    final installationId = await phone.registrationId(
+      requestPermission: askPermission,
+    );
+    if (identity != _identity) return;
+    if (installationId == null || installationId.isEmpty) {
+      if (notificationActive) {
+        await api.request('DELETE', '/v1/push-device');
+      }
+      try {
+        await phone.deactivate();
+        if (identity == _identity) _phoneWasUsed = false;
+      } catch (_) {
+        // There may be no provider registration when permission is denied.
+      }
+      if (identity == _identity) {
+        notificationActive = false;
+        notificationError =
+            'Telefon bildirim izni alınamadı. Cihaz ayarlarını kontrol edin.';
+      }
+      return;
+    }
+    if (askPermission) await phone.setOptIn(accountId, true);
+    if (identity != _identity) return;
+    await api.request(
+      'PUT',
+      '/v1/push-device',
+      body: {'installation_id': installationId},
+    );
+    if (identity != _identity) return;
+    notificationActive = true;
+    notificationError = null;
+    _tokenRefresh = phone.registrationChanges.listen(
+      (value) {
+        unawaited(
+          _queuePhone(() async {
+            if (identity != _identity || !notificationActive) return;
+            try {
+              await api.request(
+                'PUT',
+                '/v1/push-device',
+                body: {'installation_id': value},
+              );
+            } catch (_) {
+              if (identity == _identity) {
+                notificationActive = false;
+                notificationError =
+                    'Telefon bildirimi kaydı yenilenemedi. Tekrar deneyin.';
+                _notify();
+              }
+            }
+          }),
+        );
+      },
+      onError: (Object _) {
+        if (identity == _identity) {
+          notificationError =
+              'Telefon bildirimi kaydı yenilenemedi. Tekrar deneyin.';
+          _notify();
+        }
+      },
+    );
+  }
+
+  Future<void> setPhoneNotifications(bool enabled) {
+    final phone = phoneNotifications;
+    final accountId = account?.id;
+    final identity = _identity;
+    if (phone == null ||
+        accountId == null ||
+        !notificationAvailable ||
+        notificationBusy) {
+      return Future<void>.value();
+    }
+    notificationBusy = true;
+    notificationError = null;
+    _notify();
+    return _queuePhone(() async {
+      if (identity != _identity) return;
+      try {
+        if (enabled) {
+          await _registerPhone(phone, identity, accountId, askPermission: true);
+        } else {
+          await _tokenRefresh?.cancel();
+          _tokenRefresh = null;
+          await phone.setOptIn(accountId, false);
+          if (identity != _identity) return;
+          try {
+            await api.request('DELETE', '/v1/push-device');
+            if (identity == _identity) notificationActive = false;
+          } finally {
+            await phone.deactivate();
+            if (identity == _identity) _phoneWasUsed = false;
+          }
+        }
+      } catch (_) {
+        if (identity == _identity) {
+          notificationError =
+              'Telefon bildirimi ayarı değiştirilemedi. Tekrar deneyin.';
+        }
+      } finally {
+        if (identity == _identity) {
+          notificationBusy = false;
+          _notify();
+        }
+      }
+    });
+  }
+
+  void _stopPhoneNotifications({required bool deactivate}) {
+    unawaited(_tokenRefresh?.cancel());
+    _tokenRefresh = null;
+    final phone = phoneNotifications;
+    if (deactivate && phone != null && _phoneWasUsed) {
+      unawaited(
+        _queuePhone(() async {
+          try {
+            await phone.deactivate();
+          } catch (_) {
+            // The server also removes the registration when the session ends.
+          }
+        }),
+      );
+    }
+    _phoneWasUsed = false;
+    notificationAvailable = false;
+    notificationActive = false;
+    notificationBusy = false;
+    notificationError = null;
   }
 
   Future<void> _watchMessages(int identity, Completer<void> stop) async {
@@ -252,6 +461,7 @@ class Workspace extends ChangeNotifier {
     ++_selection;
     _timer?.cancel();
     _stopWatchingMessages();
+    _stopPhoneNotifications(deactivate: true);
     api.token = null;
     account = null;
     relationships = [];
@@ -412,6 +622,7 @@ class Workspace extends ChangeNotifier {
     ++_identity;
     _timer?.cancel();
     _stopWatchingMessages();
+    _stopPhoneNotifications(deactivate: false);
     api.close();
     super.dispose();
   }

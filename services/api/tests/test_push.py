@@ -96,6 +96,11 @@ def test_device_delivery_is_scoped_idempotent_and_retried(clinic):
     assert sent == [patient_token, expert_token, expert_token]
     assert not deliver_one(sessions, lambda _: ("sent", 0))
 
+    message_id = send(client, path, desktop)
+    assert client.post(path + "/seen", json={"message_id": message_id}, headers=patient).status_code == 200
+    assert deliver_one(sessions, lambda _: pytest.fail("Okunmuş mesaja bildirim gitti."))
+    assert not deliver_one(sessions, lambda _: ("sent", 0))
+
 
 def test_queued_delivery_loses_access_on_logout_close_and_expiry(clinic):
     client, sessions, path, desktop, expert_phone, patient, other = clinic

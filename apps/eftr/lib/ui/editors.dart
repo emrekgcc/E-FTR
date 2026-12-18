@@ -22,6 +22,11 @@ class RetryIdentity {
     _body = encoded;
     return _key;
   }
+
+  void complete() {
+    _body = null;
+    _key = mutationId();
+  }
 }
 
 Future<void> openEditor(BuildContext context, Widget child, {String? careId}) =>

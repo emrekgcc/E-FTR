@@ -41,7 +41,7 @@ def claim(sessions):
         return (identifier, lease) if changed else None
 
 
-def eligible_token(db, delivery):
+def eligible_installation(db, delivery):
     device = db.get(m.PushDevice, delivery.token_hash)
     session = db.get(m.LoginSession, delivery.token_hash)
     message = db.get(m.Message, delivery.message_id)
@@ -56,11 +56,13 @@ def eligible_token(db, delivery):
         return None
     if message.sender_id == care.patient_id:
         recipient = care.expert_id
+        seen_at = care.expert_seen_at
     elif message.sender_id == care.expert_id:
         recipient = care.patient_id
+        seen_at = care.patient_seen_at
     else:
         return None
-    return device.installation_id if recipient == session.user_id else None
+    return device.installation_id if recipient == session.user_id and message.created_at > seen_at else None
 
 
 def deliver_one(sessions, send):
@@ -72,12 +74,12 @@ def deliver_one(sessions, send):
         delivery = db.get(m.PushDelivery, identifier)
         if not delivery or delivery.lease_until != lease:
             return True
-        token = eligible_token(db, delivery)
+        installation_id = eligible_installation(db, delivery)
 
     result, retry_after = "discard", 0
-    if token:
+    if installation_id:
         try:
-            result, retry_after = send(token)
+            result, retry_after = send(installation_id)
         except Exception:
             # Provider exceptions may contain the registration token.
             logger.warning("E-FTR bildirim sağlayıcısı yanıt vermedi.")
@@ -92,7 +94,7 @@ def deliver_one(sessions, send):
         if result == "unregistered":
             removed = db.execute(delete(m.PushDevice).where(
                 m.PushDevice.token_hash == delivery.token_hash,
-                m.PushDevice.installation_id == token,
+                m.PushDevice.installation_id == installation_id,
             )).rowcount
             if removed:
                 db.commit()
@@ -121,11 +123,14 @@ def fcm_sender(project_id, client):
             "fid": installation_id,
             "notification": {"title": "E-FTR", "body": "Yeni mesajınız var."},
             "android": {"collapse_key": "eftr-messages", "priority": "HIGH", "ttl": "900s", "notification": {
-                "tag": "eftr-messages", "visibility": "PRIVATE",
+                "tag": "eftr-messages", "visibility": "PRIVATE", "sound": "default",
             }},
-            "apns": {"headers": {
-                "apns-collapse-id": "eftr-messages", "apns-expiration": str(int(time.time()) + 900),
-            }},
+            "apns": {
+                "headers": {"apns-collapse-id": "eftr-messages",
+                            "apns-expiration": str(int(time.time()) + 900),
+                            "apns-priority": "10", "apns-push-type": "alert"},
+                "payload": {"aps": {"sound": "default"}},
+            },
         }}, timeout=15, max_allowed_time=60, allow_redirects=False)
         if 200 <= response.status_code < 300:
             return "sent", 0

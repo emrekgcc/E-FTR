@@ -18,7 +18,7 @@ docker compose up -d api proxy
 
 Caddy DNS doğru yönlendirilmişse HTTPS sertifikasını otomatik alır. API ve PostgreSQL ayrı kapalı portlarda çalışır. Uvicorn yalnızca Caddy'nin Docker ağındaki adresinden gelen yönlendirme bilgilerini kabul eder. Caddy'nin sabit IP'si otomatik adres dağıtım aralığı dışında kalır. Varsayılan ağ adresi sunucudaki diğer Docker ağlarıyla çakışırsa `EFTR_PROXY_SUBNET`, `EFTR_PROXY_DYNAMIC_RANGE` ve `EFTR_PROXY_IP` değerlerini birlikte değiştirin. PostgreSQL ve servis dosyaları kalıcı Docker birimlerindedir. [Caddy HTTPS belgeleri](https://caddyserver.com/docs/automatic-https)
 
-Dışarıdan `curl --fail https://ftr.example.com/health` ile servis yanıtını kontrol edin. Komuttaki örnek alan adını gerçek adresinizle değiştirin. Aynı adresi Windows, Android ve iOS klinik dağıtımlarında `API_BASE_URL` olarak kullanın.
+Dışarıdan `curl --fail https://ftr.example.com/health` ile servis yanıtını, `curl --fail https://ftr.example.com/ready` ile veritabanı ve dosya klasörünün hazır olduğunu kontrol edin. Komutlardaki örnek alan adını gerçek adresinizle değiştirin. Aynı adresi Windows, Android ve iOS klinik dağıtımlarında `API_BASE_URL` olarak kullanın. Sunucu izleme sisteminde `/ready` için HTTPS kontrolü tanımlayın.
 
 ## İlk klinik
 
@@ -59,3 +59,43 @@ Yedekten dönüş ayrı bir boş veritabanına ve yeni bir veri klasörüne yap�
 Klinik kullanıma açılmadan önce kurmaca verilerle ayrı bir test ortamı hazırlayın. Gerçek hasta verisi kullanılmaz. `eftr-kabul-` ile başlayan bir `example.com` uzman e-postasıyla yeni klinik daveti üretilirse `tools/test_clinic_service.py` HTTPS üzerinden hasta kaydı, kodla katılım, uzman onayı ve iki yönlü mesaj teslimini kontrol eder. Her çalıştırmada yeni bir uzman daveti gerekir. Testin yazdığı kurmaca kullanıcılar ve kayıtlar test veritabanında kalır.
 
 GitHub Actions ayrıca aynı dağıtım dosyalarını kullanarak yerel TLS sertifikalı kurmaca sunucu, klinik kabulü ve yedekten dönüşü çalıştırır. Canlı DNS ve TLS sertifikası, e-posta teslimi, fiziksel cihaz kabulü, gerçek dağıtım imzaları, izleme ve veri yedeklerinin dış ortamda saklanması sunucu hazır olduğunda ayrıca doğrulanır.
+
+## İsteğe bağlı telefon bildirimi servisi
+
+Firebase Cloud Messaging projesi ve yetkili hizmet hesabı hazır olduğunda `.env` dosyasına `EFTR_FCM_PROJECT` ile `EFTR_FCM_CREDENTIALS_FILE` ekleyin. İkinci değer Git dışındaki hizmet hesabı JSON dosyasının mutlak yoludur. Linux'ta dosyayı yalnız bildirim servisi kullanıcısının (UID 10001) okuyabileceği izinlerle saklayın. Bu dosya yalnız bildirim konteynerine bağlanır.
+
+```sh
+docker compose -f compose.yaml -f compose.push.yaml config --quiet
+docker compose -f compose.yaml -f compose.push.yaml build api push
+docker compose -f compose.yaml -f compose.push.yaml stop api push
+docker compose -f compose.yaml -f compose.push.yaml run --rm --no-deps api python -m eftr.cli migrate
+docker compose -f compose.yaml -f compose.push.yaml up -d api proxy push
+```
+
+Giden telefon bildiriminin metni yalnızca E-FTR'de yeni mesaj olduğunu bildirir. İsim ve sağlık bilgileri gönderilmez. Kuyruk mesaj işlemiyle aynı veritabanı işleminde oluşur. Teslim sırasında oturum ve takip yetkisi yeniden denetlenir. Başarısız teslimler gecikmeli olarak tekrar denenir. Bildirim cihazları geçerli 12 saatlik oturuma bağlıdır. Oturum süresi dolduğunda kayıtları temizlenir ve yeni girişte kullanıcının seçimi doğrultusunda yeniden kayıt olunur. [FCM HTTP v1 gönderim belgeleri](https://firebase.google.com/docs/cloud-messaging/send/v1-api)
+
+### Telefon uygulaması
+
+- Firebase projesinde Android ve iOS için `com.emrekucukgocer.eftr` uygulamalarını tanımlayın. Android uygulamasına ait `google-services.json` dosyasını `apps/eftr/android/app/` klasörüne alın.
+- iOS için Xcode'daki Runner hedefine `GoogleService-Info.plist` ekleyin ve Apple Developer hesabına ait APNs anahtarını Firebase projesinde tanımlayın. İmzalama profilinin Push Notifications yetkisini içerdiğini doğrulayın. En düşük iOS sürümü 15'tir.
+- İlgili platforma özel ve Git dışında saklanan bir derleme ayar dosyası hazırlayın. Hizmet hesabının özel anahtarını uygulama dosyasına koymayın. `EFTR_FCM_*` alanlarına o platforma ait Firebase istemci yapılandırmasını girin.
+
+```json
+{
+  "FTR_CLINIC_RELEASE": "true",
+  "API_BASE_URL": "https://ftr.example.com",
+  "EFTR_FCM_PROJECT": "firebase-proje-kimligi",
+  "EFTR_FCM_APP_ID": "firebase-uygulama-kimligi",
+  "EFTR_FCM_API_KEY": "firebase-istemci-api-anahtari",
+  "EFTR_FCM_SENDER_ID": "firebase-gonderen-kimligi"
+}
+```
+
+```sh
+# apps/eftr klasöründe, gerçek ayar dosyasının yoluyla
+flutter build apk --release --dart-define-from-file=/path/to/android-clinic.json
+# macOS ve Xcode üzerinde
+flutter build ipa --release --dart-define-from-file=/path/to/ios-clinic.json
+```
+
+Kullanıcı uygulamada oturum açtıktan sonra **Profilim › Telefon bildirimleri** seçeneğinden izin verip kayıt olur. İstemci Firebase Installation ID kullanır. Ekran açıkken mevcut canlı mesaj yenilemesi devam eder. Bildirime dokunulduğunda uygulama açılır ve mevcut oturumun takipleri yeniden yüklenir. [Firebase telefon bildirimleri](https://firebase.google.com/docs/cloud-messaging/flutter/get-started)

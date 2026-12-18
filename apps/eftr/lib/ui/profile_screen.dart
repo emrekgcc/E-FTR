@@ -158,6 +158,24 @@ class _ProfileScreenState extends State<ProfileScreen> {
             label: const Text('Açık oturumlar'),
           ),
         ),
+        if (state.notificationAvailable) ...[
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            value: state.notificationActive,
+            onChanged: state.notificationBusy
+                ? null
+                : state.setPhoneNotifications,
+            title: const Text('Telefon bildirimleri'),
+            subtitle: const Text(
+              'Yeni mesaj geldiğinde cihazımda uyarı göster.',
+            ),
+          ),
+          if (state.notificationError != null)
+            Text(
+              state.notificationError!,
+              style: const TextStyle(color: Colors.red),
+            ),
+        ],
         const SizedBox(height: 28),
         Align(
           alignment: Alignment.centerLeft,

@@ -1,7 +1,9 @@
 """Exercise an isolated acceptance clinic against a running E-FTR HTTPS service."""
 import argparse
+import base64
 from contextlib import ExitStack
 import json
+import os
 from pathlib import Path
 import secrets
 import ssl
@@ -28,7 +30,7 @@ def verify_message(sender, recipient, path, body):
             "Gönderilen mesaj alıcının takip dosyasında bulunamadı.")
 
 
-def run_acceptance(url, invite, ca_file):
+def acceptance_context(url, invite, ca_file):
     endpoint = urlsplit(url)
     require(endpoint.scheme == "https" and endpoint.hostname and endpoint.username is None
             and endpoint.password is None and endpoint.path in ("", "/")
@@ -36,7 +38,44 @@ def run_acceptance(url, invite, ca_file):
     email = invite["expert_email"]
     require(email.startswith("eftr-kabul-") and email.endswith("@example.com"),
             "Kurmaca kabul kliniği için eftr-kabul- ile başlayan example.com daveti gerekli.")
-    context = ssl.create_default_context(cafile=ca_file)
+    return ssl.create_default_context(cafile=ca_file)
+
+
+def prepare_device_fixtures(url, invite, ca_file, directory):
+    require(urlsplit(url).hostname == "127.0.0.1" and ca_file is not None,
+            "Cihaz testi için yerel HTTPS ve geçici sertifika gerekli.")
+    context = acceptance_context(url, invite, ca_file)
+    expert_path, patient_path = directory / "expert.json", directory / "patient.json"
+    require(not expert_path.exists() and not patient_path.exists(), "Cihaz dosyaları zaten var.")
+    password = secrets.token_urlsafe(32)
+    with httpx.Client(base_url=url, verify=context, timeout=30) as client:
+        session = client.post("/v1/auth/activate", json={
+            "name": "Kurmaca Cihaz Uzmanı", "email": invite["expert_email"],
+            "password": password, "invitation": invite["invitation"],
+        }).raise_for_status().json()
+        client.post("/v1/auth/logout", headers={
+            "Authorization": "Bearer " + session["token"],
+        }).raise_for_status()
+    shared = {
+        "API_BASE_URL": url, "FTR_CLINIC_RELEASE": "true",
+        "CLINIC_TEST_CA": base64.b64encode(ca_file.read_bytes()).decode(),
+    }
+    for path, values in (
+        (expert_path, {**shared, "CLINIC_TEST_ROLE": "expert",
+                       "CLINIC_TEST_EMAIL": invite["expert_email"], "CLINIC_TEST_PASSWORD": password}),
+        (patient_path, {**shared, "CLINIC_TEST_ROLE": "patient",
+                        "CLINIC_TEST_EMAIL": f"eftr-hasta-{uuid4().hex}@example.com",
+                        "CLINIC_TEST_PASSWORD": secrets.token_urlsafe(32),
+                        "CLINIC_TEST_JOIN_CODE": invite["join_code"]}),
+    ):
+        descriptor = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+        with os.fdopen(descriptor, "w", encoding="utf-8") as output:
+            json.dump(values, output)
+
+
+def run_acceptance(url, invite, ca_file):
+    email = invite["expert_email"]
+    context = acceptance_context(url, invite, ca_file)
     with ExitStack() as stack:
         def account(route, details):
             client = stack.enter_context(httpx.Client(base_url=url, verify=context, timeout=30))
@@ -73,6 +112,12 @@ if __name__ == "__main__":
     parser.add_argument("--url", required=True)
     parser.add_argument("--invite", required=True, type=Path)
     parser.add_argument("--ca-file", type=Path)
+    parser.add_argument("--device-fixtures", type=Path)
     args = parser.parse_args()
-    run_acceptance(args.url, json.loads(args.invite.read_text(encoding="utf-8")), args.ca_file)
-    print("HTTPS üzerinden hasta katılımı, uzman onayı ve iki yönlü mesaj teslimi doğrulandı.")
+    invite = json.loads(args.invite.read_text(encoding="utf-8"))
+    if args.device_fixtures:
+        prepare_device_fixtures(args.url, invite, args.ca_file, args.device_fixtures)
+        print("Kurmaca cihaz testine ait yerel giriş dosyaları hazır.")
+    else:
+        run_acceptance(args.url, invite, args.ca_file)
+        print("HTTPS üzerinden hasta katılımı, uzman onayı ve iki yönlü mesaj teslimi doğrulandı.")

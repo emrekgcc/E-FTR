@@ -3,6 +3,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
 import 'data/api.dart';
 import 'data/demo_accounts.dart';
+import 'data/firebase_phone_notifications.dart';
 import 'data/session_storage.dart';
 import 'state/workspace.dart';
 import 'ui/auth_screen.dart';
@@ -31,6 +32,9 @@ Future<void> main([List<String> arguments = const []]) async {
           api,
           liveMessages: true,
           ftrOnly: options.clinicRelease,
+          phoneNotifications: options.clinicRelease
+              ? FirebasePhoneNotifications.forEndpoint(api.baseUrl)
+              : null,
           scenarios: options.scenarios,
           sessionStorage: options.scenarios.isEmpty
               ? DeviceSessionStorage.forEndpoint(api.baseUrl)
@@ -42,8 +46,33 @@ Future<void> main([List<String> arguments = const []]) async {
   );
 }
 
-class EftrApp extends StatelessWidget {
+class EftrApp extends StatefulWidget {
   const EftrApp({super.key});
+
+  @override
+  State<EftrApp> createState() => _EftrAppState();
+}
+
+class _EftrAppState extends State<EftrApp> with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      context.read<Workspace>().onResume();
+    }
+  }
+
   @override
   Widget build(BuildContext context) => MaterialApp(
     key: ValueKey(context.watch<Workspace>().account?.id ?? 'anonymous'),
