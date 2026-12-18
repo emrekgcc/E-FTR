@@ -134,7 +134,7 @@ def main():
         return
     prepare_schema(engine)
     target = Path(args.output).resolve()
-    target.parent.mkdir(parents=True, exist_ok=True)
+    target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     if target.exists():
         raise SystemExit("Çıktı dosyası zaten var; üzerine yazılmadı.")
     with sessions() as db:
@@ -146,9 +146,10 @@ def main():
         else:
             result = create_clinic(db, args.name, args.specialty, args.email)
         # Kimlik bilgileri konsola veya Git'e yazılmaz.
-        with target.open("x", encoding="utf-8") as output:
-            json.dump(result, output, ensure_ascii=False, indent=2)
+        descriptor = os.open(target, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
         try:
+            with os.fdopen(descriptor, "w", encoding="utf-8") as output:
+                json.dump(result, output, ensure_ascii=False, indent=2)
             db.commit()
         except Exception:
             target.unlink(missing_ok=True)

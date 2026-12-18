@@ -1,0 +1,7 @@
+{$EFTR_DOMAIN} {
+	header Strict-Transport-Security "max-age=31536000"
+	reverse_proxy api:8765 {
+		header_up X-Forwarded-For {remote_host}
+		header_up X-Forwarded-Proto {scheme}
+	}
+}

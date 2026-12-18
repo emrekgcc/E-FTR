@@ -1,0 +1,93 @@
+services:
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: eftr
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${EFTR_DB_ADMIN_PASSWORD:?PostgreSQL yönetici parolası gerekli}
+      EFTR_DB_PASSWORD: ${EFTR_DB_PASSWORD:?PostgreSQL uygulama parolası gerekli}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./postgres-init.sh:/docker-entrypoint-initdb.d/01-eftr.sh:ro
+    networks:
+      - database
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "eftr"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  api:
+    build:
+      context: ../services/api
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      EFTR_MODE: production
+      EFTR_DATABASE_URL: postgresql+psycopg://eftr:${EFTR_DB_PASSWORD:?PostgreSQL parolası gerekli}@db:5432/eftr
+      EFTR_DATA_DIR: /var/lib/eftr
+      EFTR_PUBLIC_URL: https://${EFTR_DOMAIN:?HTTPS alan adı gerekli}
+      EFTR_SMTP_HOST: ${EFTR_SMTP_HOST:?SMTP sunucusu gerekli}
+      EFTR_SMTP_PORT: ${EFTR_SMTP_PORT:-465}
+      EFTR_SMTP_FROM: ${EFTR_SMTP_FROM:?SMTP göndereni gerekli}
+      EFTR_SMTP_USER: ${EFTR_SMTP_USER:-}
+      EFTR_SMTP_PASSWORD: ${EFTR_SMTP_PASSWORD:-}
+    command:
+      - python
+      - -m
+      - uvicorn
+      - eftr.app:create_app
+      - --factory
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8765"
+      - --proxy-headers
+      - --forwarded-allow-ips
+      - ${EFTR_PROXY_IP:-172.28.251.2}
+      - --no-access-log
+    volumes:
+      - service-data:/var/lib/eftr
+      - backups:/var/lib/eftr-backups
+    networks:
+      - frontend
+      - database
+    security_opt:
+      - no-new-privileges:true
+    init: true
+
+  proxy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on:
+      - api
+    environment:
+      EFTR_DOMAIN: ${EFTR_DOMAIN:?HTTPS alan adı gerekli}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - proxy-data:/data
+      - proxy-config:/config
+    networks:
+      frontend:
+        ipv4_address: ${EFTR_PROXY_IP:-172.28.251.2}
+
+networks:
+  frontend:
+    ipam:
+      config:
+        - subnet: ${EFTR_PROXY_SUBNET:-172.28.251.0/24}
+  database:
+    internal: true
+
+volumes:
+  postgres-data:
+  service-data:
+  backups:
+  proxy-data:
+  proxy-config:

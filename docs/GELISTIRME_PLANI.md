@@ -128,3 +128,5 @@ FTR pilotuna geçiş için ayrı bir HTTPS ortamında kurmaca kayıtlarla tekrar
 Uygulama açıkken konuşma ve okunmamış sayaçları yeni mesaj geldiğinde kendiliğinden yenilenir. İstemci bağlantı yeniden kurulduğunda son değişiklik işaretinden devam eder.
 
 FTR klinik paketi kök HTTPS adresiyle derlenir ve örnek hesapları açmaz. Üretim sunucusu yalnız FTR kliniklerinin katılım ve takip akışını sunar. Gerçek sunucu adresiyle dağıtım, fiziksel cihaz doğrulaması ve uygulama kapalıyken cihaz bildirimi açık.
+
+Ortak sunucu için PostgreSQL, API ve Caddy içeren Docker Compose yapılandırmasını ekledim. Kurmaca HTTPS ortamında hesap, kodla katılım, uzman onayı ve iki yönlü mesaj teslimi otomatik doğrulanıyor. Gerçek alan adında kurulum ve ilk klinik kabulü açık.

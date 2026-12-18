@@ -13,6 +13,59 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  deployment:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: deploy
+    env:
+      EFTR_DOMAIN: localhost
+      EFTR_SMTP_HOST: localhost
+      EFTR_SMTP_FROM: eftr-kabul@example.com
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: '3.13'
+      - name: Kurmaca ortamın parolaları
+        run: |
+          echo "EFTR_DB_ADMIN_PASSWORD=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+          echo "EFTR_DB_PASSWORD=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+      - name: Üretim paketini kur
+        run: |
+          docker compose config --quiet
+          docker compose build api
+          docker compose up -d --wait db
+          docker compose run --rm --no-deps api python -m eftr.cli migrate
+          docker compose up -d api proxy
+      - name: HTTPS üzerinden kabul testi
+        run: |
+          for attempt in {1..40}; do
+            if docker compose cp proxy:/data/caddy/pki/authorities/local/root.crt "$RUNNER_TEMP/eftr-ca.crt" 2>/dev/null &&
+              curl --silent --fail --cacert "$RUNNER_TEMP/eftr-ca.crt" https://localhost/health; then
+              break
+            fi
+            sleep 2
+          done
+          curl --silent --show-error --fail --cacert "$RUNNER_TEMP/eftr-ca.crt" https://localhost/health
+          docker compose exec -T api python -m eftr.cli create-clinic --specialty physiotherapy --name 'Kurmaca kabul kliniği' --email eftr-kabul-ci@example.com --output /var/lib/eftr/kabul-daveti.json
+          test "$(docker compose exec -T api stat -c %a /var/lib/eftr/kabul-daveti.json)" = 600
+          docker compose exec -T api test -f /app/eftr/data/exercises.json
+          docker compose cp api:/var/lib/eftr/kabul-daveti.json "$RUNNER_TEMP/invite.json"
+          python -m pip install httpx==0.29.0
+          python ../tools/test_clinic_service.py --url https://localhost --invite "$RUNNER_TEMP/invite.json" --ca-file "$RUNNER_TEMP/eftr-ca.crt"
+      - name: Uygulama rolü ve yedekten dönüş
+        run: |
+          test "$(docker compose exec -T db psql -U postgres -d eftr -Atc "SELECT rolsuper FROM pg_roles WHERE rolname='eftr'")" = f
+          docker compose exec -T api python -m eftr.cli backup --output /var/lib/eftr-backups/acceptance
+          docker compose exec -T db createdb -U postgres -O eftr eftr_restore
+          docker compose exec -T -e "EFTR_DATABASE_URL=postgresql+psycopg://eftr:${EFTR_DB_PASSWORD}@db:5432/eftr_restore" -e EFTR_DATA_DIR=/tmp/eftr-restored api python -m eftr.cli restore --input /var/lib/eftr-backups/acceptance
+          test "$(docker compose exec -T db psql -U postgres -d eftr_restore -Atc 'SELECT count(*) FROM messages')" = 2
+      - name: Kurmaca ortamı durdur
+        if: always()
+        run: docker compose down --volumes
+
   api:
     runs-on: ubuntu-latest
     timeout-minutes: 10

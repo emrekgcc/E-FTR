@@ -287,3 +287,9 @@ Geçici PostgreSQL ve SQLite ile 54 API testi geçti. Üretim testi FTR katılı
 Android release derlemesini dağıtım anahtarını kullanacak şekilde düzenledim. İmza ayarları eksikken ve düz HTTP adresi verildiğinde release kontrolünün durduğunu sınadım. Debug APK imza ayarları olmadan derlendi.
 
 İlk release denemesinde debug derlemesinden kalan test eklentisi kaydı Java derlemesini engelledi. README'deki normal Flutter derleme komutuyla kayıt yenilendi. Geçici bir anahtar ve test HTTPS adresiyle ürettiğim x86_64 APK'nın imzasını Android SDK ile doğruladım ve sertifikasını anahtar deposundaki sertifikayla karşılaştırdım. Paketi Android 36 Pixel 7 emülatörüne kurdum ve E-FTR'nin ön planda açıldığını doğruladım. Geçici anahtarı sildim. Gerçek dağıtım anahtarıyla imzalama, canlı servis ve fiziksel cihazda hasta–uzman mesaj teslimi açık.
+
+## 18 Aralık 2026 - Ortak sunucu dağıtımı
+
+PostgreSQL 17, E-FTR ve Caddy için ortak Docker Compose kurulumunu ekledim. PostgreSQL uygulama rolünü yönetici hesabından ayırdım. Yalnız HTTPS girişini dışarıya açan yapılandırmada uygulama ve veritabanı dosyaları kalıcı birimlerde tutuluyor. Klinik davet dosyasının erişim izinlerini Unix ortamında yalnız dosya sahibiyle sınırlandırdım.
+
+Kurmaca PostgreSQL sunucusuna gerçek yerel HTTPS üzerinden hasta kaydı açılışı, kodla katılım, onay ve iki yönlü mesaj teslimi geçti. 54 API testinin tamamı tekrar geçti. Compose 5.8.1 ve Caddy 2.11.9 araçlarıyla yapılandırma doğrulandı. GitHub'a Docker imajı, Caddy üzerinden HTTPS kabulü ve yedekten dönüşü çalıştıracak iş ekledim. Bu bilgisayarda Docker motoru olmadığı için konteynerlerin ilk tam çalıştırmasını Actions'ta doğrulamak gerekiyor.
