@@ -99,3 +99,33 @@ flutter build ipa --release --dart-define-from-file=/path/to/ios-clinic.json
 ```
 
 Kullanıcı uygulamada oturum açtıktan sonra **Profilim › Telefon bildirimleri** seçeneğinden izin verip kayıt olur. İstemci Firebase Installation ID kullanır. Ekran açıkken mevcut canlı mesaj yenilemesi devam eder. Bildirime dokunulduğunda uygulama açılır ve mevcut oturumun takipleri yeniden yüklenir. [Firebase telefon bildirimleri](https://firebase.google.com/docs/cloud-messaging/flutter/get-started)
+
+### Gerçek Firebase kabulü
+
+Windows PowerShell 7 üzerinde Android SDK, Google Play destekli Pixel emülatörü, PostgreSQL ve Flutter araçlarıyla şu komut çalıştırılabilir.
+
+```powershell
+.\tools\Test-ClinicDevices.ps1 -PhonePush
+.\tools\Test-ClinicDevices.ps1 -ExistingPilot
+.\tools\Test-ClinicDevices.ps1 -ExistingPilot -PhonePush
+```
+
+Yerel `.local/firebase/google-services.json` dosyası ve yalnız FCM gönderme yetkisi bulunan `.local/firebase/secrets/notification-service-account.json` dosyası gerekir. Varsayılan test yalıtılmış bir PostgreSQL ve HTTPS sunucusu açar. `-ExistingPilot` ile cihazlar çalışan bilgisayar test sunucusunun internet HTTPS adresine normal sertifika doğrulamasıyla bağlanır ve ayrı kurmaca klinik üretir. `-PhonePush` ile kurmaca hasta cihazı bildirim iznini verir, arka plana geçer ve uzman mesajı gönderilir. Android'in sistem bildirim listesi kontrol edilir. Ardından uygulama ön plana alınır ve mesaj doğrulanır. Gerçek hasta bilgileri kullanılmaz.
+
+## Kendi bilgisayarında ücretsiz klinik testi
+
+Windows bilgisayarda ayrı PostgreSQL, API ve FCM işçisi ile internet HTTPS adresi açıyorum. Ücretsiz ngrok hesabının geliştirme alan adı yeniden başlatmalarda korunur. Resmi, imzası doğrulanmış ngrok Windows aracını `.local/tools/ngrok/ngrok.exe` konumunda hazırlayın. İlk kurulumda ngrok panelindeki ücretsiz alan adını ve Authtoken değerini kullanın. Anahtar PowerShell'in gizli girdi alanından alınarak Git dışındaki yerel ayara kaydedilir.
+
+```powershell
+.\tools\Configure-LocalClinicTunnel.ps1 -Domain 'ornek.ngrok-free.dev' -StartServer
+.\tools\Start-LocalClinicTest.ps1
+.\tools\Build-LocalClinicTest.ps1 -Platform Windows
+.\tools\Build-LocalClinicTest.ps1 -Platform Android
+.\tools\Start-LocalClinicTest.ps1 -Stop
+```
+
+Derlemeler `.local/pc-clinic-test/packages/<alan-adı>/` altında saklanır. Android test imzası ilk derlemede aynı özel test klasöründe oluşturulur ve sonraki test sürümlerinde kullanılır. Windows paketini açmak ve gerektiğinde sunucuyu yeniden başlatmak için repo kökündeki `EFTR-Klinik-Test.cmd` dosyasına çift tıklayın. Bilgisayar açık ve internete bağlı kaldığı sürece servis çalışabilir. Ücretsiz ngrok planında aylık 20.000 HTTP isteği ve 1 GB trafik sınırı vardır. Kurmaca kabul ve geliştirme testlerine uygundur. [ngrok ücretsiz plan sınırları](https://ngrok.com/docs/pricing-limits/free-plan-limits)
+
+Geçici adres için `-TunnelProvider Cloudflare` ya da `-TunnelProvider LocalhostRun` seçenekleri var. Bu sağlayıcılarda adres değişirse istemcileri yeni HTTPS adresiyle yeniden derlemek gerekir. [Cloudflare test tüneli](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/) · [localhost.run ücretsiz geliştirme tüneli](https://localhost.run/docs/free-tier)
+
+Test sunucusu yalnız `example.com` hesaplarını kabul eder. Kurmaca hesap e-postaları yerel test kutusuna yazılır. Dosyalar ve veritabanı Git dışında `.local/pc-clinic-test/` altında kalır. Gerçek sağlık verilerinin ve gerçek kliniklerin kullanımı için üretim hizmetinin erişilebilirliği, güvenlik incelemesi, gerçek e-posta teslimi ve bağımsız şifreli yedekleme gerekir.

@@ -42,8 +42,8 @@ def acceptance_context(url, invite, ca_file):
 
 
 def prepare_device_fixtures(url, invite, ca_file, directory):
-    require(urlsplit(url).hostname == "127.0.0.1" and ca_file is not None,
-            "Cihaz testi için yerel HTTPS ve geçici sertifika gerekli.")
+    require((urlsplit(url).hostname == "127.0.0.1") == (ca_file is not None),
+            "Yerel cihaz testi geçici sertifikayla, uzak test normal HTTPS ile çalışır.")
     context = acceptance_context(url, invite, ca_file)
     expert_path, patient_path = directory / "expert.json", directory / "patient.json"
     require(not expert_path.exists() and not patient_path.exists(), "Cihaz dosyaları zaten var.")
@@ -58,7 +58,7 @@ def prepare_device_fixtures(url, invite, ca_file, directory):
         }).raise_for_status()
     shared = {
         "API_BASE_URL": url, "FTR_CLINIC_RELEASE": "true",
-        "CLINIC_TEST_CA": base64.b64encode(ca_file.read_bytes()).decode(),
+        "CLINIC_TEST_CA": base64.b64encode(ca_file.read_bytes()).decode() if ca_file else "",
     }
     for path, values in (
         (expert_path, {**shared, "CLINIC_TEST_ROLE": "expert",
@@ -71,6 +71,47 @@ def prepare_device_fixtures(url, invite, ca_file, directory):
         descriptor = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
         with os.fdopen(descriptor, "w", encoding="utf-8") as output:
             json.dump(values, output)
+
+
+def push_acceptance(url, invite, ca_file, directory, *, prepare):
+    require((urlsplit(url).hostname == "127.0.0.1") == (ca_file is not None),
+            "Yerel bildirim testi geçici sertifikayla, uzak test normal HTTPS ile çalışır.")
+    context = acceptance_context(url, invite, ca_file)
+    expert = json.loads((directory / "expert.json").read_text(encoding="utf-8"))
+    patient = json.loads((directory / "patient.json").read_text(encoding="utf-8"))
+    require(expert["CLINIC_TEST_EMAIL"] == invite["expert_email"]
+            and patient["CLINIC_TEST_EMAIL"].startswith("eftr-hasta-")
+            and patient["CLINIC_TEST_EMAIL"].endswith("@example.com"),
+            "Yalnız kurmaca bildirim kayıtları kullanılabilir.")
+    with ExitStack() as stack:
+        def account(config, route, **fields):
+            client = stack.enter_context(httpx.Client(base_url=url, verify=context, timeout=30))
+            session = client.post("/v1/auth/" + route, json={
+                "email": config["CLINIC_TEST_EMAIL"],
+                "password": config["CLINIC_TEST_PASSWORD"], **fields,
+            }).raise_for_status().json()
+            client.headers["Authorization"] = "Bearer " + session["token"]
+            stack.callback(lambda: client.post("/v1/auth/logout").raise_for_status())
+            return client
+
+        expert_client = account(expert, "login")
+        if prepare:
+            patient_client = account(patient, "register", name="Kurmaca Bildirim Hastası")
+            care = patient_client.post("/v1/relationships/join", json={
+                "code": invite["join_code"],
+            }).raise_for_status().json()
+            require(care["status"] == "pending" and care["clinic_id"] == invite["clinic_id"],
+                    "Kurmaca hasta doğru klinikte beklemiyor.")
+            expert_client.post("/v1/relationships/" + care["id"] + "/decision",
+                               json={"decision": "approved"}).raise_for_status()
+            return
+        relationships = expert_client.get("/v1/relationships").raise_for_status().json()
+        require(len(relationships) == 1 and relationships[0]["status"] == "approved"
+                and relationships[0]["clinic_id"] == invite["clinic_id"],
+                "Tek onaylı kurmaca hasta bekleniyor.")
+        path = "/v1/relationships/" + relationships[0]["id"]
+        expert_client.post(path + "/messages", json={"body": "Kurmaca Firebase arka plan mesajı"},
+                           headers={"Idempotency-Key": str(uuid4())}).raise_for_status()
 
 
 def run_acceptance(url, invite, ca_file):
@@ -112,12 +153,20 @@ if __name__ == "__main__":
     parser.add_argument("--url", required=True)
     parser.add_argument("--invite", required=True, type=Path)
     parser.add_argument("--ca-file", type=Path)
-    parser.add_argument("--device-fixtures", type=Path)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--device-fixtures", type=Path)
+    mode.add_argument("--prepare-push", type=Path)
+    mode.add_argument("--send-push", type=Path)
     args = parser.parse_args()
     invite = json.loads(args.invite.read_text(encoding="utf-8"))
     if args.device_fixtures:
         prepare_device_fixtures(args.url, invite, args.ca_file, args.device_fixtures)
         print("Kurmaca cihaz testine ait yerel giriş dosyaları hazır.")
+    elif args.prepare_push or args.send_push:
+        push_acceptance(url=args.url, invite=invite, ca_file=args.ca_file,
+                        directory=args.prepare_push or args.send_push,
+                        prepare=args.prepare_push is not None)
+        print("Kurmaca bildirim kabul işlemi tamamlandı.")
     else:
         run_acceptance(args.url, invite, args.ca_file)
         print("HTTPS üzerinden hasta katılımı, uzman onayı ve iki yönlü mesaj teslimi doğrulandı.")

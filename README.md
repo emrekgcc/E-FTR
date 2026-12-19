@@ -36,7 +36,7 @@ Uygulamayı Flutter ve Dart ile geliştirdim. Mobil ve masaüstü uygulamaların
 - Mesajlaşmayı, okunmamış mesaj sayısını ve yetkiye göre dosya paylaşımını ekledim. Profilde simge seçme veya fotoğraf yükleme seçeneğini de koydum.
 - Uzman hasta listesine Türkçe arama, muayenesi ya da güncel egzersiz programı olmayanları bulma ve hasta adı, son muayene veya son katılım isteğine göre sıralama ekledim.
 
-Uygulama açıkken yeni mesajı, katılım isteğini, uzman onayını ve okunmamış sayısını kendiliğinden güncelliyorum. Diğer çalışma alanı değişikliklerini düzenli olarak yeniliyorum. Telefon bildirimleri için FCM istemcisi ve sunucu kuyruğu bulunuyor. Gerçek Firebase projesi üzerinden teslim doğrulaması ve çevrimdışı kayıt açık işler. Egzersiz programını fizyoterapist hazırlıyor.
+Uygulama açıkken yeni mesajı, katılım isteğini, uzman onayını ve okunmamış sayısını kendiliğinden güncelliyorum. Diğer çalışma alanı değişikliklerini düzenli olarak yeniliyorum. Gerçek Firebase projesinden Android emülatöründe arka plan bildirimi ve uygulamaya dönüşte mesaj teslimini doğruladım. Fiziksel Android/iOS kabulü ve çevrimdışı kayıt açık işler. Egzersiz programını fizyoterapist hazırlıyor.
 
 ## Bu bilgisayarda açma
 
@@ -94,7 +94,9 @@ Bu komutta örnek alan adını kliniğin bağlanacağı ortak servis adresiyle d
 
 Telefon bildirimli klinik paketinde Firebase projesinin `EFTR_FCM_PROJECT`, platforma ait `EFTR_FCM_APP_ID`, `EFTR_FCM_API_KEY` ve `EFTR_FCM_SENDER_ID` değerlerini derlemeye ekleyin. Android için aynı projenin `google-services.json` dosyasını `apps/eftr/android/app/` altında Git dışında saklayın. Örnek yapılandırma ve iOS kurulum adımları [sunucu dağıtım belgesinde](deploy/README.md) yer alıyor.
 
-Kayıtlı sürümü yerel PostgreSQL ve geçici HTTPS sertifikasıyla, Windows uygulaması ve Android emülatöründe birlikte sınamak için [Test-ClinicDevices.ps1](tools/Test-ClinicDevices.ps1) kullanılabilir. Test bağımsız kurmaca kayıtlar üretir. Windows Flutter araçları, Android SDK'da Pixel 7 emülatörü, PostgreSQL 17 komutları ve OpenSSL gerektirir.
+Kayıtlı sürümü yerel PostgreSQL ve geçici HTTPS sertifikasıyla, Windows uygulaması ve Android emülatöründe birlikte sınamak için [Test-ClinicDevices.ps1](tools/Test-ClinicDevices.ps1) kullanılabilir. Test bağımsız kurmaca kayıtlar üretir. Windows Flutter araçları, Android SDK'da Pixel 7 emülatörü, PostgreSQL 17 komutları ve OpenSSL gerektirir. `-PhonePush` seçeneği gerçek FCM projesini kullanarak Android arka plan bildirimini ayrıca sınar.
+
+Ücretli bir sunucu almadan kurmaca klinik kabulü için yerel PostgreSQL, API ve FCM işçisini bilgisayarda çalıştıran [test kurulumunu](deploy/README.md#kendi-bilgisayarında-ücretsiz-klinik-testi) ekledim. Ücretsiz ngrok geliştirme adresine bağlanan Windows ve imzalı Android paketlerini hazırladım. Bilgisayar test sürümü yalnız `example.com` hesaplarını kabul eder. `EFTR-Klinik-Test.cmd` ile Windows test paketini açıyorum. `-ExistingPilot` ile cihaz kabulünü aynı internet HTTPS adresinde çalıştırabiliyorum.
 
 ## Kontroller
 
@@ -118,7 +120,7 @@ GitHub Actions’a API testlerini, Flutter analizini, arayüz testlerini, Window
 
 Gerçek e-posta teslimi, güvenli sunucu kurulumu ve fiziksel telefon doğrulaması açık. Üretim ortamında yedek saklamayı ve geri dönüşü ayrıca doğrulamam gerekiyor. Veri saklama ve silme kuralları, disk şifreleme ve bağımsız güvenlik incelemesi açık. Klinik şablonları ve not görünürlüğünü alan uzmanıyla doğrulamam gerekiyor. Gerçek hasta verisiyle klinik kullanımı henüz açmadım.
 
-Her kliniğin bir sahibi var. FTR kliniği yeni uzman hesabı veya mevcut uzman hesabı davet edebiliyor. Mevcut hesap daveti Profil ekranından kabul eder. Aynı klinikte her uzman yalnızca kendi hastalarının kayıtlarına erişir. Atanmış uzman hasta dosyasından devir başlatabilir. Hasta ve yeni uzman, üst menüdeki **Hasta devirleri** ekranından onaylar. Devredilmemiş takip veya hasta isteği kalmadıysa uzman klinikten ayrılabilir ya da klinik sahibi üyeliği kaldırabilir. Diğer klinik üyelikleri korunur. Tedavi grupları, duyurular, grup ataması, eski kayıtların kontrollü aktarımı ve çevrimdışı kuyruk açık işler. Firebase'i telefon bildirimi için kullanıyorum. Gerçek Firebase teslimi ve üretim ortamı kabulü henüz doğrulanmadı.
+Her kliniğin bir sahibi var. FTR kliniği yeni uzman hesabı veya mevcut uzman hesabı davet edebiliyor. Mevcut hesap daveti Profil ekranından kabul eder. Aynı klinikte her uzman yalnızca kendi hastalarının kayıtlarına erişir. Atanmış uzman hasta dosyasından devir başlatabilir. Hasta ve yeni uzman, üst menüdeki **Hasta devirleri** ekranından onaylar. Devredilmemiş takip veya hasta isteği kalmadıysa uzman klinikten ayrılabilir ya da klinik sahibi üyeliği kaldırabilir. Diğer klinik üyelikleri korunur. Tedavi grupları, duyurular, grup ataması, eski kayıtların kontrollü aktarımı ve çevrimdışı kuyruk açık işler. Firebase Android arka plan teslimi emülatörde doğrulandı. Üretim ortamı ve fiziksel cihaz kabulü açık.
 
 Bu bilgisayarda Android SDK ile paket derledim. iOS derlemesi için macOS ve Xcode gerekiyor. Firebase bildirim kütüphanesinin alt sınırı nedeniyle iOS 15 ve üzerini hedefliyorum. Windows’ta MP4 oynatımı sistemin codec desteğine bağlı; uygulamaya otomatik codec kurma işlemi eklemedim.
 

@@ -49,15 +49,16 @@ void main() {
       addTearDown(tester.testTextInput.unregister);
       final uri = Uri.parse(endpoint);
       expect(uri.scheme, 'https');
-      expect(uri.host, '127.0.0.1');
+      expect(uri.host, isNotEmpty);
       expect(['expert', 'patient'], contains(role));
       expect(email, endsWith('@example.com'));
-      // This isolated test uses its own temporary CA. Production still uses
+      // Local acceptance uses a temporary CA; the remote clinic test uses
       // the operating system's normal trusted certificates.
-      final trusted = SecurityContext();
-      trusted.setTrustedCertificatesBytes(
-        base64Decode(const String.fromEnvironment('CLINIC_TEST_CA')),
-      );
+      const ca = String.fromEnvironment('CLINIC_TEST_CA');
+      expect(ca.isNotEmpty, uri.host == '127.0.0.1');
+      final trusted = ca.isEmpty
+          ? null
+          : (SecurityContext()..setTrustedCertificatesBytes(base64Decode(ca)));
       final client = _DiagnosticClient(
         HttpClient(context: trusted)..idleTimeout = const Duration(seconds: 3),
       );
