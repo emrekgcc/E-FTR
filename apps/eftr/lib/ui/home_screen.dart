@@ -553,6 +553,7 @@ class _HomeScreenState extends State<HomeScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 14),
             minimumSize: const Size(48, 48),
             textStyle: TextStyle(
+              fontFamily: 'Inter',
               fontSize: 14,
               fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
             ),

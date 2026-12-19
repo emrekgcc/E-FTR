@@ -199,7 +199,8 @@ try {
         Start-Sleep -Seconds 3
         $activity = (& $adb -s $device shell dumpsys activity activities | Select-String 'topResumedActivity' | Select-Object -First 1).Line
         if ($activity -match 'com.emrekucukgocer.eftr') { throw 'Hasta uygulaması arka plana geçmedi.' }
-        $pushArguments = if ($FilePush) { @('--file-push') } else { @() }
+        $pushArguments = @()
+        if ($FilePush) { $pushArguments += '--file-push' }
         & $python "$PSScriptRoot/test_clinic_service.py" --url $env:EFTR_PUBLIC_URL --invite $invite @caArguments --send-push $qa @pushArguments
         if ($LASTEXITCODE) { throw 'Kurmaca uzman iletisi gönderilemedi.' }
         $deadline = (Get-Date).AddMinutes(3)

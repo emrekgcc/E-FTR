@@ -29,6 +29,29 @@ def verify_message(sender, recipient, path, body):
     require(any(row["id"] == sent["id"] and row["body"] == body for row in messages),
             "Gönderilen mesaj alıcının takip dosyasında bulunamadı.")
 
+def verify_file(sender, recipient, path):
+    cursor_path = "/v1/message-updates"
+    cursor = recipient.get(cursor_path).raise_for_status().json()["cursor"]
+    care_id = path.rsplit("/", 1)[-1]
+    def summary():
+        rows = recipient.get("/v1/relationships").raise_for_status().json()
+        return next(row for row in rows if row["id"] == care_id)
+    unread = summary()["unread"]
+    content = b"%PDF-1.7\nKurmaca hasta raporu"
+    file = sender.post(path + "/attachments", files={
+        "file": ("Kurmaca-hasta-raporu.pdf", content, "application/pdf"),
+    }).raise_for_status().json()
+    update = recipient.get(cursor_path, params={"cursor": cursor}).raise_for_status().json()
+    require(update["cursor"] != cursor, "Dosya yüklemesi canlı güncelleme işaretini değiştirmedi.")
+    current = summary()
+    require(current["unread"] == unread + 1 and current["last_message_kind"] == "file",
+            "Dosya uzman bildirim sayısına eklenmedi.")
+    detail = recipient.get(path).raise_for_status().json()
+    require(any(row["attachment_id"] == file["id"] for row in detail["messages"]),
+            "Dosya uzman konuşmasında görünmüyor.")
+    require(recipient.get("/v1/attachments/" + file["id"]).raise_for_status().content == content,
+            "Uzman yüklenen dosyayı indiremedi.")
+
 
 def acceptance_context(url, invite, ca_file):
     endpoint = urlsplit(url)
@@ -150,6 +173,7 @@ def run_acceptance(url, invite, ca_file):
         require(patient.get(path).raise_for_status().json()["status"] == "approved",
                 "Uzman onayı hasta oturumuna ulaşmadı.")
         verify_message(patient, expert, path, "Kurmaca hastadan kabul testi mesajı")
+        verify_file(patient, expert, path)
         verify_message(expert, patient, path, "Kurmaca fizyoterapistten kabul testi yanıtı")
 
 
@@ -175,4 +199,4 @@ if __name__ == "__main__":
         print("Kurmaca bildirim kabul işlemi tamamlandı.")
     else:
         run_acceptance(args.url, invite, args.ca_file)
-        print("HTTPS üzerinden hasta katılımı, uzman onayı ve iki yönlü mesaj teslimi doğrulandı.")
+        print("HTTPS üzerinden hasta katılımı, uzman onayı, iki yönlü mesaj ve hasta dosyası teslimi doğrulandı.")
