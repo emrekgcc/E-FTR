@@ -1169,7 +1169,7 @@ class _CareScreenState extends State<CareScreen> {
                   ],
                 ),
               ),
-              _CareTabs(
+              _CareTabStrip(
                 extent: MediaQuery.textScalerOf(context).scale(14) + 58,
                 horizontalPadding: 8,
                 tabs: const [
@@ -1182,7 +1182,7 @@ class _CareScreenState extends State<CareScreen> {
                 selected: tab,
                 onRefresh: () => state.refresh(),
                 onSelected: selectTab,
-              ).build(context, 0, false),
+              ),
               if (care.closed)
                 const Padding(
                   padding: EdgeInsets.all(10),
@@ -1202,33 +1202,36 @@ class _CareScreenState extends State<CareScreen> {
             ],
           ],
           Expanded(
-            child: messages.isEmpty
-                ? const Center(
-                    child: EmptyState(
-                      'Mesaj yok',
-                      '',
-                      icon: Icons.chat_bubble_outline,
+            child: ColoredBox(
+              color: Colors.white,
+              child: messages.isEmpty
+                  ? const Center(
+                      child: EmptyState(
+                        'Mesaj yok',
+                        '',
+                        icon: Icons.chat_bubble_outline,
+                      ),
+                    )
+                  : ListView.builder(
+                      key: const ValueKey('conversation-history'),
+                      controller: scroll,
+                      reverse: true,
+                      padding: EdgeInsets.symmetric(
+                        horizontal: compact ? 12 : 26,
+                        vertical: 12,
+                      ),
+                      itemCount: messages.length,
+                      itemBuilder: (_, index) {
+                        final entry = messages[messages.length - 1 - index];
+                        return _messageRow(
+                          entry,
+                          attachments[entry['attachment_id']],
+                          care,
+                          state,
+                        );
+                      },
                     ),
-                  )
-                : ListView.builder(
-                    key: const ValueKey('conversation-history'),
-                    controller: scroll,
-                    reverse: true,
-                    padding: EdgeInsets.symmetric(
-                      horizontal: compact ? 12 : 26,
-                      vertical: 12,
-                    ),
-                    itemCount: messages.length,
-                    itemBuilder: (_, index) {
-                      final entry = messages[messages.length - 1 - index];
-                      return _messageRow(
-                        entry,
-                        attachments[entry['attachment_id']],
-                        care,
-                        state,
-                      );
-                    },
-                  ),
+            ),
           ),
           if (care.approved)
             DecoratedBox(
@@ -1420,26 +1423,98 @@ class _CareTabs extends SliverPersistentHeaderDelegate {
     BuildContext context,
     double shrinkOffset,
     bool overlapsContent,
-  ) => Container(
-    height: extent,
+  ) => _CareTabStrip(
+    extent: extent,
+    horizontalPadding: horizontalPadding,
+    tabs: tabs,
+    selected: selected,
+    onSelected: onSelected,
+    onRefresh: onRefresh,
+  );
+  @override
+  bool shouldRebuild(covariant _CareTabs oldDelegate) => true;
+}
+
+class _CareTabStrip extends StatefulWidget {
+  const _CareTabStrip({
+    required this.extent,
+    required this.horizontalPadding,
+    required this.tabs,
+    required this.selected,
+    required this.onSelected,
+    required this.onRefresh,
+  });
+  final double extent, horizontalPadding;
+  final List<String> tabs;
+  final int selected;
+  final ValueChanged<int> onSelected;
+  final VoidCallback onRefresh;
+
+  @override
+  State<_CareTabStrip> createState() => _CareTabStripState();
+}
+
+class _CareTabStripState extends State<_CareTabStrip> {
+  final _controller = ScrollController();
+  final _selectedKey = GlobalKey();
+
+  @override
+  void initState() {
+    super.initState();
+    _revealSelected();
+  }
+
+  @override
+  void didUpdateWidget(covariant _CareTabStrip oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.selected != widget.selected ||
+        oldWidget.extent != widget.extent) {
+      _revealSelected();
+    }
+  }
+
+  void _revealSelected() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_controller.hasClients) return;
+      final target = _selectedKey.currentContext?.findRenderObject();
+      if (target != null && target.attached) {
+        _controller.position.ensureVisible(target, alignment: .5);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Container(
+    height: widget.extent,
     decoration: const BoxDecoration(
       color: canvas,
       border: Border(bottom: BorderSide(color: line)),
     ),
-    padding: EdgeInsets.symmetric(horizontal: horizontalPadding, vertical: 8),
+    padding: EdgeInsets.symmetric(
+      horizontal: widget.horizontalPadding,
+      vertical: 8,
+    ),
     child: Row(
       children: [
         Expanded(
           child: SingleChildScrollView(
+            controller: _controller,
             scrollDirection: Axis.horizontal,
             child: Row(
               children: [
-                for (int index = 0; index < tabs.length; index++)
+                for (int index = 0; index < widget.tabs.length; index++)
                   Container(
+                    key: widget.selected == index ? _selectedKey : null,
                     decoration: BoxDecoration(
                       border: Border(
                         bottom: BorderSide(
-                          color: selected == index
+                          color: widget.selected == index
                               ? accent
                               : Colors.transparent,
                           width: 2,
@@ -1449,17 +1524,17 @@ class _CareTabs extends SliverPersistentHeaderDelegate {
                     child: TextButton(
                       key: ValueKey('care-tab-$index'),
                       style: TextButton.styleFrom(
-                        foregroundColor: selected == index ? ink : muted,
+                        foregroundColor: widget.selected == index ? ink : muted,
                         padding: const EdgeInsets.symmetric(
                           horizontal: 14,
                           vertical: 16,
                         ),
                       ),
-                      onPressed: () => onSelected(index),
+                      onPressed: () => widget.onSelected(index),
                       child: Text(
-                        tabs[index],
+                        widget.tabs[index],
                         style: TextStyle(
-                          fontWeight: selected == index
+                          fontWeight: widget.selected == index
                               ? FontWeight.w600
                               : FontWeight.w400,
                         ),
@@ -1472,12 +1547,10 @@ class _CareTabs extends SliverPersistentHeaderDelegate {
         ),
         IconButton(
           tooltip: 'Takibi yenile',
-          onPressed: onRefresh,
+          onPressed: widget.onRefresh,
           icon: const Icon(Icons.refresh),
         ),
       ],
     ),
   );
-  @override
-  bool shouldRebuild(covariant _CareTabs oldDelegate) => true;
 }

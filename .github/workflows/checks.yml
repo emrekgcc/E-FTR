@@ -30,8 +30,12 @@ jobs:
           python-version: '3.13'
       - name: Kurmaca ortamın parolaları
         run: |
-          echo "EFTR_DB_ADMIN_PASSWORD=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
-          echo "EFTR_DB_PASSWORD=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+          admin_password="$(openssl rand -hex 32)"
+          app_password="$(openssl rand -hex 32)"
+          echo "::add-mask::$admin_password"
+          echo "::add-mask::$app_password"
+          echo "EFTR_DB_ADMIN_PASSWORD=$admin_password" >> "$GITHUB_ENV"
+          echo "EFTR_DB_PASSWORD=$app_password" >> "$GITHUB_ENV"
       - name: Üretim paketini kur
         run: |
           docker compose config --quiet
@@ -64,7 +68,12 @@ jobs:
           docker compose exec -T api python -m eftr.cli backup --output /var/lib/eftr-backups/acceptance
           docker compose exec -T db createdb -U postgres -O eftr eftr_restore
           docker compose exec -T -e "EFTR_DATABASE_URL=postgresql+psycopg://eftr:${EFTR_DB_PASSWORD}@db:5432/eftr_restore" -e EFTR_DATA_DIR=/tmp/eftr-restored api python -m eftr.cli restore --input /var/lib/eftr-backups/acceptance
-          test "$(docker compose exec -T db psql -U postgres -d eftr_restore -Atc 'SELECT count(*) FROM messages')" = 2
+          test "$(docker compose exec -T db psql -U postgres -d eftr_restore -Atc 'SELECT count(*) FROM messages')" = 3
+          test "$(docker compose exec -T db psql -U postgres -d eftr_restore -Atc 'SELECT count(*) FROM messages WHERE attachment_id IS NOT NULL')" = 1
+          test "$(docker compose exec -T db psql -U postgres -d eftr_restore -Atc 'SELECT count(*) FROM attachments')" = 1
+          test "$(docker compose exec -T db psql -U postgres -d eftr_restore -Atc 'SELECT count(*) FROM programs')" = 1
+          test "$(docker compose exec -T db psql -U postgres -d eftr_restore -Atc 'SELECT count(*) FROM completions WHERE pain = 0')" = 1
+          test "$(docker compose exec -T db psql -U postgres -d eftr_restore -Atc 'SELECT count(*) FROM assessments')" = 1
       - name: Kurmaca ortamı durdur
         if: always()
         run: docker compose down --volumes

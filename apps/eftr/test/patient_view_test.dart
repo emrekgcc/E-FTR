@@ -125,6 +125,11 @@ void main() {
       await tester.tap(find.text('Konuşmayı aç'));
       await tester.pumpAndSettle();
       final input = find.byKey(const ValueKey('message-composer'));
+      final messageTab = tester.getRect(
+        find.byKey(const ValueKey('care-tab-3')),
+      );
+      expect(messageTab.left, greaterThanOrEqualTo(0));
+      expect(messageTab.right, lessThanOrEqualTo(312));
       expect(find.text('Kurmaca mesaj 39'), findsOneWidget);
       expect(input, findsOneWidget);
       await tester.enterText(input, 'Kurmaca yanıt taslağı');
