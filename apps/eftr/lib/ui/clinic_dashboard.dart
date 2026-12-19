@@ -14,11 +14,15 @@ class ClinicDashboard extends StatefulWidget {
     required this.relationships,
     required this.onSection,
     required this.onOpen,
+    required this.onClinicManagement,
+    required this.hasClinic,
   });
 
   final List<Care> relationships;
   final ValueChanged<int> onSection;
   final void Function(Care, int) onOpen;
+  final VoidCallback onClinicManagement;
+  final bool hasClinic;
 
   @override
   State<ClinicDashboard> createState() => _ClinicDashboardState();
@@ -117,6 +121,31 @@ class _ClinicDashboardState extends State<ClinicDashboard> {
               ],
             ),
             const SizedBox(height: 24),
+            Wrap(
+              spacing: 10,
+              runSpacing: 8,
+              children: [
+                FilledButton.icon(
+                  onPressed: widget.onClinicManagement,
+                  icon: Icon(
+                    widget.hasClinic
+                        ? Icons.key_outlined
+                        : Icons.add_business_outlined,
+                    size: 18,
+                  ),
+                  label: Text(
+                    widget.hasClinic ? 'Hasta katılım kodu' : 'Kliniğe katıl',
+                  ),
+                ),
+                if (available.any((care) => care.status == 'pending'))
+                  OutlinedButton.icon(
+                    onPressed: () => widget.onSection(5),
+                    icon: const Icon(Icons.person_add_alt_1_outlined, size: 18),
+                    label: const Text('Katılım isteklerini incele'),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 18),
             Wrap(
               spacing: 7,
               runSpacing: 9,

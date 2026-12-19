@@ -491,10 +491,14 @@ class _ProgramEditorState extends State<ProgramEditor> {
       if (length == null || length > 25 * 1024 * 1024) {
         throw Exception('En fazla 25 MB görsel veya MP4 video seçin.');
       }
+      final bytes = await file.readAsBytes();
+      if (!mounted || state.account?.id != accountId || !items.contains(item)) {
+        return;
+      }
       final media = await state.api.upload(
         widget.care.clinicId,
         file.name,
-        await file.readAsBytes(),
+        bytes,
         library: true,
       );
       if (mounted && items.contains(item)) {

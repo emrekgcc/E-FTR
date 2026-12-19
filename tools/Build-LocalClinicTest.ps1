@@ -86,15 +86,17 @@ try {
             if (!(Test-Path -LiteralPath (Join-Path $release 'eftr.exe'))) { throw 'Windows çalıştırılabilir dosyası bulunamadı.' }
             $pointer = Join-Path $packageDirectory 'Windows-current.txt'
             $temporaryPointer = Join-Path $packageDirectory ((Split-Path -Leaf $release) + '.txt')
+            $previousPointer = "$temporaryPointer.previous"
             try {
                 [IO.File]::WriteAllText($temporaryPointer, (Split-Path -Leaf $release), [Text.UTF8Encoding]::new($false))
                 if (Test-Path -LiteralPath $pointer -PathType Leaf) {
-                    [IO.File]::Replace($temporaryPointer, $pointer, $null)
+                    [IO.File]::Replace($temporaryPointer, $pointer, $previousPointer)
                 } else {
                     [IO.File]::Move($temporaryPointer, $pointer)
                 }
             } finally {
                 if (Test-Path -LiteralPath $temporaryPointer -PathType Leaf) { Remove-Item -LiteralPath $temporaryPointer }
+                if (Test-Path -LiteralPath $previousPointer -PathType Leaf) { Remove-Item -LiteralPath $previousPointer }
             }
         } else {
             & flutter --no-version-check build apk --release --split-per-abi --target-platform android-arm64,android-x64 "--dart-define-from-file=$defineFile"

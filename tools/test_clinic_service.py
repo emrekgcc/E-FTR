@@ -2,6 +2,7 @@
 import argparse
 import base64
 from contextlib import ExitStack
+from datetime import datetime, timedelta, timezone
 import json
 import os
 from pathlib import Path
@@ -51,6 +52,52 @@ def verify_file(sender, recipient, path):
             "Dosya uzman konuşmasında görünmüyor.")
     require(recipient.get("/v1/attachments/" + file["id"]).raise_for_status().content == content,
             "Uzman yüklenen dosyayı indiremedi.")
+
+def verify_program_cycle(expert, patient, path):
+    updates = "/v1/message-updates"
+    today = datetime.now(timezone.utc).date().isoformat()
+
+    def cursor(client):
+        return client.get(updates).raise_for_status().json()["cursor"]
+
+    def changed(client, before):
+        result = client.get(updates, params={"cursor": before}).raise_for_status().json()
+        require(result["cursor"] != before, "Klinik güncelleme işareti değişmedi.")
+
+    before = cursor(patient)
+    program = expert.post(path + "/programs", json={
+        "title": "Kurmaca kabul programı", "starts_on": today, "weekdays": list(range(1, 8)),
+        "items": [{"name": "Kurmaca egzersiz", "sets": 2, "repetitions": 8}],
+    }, headers={"Idempotency-Key": str(uuid4())}).raise_for_status().json()
+    changed(patient, before)
+    require(any(row["id"] == program["id"] for row in patient.get(path).raise_for_status().json()["programs"]),
+            "Atanan program hasta takip alanında bulunamadı.")
+
+    before = cursor(expert)
+    feedback = patient.post("/v1/programs/" + program["id"] + "/completions", json={
+        "scheduled_on": today, "program_revision": program["revision"],
+        "item_id": program["items"][0]["id"], "state": "completed", "pain": 0,
+        "note": "Kurmaca kabul geri bildirimi",
+    }, headers={"Idempotency-Key": str(uuid4())}).raise_for_status().json()
+    changed(expert, before)
+    require(any(row["id"] == feedback["id"] and row["pain"] == 0
+                for row in expert.get(path).raise_for_status().json()["completions"]),
+            "Sıfır ağrı değeri uzman takip alanına ulaşmadı.")
+
+    metric = expert.post(path + "/metrics", json={
+        "name": "Kurmaca kabul ölçütü", "unit": "°",
+    }).raise_for_status().json()
+    before = cursor(patient)
+    visit = expert.post(path + "/assessments", json={
+        "occurred_at": (datetime.now(timezone.utc) - timedelta(seconds=2)).isoformat(),
+        "values": [{"metric_id": metric["id"], "value": 0, "method": "Kurmaca ölçüm"}],
+        "shared_note": "Kurmaca paylaşılan kayıt", "private_note": "Kurmaca uzman notu",
+    }, headers={"Idempotency-Key": str(uuid4())}).raise_for_status().json()
+    changed(patient, before)
+    visible = next(row for row in patient.get(path).raise_for_status().json()["assessments"]
+                   if row["id"] == visit["id"])
+    require(visible["values"][0]["value"] == 0 and "private_note" not in visible,
+            "Paylaşılan muayene veya uzman notu erişim sınırı hatalı.")
 
 
 def acceptance_context(url, invite, ca_file):
@@ -175,6 +222,7 @@ def run_acceptance(url, invite, ca_file):
         verify_message(patient, expert, path, "Kurmaca hastadan kabul testi mesajı")
         verify_file(patient, expert, path)
         verify_message(expert, patient, path, "Kurmaca fizyoterapistten kabul testi yanıtı")
+        verify_program_cycle(expert, patient, path)
 
 
 if __name__ == "__main__":
@@ -199,4 +247,4 @@ if __name__ == "__main__":
         print("Kurmaca bildirim kabul işlemi tamamlandı.")
     else:
         run_acceptance(args.url, invite, args.ca_file)
-        print("HTTPS üzerinden hasta katılımı, uzman onayı, iki yönlü mesaj ve hasta dosyası teslimi doğrulandı.")
+        print("HTTPS üzerinden katılım, onay, mesaj, dosya, egzersiz, geri bildirim ve muayene teslimi doğrulandı.")

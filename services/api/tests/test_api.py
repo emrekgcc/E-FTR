@@ -87,6 +87,66 @@ def test_live_updates_include_join_and_approval_without_notifying_another_clinic
     assert after["expert"] != pending["expert"]
     assert after["other"] == before["other"]
 
+@pytest.mark.parametrize("context", ["sqlite", "postgresql"], indirect=True)
+def test_live_updates_include_clinical_changes_and_only_own_seen_state(context):
+    client, app, auth, codes = context
+    care_id = approved(context)
+    path = f"/v1/relationships/{care_id}"
+    route = "/v1/message-updates"
+
+    def cursors():
+        return {name: client.get(route, headers=headers).raise_for_status().json()["cursor"]
+                for name, headers in auth.items()}
+
+    before = cursors()
+
+    def changed(*expected):
+        nonlocal before
+        after = cursors()
+        assert {name for name in before if before[name] != after[name]} == set(expected)
+        before = after
+
+    body = program_body()
+    program = post(client, path + "/programs", body, auth["expert"]).raise_for_status().json()
+    changed("patient", "expert")
+    revised = client.put(f"/v1/programs/{program['id']}", json={
+        **body, "title": "Güncellenen örnek program", "items": program["items"], "expected_revision": 1,
+    }, headers={**auth["expert"], "Idempotency-Key": str(uuid4())}).raise_for_status().json()
+    changed("patient", "expert")
+    feedback_path = f"/v1/programs/{program['id']}/completions"
+    feedback = {
+        "scheduled_on": datetime.now(timezone.utc).date().isoformat(),
+        "item_id": revised["items"][0]["id"],
+        "program_revision": revised["revision"], "state": "completed", "pain": 0,
+    }
+    post(client, feedback_path, feedback, auth["patient"]).raise_for_status()
+    changed("patient", "expert")
+    post(client, feedback_path, {**feedback, "expected_revision": 1, "pain": 2},
+         auth["patient"]).raise_for_status()
+    changed("patient", "expert")
+
+    metric = client.post(path + "/metrics", json={"name": "Örnek açı", "unit": "°"},
+                         headers=auth["expert"]).raise_for_status().json()
+    assessment = {
+        "occurred_at": (datetime.now(timezone.utc) - timedelta(minutes=1)).isoformat(),
+        "values": [{"metric_id": metric["id"], "value": 0, "method": "Kurmaca ölçüm"}],
+    }
+    visit = post(client, path + "/assessments", assessment, auth["expert"]).raise_for_status().json()
+    changed("patient", "expert")
+    client.put(f"/v1/assessments/{visit['id']}", json={
+        **assessment, "shared_note": "Güncellenen örnek not",
+        "reason": "Kurmaca düzeltme", "expected_revision": 1,
+    }, headers={**auth["expert"], "Idempotency-Key": str(uuid4())}).raise_for_status()
+    changed("patient", "expert")
+
+    message = post(client, path + "/messages", {"body": "Kurmaca mesaj"},
+                   auth["expert"]).raise_for_status().json()
+    changed("patient", "expert")
+    client.post(path + "/seen", json={"message_id": message["id"]}, headers=auth["patient"]).raise_for_status()
+    changed("patient")
+    client.post(path + "/seen", json={"message_id": message["id"]}, headers=auth["patient"]).raise_for_status()
+    changed()
+
 
 @pytest.mark.parametrize("context", ["sqlite", "postgresql"], indirect=True)
 def test_message_wait_rechecks_access_and_wakes_only_for_visible_changes(context, monkeypatch):

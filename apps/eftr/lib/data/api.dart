@@ -61,10 +61,16 @@ class Api {
   Uri libraryMediaUri(String id) => _url('/v1/library-media/$id');
   Map<String, String> get mediaHeaders => Map.unmodifiable(_headers);
   dynamic _decode(http.Response response) {
+    if (response.statusCode == 204) return null;
     dynamic body;
     try {
       body = jsonDecode(utf8.decode(response.bodyBytes));
     } catch (_) {
+      if (response.statusCode < 400) {
+        throw const ApiFailure(
+          'Sunucudan geçerli uygulama yanıtı alınamadı. Bağlantınızı kontrol edip tekrar deneyin.',
+        );
+      }
       body = null;
     }
     if (response.statusCode >= 400) {
@@ -79,6 +85,20 @@ class Api {
       );
     }
     return body;
+  }
+
+  Uint8List _binary(http.Response response, Set<String> types) {
+    final mime = response.headers['content-type']
+        ?.split(';')
+        .first
+        .trim()
+        .toLowerCase();
+    if (response.bodyBytes.isEmpty || !types.contains(mime)) {
+      throw const ApiFailure(
+        'Beklenen dosya sunucudan alınamadı. Bağlantınızı kontrol edip tekrar deneyin.',
+      );
+    }
+    return response.bodyBytes;
   }
 
   Future<dynamic> request(
@@ -106,7 +126,12 @@ class Api {
         final response = await http.Response.fromStream(
           await _client.send(request).timeout(timeout),
         ).timeout(timeout);
-        if (asBytes && response.statusCode < 400) return response.bodyBytes;
+        if (asBytes && response.statusCode < 400) {
+          return _binary(response, {
+            'application/zip',
+            'application/octet-stream',
+          });
+        }
         return _decode(response);
       } on TimeoutException {
         throw const ApiFailure(
@@ -199,7 +224,13 @@ class Api {
           )
           .timeout(const Duration(seconds: 45));
       if (response.statusCode >= 400) _decode(response);
-      return response.bodyBytes;
+      return _binary(response, {
+        'application/pdf',
+        'image/jpeg',
+        'image/png',
+        'video/mp4',
+        'application/octet-stream',
+      });
     } on TimeoutException {
       throw const ApiFailure('Dosya indirme zaman aşımına uğradı.');
     } on http.ClientException {

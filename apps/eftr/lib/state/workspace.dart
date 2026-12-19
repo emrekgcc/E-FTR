@@ -24,6 +24,7 @@ class Workspace extends ChangeNotifier {
   final PhoneNotifications? phoneNotifications;
   bool get isDemo => scenarios.isNotEmpty;
   bool get canRememberSession => !isDemo && sessionStorage != null;
+  bool get supportsPhoneNotifications => phoneNotifications != null;
   Account? account;
   List<Care> relationships = [];
   int get unreadMessages =>
@@ -31,6 +32,7 @@ class Workspace extends ChangeNotifier {
   List<Json> clinics = [];
   Care? selected;
   String? error;
+  String? syncError;
   bool busy = false;
   bool notificationAvailable = false;
   bool notificationActive = false;
@@ -46,7 +48,6 @@ class Workspace extends ChangeNotifier {
   int _identity = 0;
   int _selection = 0;
   int _refreshRevision = 0;
-  bool _refreshing = false;
   Completer<void>? _refreshFinished;
   bool _disposed = false;
   Future<bool>? _emailActionsAvailable;
@@ -176,6 +177,9 @@ class Workspace extends ChangeNotifier {
     unawaited(_loadPhoneNotifications(_identity));
   }
 
+  Future<void> refreshPhoneNotifications() =>
+      _loadPhoneNotifications(_identity);
+
   Future<void> _queuePhone(Future<void> Function() operation) {
     final next = _phoneTasks.then((_) => operation());
     _phoneTasks = next.catchError((Object _) {});
@@ -189,6 +193,7 @@ class Workspace extends ChangeNotifier {
     return _queuePhone(() async {
       if (identity != _identity) return;
       notificationBusy = true;
+      notificationError = null;
       _notify();
       try {
         final status = await api.request('GET', '/v1/push-device');
@@ -462,28 +467,36 @@ class Workspace extends ChangeNotifier {
     _timer?.cancel();
     _stopWatchingMessages();
     _stopPhoneNotifications(deactivate: true);
+    _cancelRefresh();
     api.token = null;
     account = null;
     relationships = [];
     clinics = [];
     selected = null;
     refreshedAt = null;
+    syncError = null;
     busy = false;
     error = null;
     _notify();
   }
 
+  void _cancelRefresh() {
+    final previous = _refreshFinished;
+    _refreshFinished = null;
+    if (previous != null && !previous.isCompleted) previous.complete();
+  }
+
   Future<void> refresh({bool silent = false}) async {
     if (account == null) return;
-    if (_refreshing) {
+    final identity = _identity;
+    final previous = _refreshFinished;
+    if (previous != null) {
       if (silent) return;
-      await _refreshFinished?.future;
-      if (account != null) await refresh();
+      await previous.future;
+      if (identity == _identity && account != null) await refresh();
       return;
     }
-    _refreshing = true;
-    _refreshFinished = Completer<void>();
-    final identity = _identity;
+    final finished = _refreshFinished = Completer<void>();
     final selection = _selection;
     final selectedId = selected?.id;
     try {
@@ -493,14 +506,25 @@ class Workspace extends ChangeNotifier {
         api.request('GET', '/v1/auth/me'),
       ]);
       if (identity != _identity) return;
-      relationships = records(results[0])
+      if (results[0] is! List || results[1] is! List || results[2] is! Map) {
+        throw const ApiFailure('Sunucudan geçerli takip bilgisi alınamadı.');
+      }
+      final refreshedRelationships = records(results[0])
           .map(Care.fromJson)
           .where((care) => !ftrOnly || care.specialty == 'physiotherapy')
           .toList();
-      clinics = records(results[1])
+      final refreshedClinics = records(results[1])
           .where((clinic) => !ftrOnly || clinic['specialty'] == 'physiotherapy')
           .toList();
-      account = Account.fromJson(Map<String, dynamic>.from(results[2]));
+      final refreshedAccount = Account.fromJson(
+        Map<String, dynamic>.from(results[2]),
+      );
+      if (refreshedAccount.id != account?.id) {
+        throw const ApiFailure('Oturum bilgisi doğrulanamadı.');
+      }
+      relationships = refreshedRelationships;
+      clinics = refreshedClinics;
+      account = refreshedAccount;
       if (selectedId != null && selection == _selection) {
         final current = relationships.where(
           (care) => care.id == selectedId && care.canOpen,
@@ -534,25 +558,26 @@ class Workspace extends ChangeNotifier {
       if (identity != _identity) return;
       refreshedAt = DateTime.now();
       _refreshRevision++;
-      error = null;
+      syncError = null;
     } on ApiFailure catch (e) {
       if (identity == _identity) {
         if (e.status == 401) {
           _clear();
           unawaited(_forgetSavedSession());
           error = 'Oturum sona erdi. Yeniden giriş yapın.';
-        } else if (!silent || error == null) {
-          error = e.message;
+          _notify();
+        } else {
+          syncError = e.message;
         }
       }
     } catch (_) {
       if (identity == _identity) {
-        error = 'Kayıtlar yenilenemedi. Tekrar deneyin.';
+        syncError = 'Kayıtlar yenilenemedi. Tekrar deneyin.';
       }
     } finally {
-      _refreshing = false;
-      _refreshFinished?.complete();
-      _notify();
+      if (identical(_refreshFinished, finished)) _refreshFinished = null;
+      if (!finished.isCompleted) finished.complete();
+      if (identity == _identity) _notify();
     }
   }
 
@@ -561,14 +586,12 @@ class Workspace extends ChangeNotifier {
     final identity = _identity;
     selected = null;
     error = null;
+    busy =
+        care != null &&
+        care.canOpen &&
+        (!ftrOnly || care.specialty == 'physiotherapy');
     _notify();
-    if (care == null ||
-        !care.canOpen ||
-        (ftrOnly && care.specialty != 'physiotherapy')) {
-      return;
-    }
-    busy = true;
-    _notify();
+    if (care == null || !busy) return;
     try {
       final result = await api.request('GET', '/v1/relationships/${care.id}');
       if (selection == _selection && identity == _identity) {
@@ -576,6 +599,13 @@ class Workspace extends ChangeNotifier {
       }
     } catch (e) {
       if (selection == _selection && identity == _identity) {
+        if (e is ApiFailure && e.status == 401) {
+          _clear();
+          unawaited(_forgetSavedSession());
+          error = 'Oturum sona erdi. Yeniden giriş yapın.';
+          _notify();
+          return;
+        }
         error = e.toString();
       }
     } finally {
@@ -596,8 +626,9 @@ class Workspace extends ChangeNotifier {
     try {
       await api.request(method, path, body: body, key: key);
       if (identity != _identity) return false;
+      error = null;
       await refresh();
-      return true;
+      return identity == _identity && account != null;
     } catch (e) {
       if (identity == _identity) {
         if (e is ApiFailure && e.status == 401) {
@@ -621,6 +652,7 @@ class Workspace extends ChangeNotifier {
     _disposed = true;
     ++_identity;
     _timer?.cancel();
+    _cancelRefresh();
     _stopWatchingMessages();
     _stopPhoneNotifications(deactivate: false);
     api.close();

@@ -4,7 +4,7 @@ from time import monotonic
 from typing import Annotated
 
 from fastapi import APIRouter, Header, Query, Request, Response
-from sqlalchemy import func, select
+from sqlalchemy import case, func, select
 from starlette.concurrency import run_in_threadpool
 
 from . import models as m
@@ -25,10 +25,26 @@ def message_cursor(sessions, authorization, ftr_only):
         )
         if ftr_only:
             scope &= care.clinic_id.in_(select(m.Clinic.id).where(m.Clinic.specialty == "physiotherapy"))
-        rows = db.execute(select(care.id, care.expert_id, care.status, func.count(m.Message.id)).outerjoin(
-            m.Message, (m.Message.relationship_id == care.id) & (care.status == "approved"),
-        ).where(scope).group_by(care.id, care.expert_id, care.status).order_by(care.id))
-        # Include the count so a message committed out of timestamp order still changes the cursor.
+        approved = care.status == "approved"
+
+        def aggregate(model, value):
+            query = select(value).where(model.relationship_id == care.id).correlate(care)
+            return case((approved, query.scalar_subquery()), else_=0)
+
+        messages = aggregate(m.Message, func.count(m.Message.id))
+        programs = aggregate(m.Program, func.coalesce(func.sum(m.Program.revision), 0))
+        feedback = aggregate(m.Completion, func.coalesce(func.sum(m.Completion.revision), 0))
+        assessments = aggregate(m.Assessment, func.count(m.Assessment.id))
+        corrections = select(func.coalesce(func.sum(m.AssessmentCorrection.revision), 0)).join(
+            m.Assessment, m.AssessmentCorrection.assessment_id == m.Assessment.id,
+        ).where(m.Assessment.relationship_id == care.id).correlate(care).scalar_subquery()
+        seen = care.expert_seen_at if user.role == "expert" else care.patient_seen_at
+        rows = db.execute(select(
+            care.id, care.expert_id, care.status, messages, programs, feedback,
+            assessments, case((approved, corrections), else_=0),
+            case((approved, seen), else_=""),
+        ).where(scope).order_by(care.id))
+        # Revision sums cover edits, while counts also cover inserts committed out of timestamp order.
         return digest(json.dumps([user.id, [tuple(row) for row in rows]], separators=(",", ":")))
 
 

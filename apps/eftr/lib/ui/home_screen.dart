@@ -6,6 +6,7 @@ import '../state/workspace.dart';
 import 'care_screen.dart';
 import 'care_transfer_dialogs.dart';
 import 'clinic_dashboard.dart';
+import 'clinic_team_screen.dart';
 import 'clinic_workspace_views.dart';
 import 'profile_screen.dart';
 import 'theme.dart';
@@ -20,6 +21,8 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   int page = 0;
+  int? _activeCareTab;
+  bool _phoneNoticeDismissed = false;
   final _search = TextEditingController();
   bool approving = false;
 
@@ -148,6 +151,8 @@ class _HomeScreenState extends State<HomeScreen> {
 
   String? _observedUser;
   Map<String, int> _observedUnread = {};
+  Map<String, String> _observedStatuses = {};
+  Map<String, int> _observedPrograms = {};
   int _observedRequests = 0;
 
   @override
@@ -159,6 +164,16 @@ class _HomeScreenState extends State<HomeScreen> {
     final unread = {
       for (final care in state.relationships) care.id: care.unread,
     };
+    final statuses = {
+      for (final care in state.relationships) care.id: care.status,
+    };
+    final programs = {
+      for (final care in state.relationships)
+        care.id:
+            (care.data['active_program_count'] as int?) ??
+            (care.data['current_exercise_count'] as int?) ??
+            0,
+    };
     final pending = user.isExpert
         ? state.relationships.where((care) => care.status == 'pending').length
         : 0;
@@ -167,20 +182,54 @@ class _HomeScreenState extends State<HomeScreen> {
           .where(
             (care) =>
                 care.unread > (_observedUnread[care.id] ?? 0) &&
-                !(page == 4 && state.selected?.id == care.id),
+                !((_activeCareTab ?? _tabForPage(page)) == 3 &&
+                    state.selected?.id == care.id),
           )
           .toList();
-      if (incoming.isNotEmpty || pending > _observedRequests) {
+      final decision = user.isExpert
+          ? null
+          : state.relationships
+                .where(
+                  (care) =>
+                      _observedStatuses[care.id] == 'pending' &&
+                      (care.approved || care.status == 'rejected'),
+                )
+                .firstOrNull;
+      final assigned = user.isExpert
+          ? null
+          : state.relationships
+                .where(
+                  (care) =>
+                      care.approved &&
+                      care.specialty == 'physiotherapy' &&
+                      _observedStatuses[care.id] == 'approved' &&
+                      programs[care.id]! > (_observedPrograms[care.id] ?? 0),
+                )
+                .firstOrNull;
+      if (incoming.isNotEmpty ||
+          pending > _observedRequests ||
+          decision != null ||
+          assigned != null) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (!mounted || context.read<Workspace>().account?.id != user.id) {
             return;
           }
           final single = incoming.length == 1 ? incoming.single : null;
-          final text = incoming.isEmpty
-              ? 'Yeni katılım isteği var.'
-              : incoming.any((care) => care.data['last_message_kind'] == 'file')
-              ? 'Yeni dosya paylaşıldı.'
-              : 'Yeni mesajınız var.';
+          final text = incoming.isNotEmpty
+              ? (incoming.any(
+                      (care) =>
+                          care.data['last_message_kind'] == 'file' &&
+                          care.data['last_message_from_self'] != true,
+                    )
+                    ? 'Yeni dosya paylaşıldı.'
+                    : 'Yeni mesajınız var.')
+              : decision != null
+              ? (decision.approved
+                    ? 'Katılım isteğiniz onaylandı.'
+                    : 'Katılım isteğiniz reddedildi.')
+              : assigned != null
+              ? 'Yeni egzersiz programınız var.'
+              : 'Yeni katılım isteği var.';
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(text),
@@ -192,8 +241,19 @@ class _HomeScreenState extends State<HomeScreen> {
                         .where((care) => care.id == single.id && care.canOpen)
                         .firstOrNull;
                     if (current != null) _openCare(current, 4);
+                  } else if (incoming.isNotEmpty) {
+                    _navigate(4);
+                  } else if (decision != null) {
+                    _navigate(0);
+                  } else if (assigned != null) {
+                    final current = state.relationships
+                        .where(
+                          (care) => care.id == assigned.id && care.approved,
+                        )
+                        .firstOrNull;
+                    if (current != null) _openCare(current, 2);
                   } else {
-                    _navigate(incoming.isEmpty ? 5 : 4);
+                    _navigate(5);
                   }
                 },
               ),
@@ -204,6 +264,8 @@ class _HomeScreenState extends State<HomeScreen> {
     }
     _observedUser = user.id;
     _observedUnread = unread;
+    _observedStatuses = statuses;
+    _observedPrograms = programs;
     _observedRequests = pending;
   }
 
@@ -212,7 +274,20 @@ class _HomeScreenState extends State<HomeScreen> {
     final state = context.watch<Workspace>();
     final account = state.account!;
     final wide = MediaQuery.sizeOf(context).width >= 900;
+    final keyboardVisible = MediaQuery.viewInsetsOf(context).bottom > 0;
     final selected = state.selected;
+    final nutritionOnly =
+        !state.ftrOnly &&
+        state.relationships.any(
+          (care) => care.approved && care.specialty == 'nutrition',
+        ) &&
+        !state.relationships.any(
+          (care) => care.approved && care.specialty == 'physiotherapy',
+        );
+    final mobileDestination = _mobileDestination(
+      account.isExpert,
+      selected != null,
+    );
     final splitModule =
         account.isExpert &&
         [2, 3, 4, 7, 8].contains(page) &&
@@ -266,11 +341,21 @@ class _HomeScreenState extends State<HomeScreen> {
             key: ValueKey('${selected.id}:$page'),
             care: selected,
             initialTab: _tabForPage(page),
+            onTabChanged: (tab) => setState(() => _activeCareTab = tab),
           )
         : page == 0 && account.isExpert
         ? ClinicDashboard(
             relationships: state.relationships,
             onSection: _navigate,
+            onOpen: _openCare,
+            onClinicManagement: () => _openClinicManagement(state),
+            hasClinic: state.clinics.isNotEmpty,
+          )
+        : page == 0 && !account.isExpert
+        ? PatientHomeScreen(
+            relationships: state.relationships,
+            onJoin: join,
+            onRefresh: state.refresh,
             onOpen: _openCare,
           )
         : [2, 3, 4, 7, 8].contains(page)
@@ -287,14 +372,29 @@ class _HomeScreenState extends State<HomeScreen> {
       body: SafeArea(
         child: Column(
           children: [
-            if (wide) _desktopHeader(state) else _mobileHeader(state),
+            if (wide)
+              _desktopHeader(state)
+            else if (!keyboardVisible)
+              _mobileHeader(state),
+            if (state.syncError != null) _connectionNotice(state),
+            if (!wide &&
+                !keyboardVisible &&
+                page == 0 &&
+                selected == null &&
+                state.notificationAvailable &&
+                !state.notificationActive &&
+                !_phoneNoticeDismissed)
+              _phoneNotice(state),
             if (state.error != null)
               MaterialBanner(
                 content: Text(state.error!),
                 backgroundColor: const Color(0xfffff4e6),
                 actions: [
                   TextButton(
-                    onPressed: () => state.refresh(),
+                    onPressed: () {
+                      state.clearError();
+                      state.refresh();
+                    },
                     child: const Text('Yenile'),
                   ),
                   TextButton(
@@ -321,17 +421,14 @@ class _HomeScreenState extends State<HomeScreen> {
           ],
         ),
       ),
-      bottomNavigationBar: wide
+      bottomNavigationBar: wide || keyboardVisible
           ? null
           : NavigationBar(
-              selectedIndex: switch (page) {
-                1 => 3,
-                4 || 8 => 2,
-                2 || 3 || 7 => 1,
-                _ => 0,
-              },
+              selectedIndex: mobileDestination,
               onDestinationSelected: (value) => _navigate(
-                (account.isExpert ? [0, 2, 4, 1] : [0, 3, 4, 1])[value],
+                (account.isExpert
+                    ? [0, 6, 4, 1]
+                    : [0, nutritionOnly ? 7 : 2, 4, 1])[value],
               ),
               destinations: [
                 NavigationDestination(
@@ -341,10 +438,16 @@ class _HomeScreenState extends State<HomeScreen> {
                 NavigationDestination(
                   icon: Icon(
                     account.isExpert
-                        ? Icons.fitness_center
-                        : Icons.insights_outlined,
+                        ? Icons.people_outline
+                        : nutritionOnly
+                        ? Icons.restaurant_outlined
+                        : Icons.fitness_center,
                   ),
-                  label: account.isExpert ? 'Programlar' : 'Gelişim',
+                  label: account.isExpert
+                      ? 'Hastalar'
+                      : nutritionOnly
+                      ? 'Öğünler'
+                      : 'Egzersizler',
                 ),
                 NavigationDestination(
                   icon: Badge.count(
@@ -368,6 +471,7 @@ class _HomeScreenState extends State<HomeScreen> {
     if (value == 7 && state.ftrOnly) return;
     setState(() {
       page = value;
+      _activeCareTab = null;
       filter = WorklistFilter.all;
       _search.clear();
     });
@@ -381,6 +485,18 @@ class _HomeScreenState extends State<HomeScreen> {
     8 => 4,
     _ => 0,
   };
+
+  int _mobileDestination(bool expert, bool hasSelection) {
+    if (page == 1) return 3;
+    if (hasSelection) {
+      final tab = _activeCareTab ?? _tabForPage(page);
+      if (tab == 3) return 2;
+      return expert || tab == 1 ? 1 : 0;
+    }
+    if (page == 4) return 2;
+    if (expert) return page == 0 || page == 5 ? 0 : 1;
+    return page == 2 || page == 7 ? 1 : 0;
+  }
 
   Widget _modulePrompt(int value) {
     final (title, description, icon) = switch (value) {
@@ -414,71 +530,167 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _openCare(Care care, int section) {
-    setState(() => page = section);
+    setState(() {
+      page = section;
+      _activeCareTab = _tabForPage(section);
+    });
     context.read<Workspace>().selectCare(care);
   }
+
+  Future<void> _openClinicManagement(Workspace state) async {
+    if (state.clinics.isEmpty) {
+      _navigate(1);
+      return;
+    }
+    final clinic = state.clinics.length == 1
+        ? state.clinics.single
+        : await showDialog<Json>(
+            context: context,
+            builder: (dialog) => SimpleDialog(
+              title: const Text('Klinik seçin'),
+              children: [
+                for (final clinic in state.clinics)
+                  SimpleDialogOption(
+                    onPressed: () => Navigator.pop(dialog, clinic),
+                    child: Text(clinic['name'] as String),
+                  ),
+              ],
+            ),
+          );
+    if (!mounted || clinic == null) return;
+    final current = state.clinics
+        .where((item) => item['id'] == clinic['id'])
+        .firstOrNull;
+    if (current == null) return;
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(builder: (_) => ClinicTeamScreen(clinic: current)),
+    );
+  }
+
+  Widget _connectionNotice(Workspace state) {
+    final last = state.refreshedAt;
+    final detail = last == null
+        ? 'Kayıtlar henüz alınamadı.'
+        : 'Son eşitleme ${last.hour.toString().padLeft(2, '0')}:${last.minute.toString().padLeft(2, '0')}.';
+    return Container(
+      color: const Color(0xfffff4e6),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      child: Row(
+        children: [
+          const Icon(Icons.sync_problem, color: Color(0xff96601b), size: 20),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Tooltip(
+              message: state.syncError!,
+              child: Text(
+                'Bağlantı yenilenemedi. $detail',
+                style: const TextStyle(fontSize: 12),
+              ),
+            ),
+          ),
+          TextButton(onPressed: state.refresh, child: const Text('Yenile')),
+        ],
+      ),
+    );
+  }
+
+  Widget _phoneNotice(Workspace state) => ColoredBox(
+    color: accentSurface,
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(12, 6, 4, 6),
+      child: Row(
+        children: [
+          const Icon(Icons.notifications_none, color: accent, size: 21),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              state.notificationError ??
+                  'Yeni mesaj ve dosyalar için telefon bildirimi al.',
+              style: const TextStyle(fontSize: 12),
+            ),
+          ),
+          TextButton(
+            onPressed: state.notificationBusy
+                ? null
+                : () => state.setPhoneNotifications(true),
+            child: const Text('Aç'),
+          ),
+          IconButton(
+            tooltip: 'Şimdi değil',
+            onPressed: () => setState(() => _phoneNoticeDismissed = true),
+            icon: const Icon(Icons.close, size: 18),
+          ),
+        ],
+      ),
+    ),
+  );
 
   int _pendingCount(Workspace state) => state.account!.isExpert
       ? state.relationships.where((care) => care.status == 'pending').length
       : 0;
 
-  Future<void> _showNotifications(Workspace state) async {
-    final unread = state.relationships
-        .where((care) => care.unread > 0)
-        .toList();
-    final pending = _pendingCount(state);
+  Future<void> _showNotifications() async {
     await showDialog<void>(
       context: context,
-      builder: (dialog) => AlertDialog(
-        title: const Text('Bildirimler'),
-        scrollable: true,
-        content: SizedBox(
-          width: 440,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (unread.isEmpty && pending == 0)
-                const EmptyState(
-                  'Yeni bildirim yok',
-                  'Yeni mesaj, dosya ve katılım istekleri burada görünür.',
-                  icon: Icons.notifications_none,
-                ),
-              if (pending > 0)
-                ListTile(
-                  leading: const Icon(Icons.person_add_alt_1_outlined),
-                  title: Text('$pending bekleyen katılım isteği'),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () {
-                    Navigator.pop(dialog);
-                    _navigate(5);
-                  },
-                ),
-              for (final care in unread)
-                ListTile(
-                  leading: Icon(
-                    care.data['last_message_kind'] == 'file'
-                        ? Icons.attach_file
-                        : Icons.forum_outlined,
-                  ),
-                  title: Text(
-                    state.account!.isExpert ? care.patient : care.clinic,
-                  ),
-                  subtitle: Text(communicationLabel(care)),
-                  trailing: StatusTag('${care.unread} yeni', color: accent),
-                  onTap: () {
-                    Navigator.pop(dialog);
-                    _openCare(care, 4);
-                  },
-                ),
+      builder: (dialog) => Consumer<Workspace>(
+        builder: (context, current, _) {
+          if (current.account == null) return const SizedBox.shrink();
+          final unread = current.relationships
+              .where((care) => care.unread > 0)
+              .toList();
+          final pending = _pendingCount(current);
+          return AlertDialog(
+            title: const Text('Bildirimler'),
+            scrollable: true,
+            content: SizedBox(
+              width: 440,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (unread.isEmpty && pending == 0)
+                    const EmptyState(
+                      'Yeni bildirim yok',
+                      'Yeni mesaj, dosya ve katılım istekleri burada görünür.',
+                      icon: Icons.notifications_none,
+                    ),
+                  if (pending > 0)
+                    ListTile(
+                      leading: const Icon(Icons.person_add_alt_1_outlined),
+                      title: Text('$pending bekleyen katılım isteği'),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () {
+                        Navigator.pop(dialog);
+                        _navigate(5);
+                      },
+                    ),
+                  for (final care in unread)
+                    ListTile(
+                      leading: Icon(
+                        care.data['last_message_kind'] == 'file'
+                            ? Icons.attach_file
+                            : Icons.forum_outlined,
+                      ),
+                      title: Text(
+                        current.account!.isExpert ? care.patient : care.clinic,
+                      ),
+                      subtitle: Text(communicationLabel(care)),
+                      trailing: StatusTag('${care.unread} yeni', color: accent),
+                      onTap: () {
+                        Navigator.pop(dialog);
+                        _openCare(care, 4);
+                      },
+                    ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialog),
+                child: const Text('Kapat'),
+              ),
             ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialog),
-            child: const Text('Kapat'),
-          ),
-        ],
+          );
+        },
       ),
     );
   }
@@ -488,7 +700,7 @@ class _HomeScreenState extends State<HomeScreen> {
     return IconButton(
       tooltip: count == 0 ? 'Bildirimler' : 'Bildirimler ($count yeni)',
       color: light ? Colors.white : ink,
-      onPressed: () => _showNotifications(state),
+      onPressed: _showNotifications,
       icon: Badge.count(
         count: count,
         isLabelVisible: count > 0,

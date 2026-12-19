@@ -90,12 +90,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
         if (length == null || length > 5 * 1024 * 1024) {
           throw Exception('En fazla 5 MB JPEG veya PNG seçin.');
         }
-        await state.api.upload(
-          '',
-          file.name,
-          await file.readAsBytes(),
-          profilePhoto: true,
-        );
+        final bytes = await file.readAsBytes();
+        if (!mounted || state.account?.id != accountId) return;
+        await state.api.upload('', file.name, bytes, profilePhoto: true);
       }
       final result = await state.api.request('GET', '/v1/auth/me');
       if (!mounted || state.account?.id != accountId) return;
@@ -158,22 +155,37 @@ class _ProfileScreenState extends State<ProfileScreen> {
             label: const Text('Açık oturumlar'),
           ),
         ),
-        if (state.notificationAvailable) ...[
+        if (state.supportsPhoneNotifications) ...[
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             value: state.notificationActive,
-            onChanged: state.notificationBusy
+            onChanged: state.notificationBusy || !state.notificationAvailable
                 ? null
                 : state.setPhoneNotifications,
             title: const Text('Telefon bildirimleri'),
-            subtitle: const Text(
-              'Yeni mesaj geldiğinde cihazımda uyarı göster.',
+            subtitle: Text(
+              state.notificationBusy
+                  ? 'Bildirim ayarı kontrol ediliyor.'
+                  : !state.notificationAvailable
+                  ? 'Bildirim hizmeti şu anda kullanılamıyor.'
+                  : 'Yeni mesaj ve dosyalar geldiğinde cihazımda uyarı göster.',
             ),
           ),
           if (state.notificationError != null)
             Text(
               state.notificationError!,
               style: const TextStyle(color: Colors.red),
+            ),
+          if (!state.notificationAvailable || state.notificationError != null)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: state.notificationBusy
+                    ? null
+                    : state.refreshPhoneNotifications,
+                icon: const Icon(Icons.refresh),
+                label: const Text('Bildirim ayarını yenile'),
+              ),
             ),
         ],
         const SizedBox(height: 28),
