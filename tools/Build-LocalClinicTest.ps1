@@ -10,7 +10,12 @@ $endpoint = [uri]$running.endpoint
 if ($endpoint.Scheme -ne 'https' -or $endpoint.AbsolutePath -ne '/' -or $endpoint.Query -or $endpoint.Fragment) {
     throw 'Geçerli kök HTTPS test adresi gerekli.'
 }
-$release = Join-Path $local "packages/$($endpoint.Host)/$Platform"
+$packageDirectory = Join-Path $local "packages/$($endpoint.Host)"
+$release = if ($Platform -eq 'Windows') {
+    Join-Path $packageDirectory ('Windows-' + [guid]::NewGuid().ToString('N').Substring(0,12))
+} else {
+    Join-Path $packageDirectory 'Android'
+}
 New-Item -ItemType Directory -Path $release -Force | Out-Null
 
 if (!$SourceDirectory) {
@@ -79,6 +84,18 @@ try {
             if ($LASTEXITCODE) { throw 'Windows test paketi derlenemedi.' }
             Copy-Item 'build/windows/x64/runner/Release/*' $release -Recurse -Force
             if (!(Test-Path -LiteralPath (Join-Path $release 'eftr.exe'))) { throw 'Windows çalıştırılabilir dosyası bulunamadı.' }
+            $pointer = Join-Path $packageDirectory 'Windows-current.txt'
+            $temporaryPointer = Join-Path $packageDirectory ((Split-Path -Leaf $release) + '.txt')
+            try {
+                [IO.File]::WriteAllText($temporaryPointer, (Split-Path -Leaf $release), [Text.UTF8Encoding]::new($false))
+                if (Test-Path -LiteralPath $pointer -PathType Leaf) {
+                    [IO.File]::Replace($temporaryPointer, $pointer, $null)
+                } else {
+                    [IO.File]::Move($temporaryPointer, $pointer)
+                }
+            } finally {
+                if (Test-Path -LiteralPath $temporaryPointer -PathType Leaf) { Remove-Item -LiteralPath $temporaryPointer }
+            }
         } else {
             & flutter --no-version-check build apk --release --split-per-abi --target-platform android-arm64,android-x64 "--dart-define-from-file=$defineFile"
             if ($LASTEXITCODE) { throw 'Android test paketi derlenemedi.' }

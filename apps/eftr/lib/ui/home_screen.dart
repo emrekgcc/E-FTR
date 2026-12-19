@@ -5,6 +5,7 @@ import '../domain/worklist.dart';
 import '../state/workspace.dart';
 import 'care_screen.dart';
 import 'care_transfer_dialogs.dart';
+import 'clinic_dashboard.dart';
 import 'clinic_workspace_views.dart';
 import 'profile_screen.dart';
 import 'theme.dart';
@@ -212,6 +213,11 @@ class _HomeScreenState extends State<HomeScreen> {
     final account = state.account!;
     final wide = MediaQuery.sizeOf(context).width >= 900;
     final selected = state.selected;
+    final splitModule =
+        account.isExpert &&
+        [2, 3, 4, 7, 8].contains(page) &&
+        MediaQuery.sizeOf(context).width >= 1180 &&
+        MediaQuery.textScalerOf(context).scale(14) <= 19;
     final body = page == 5
         ? SingleChildScrollView(
             padding: EdgeInsets.all(wide ? 32 : 20),
@@ -224,17 +230,42 @@ class _HomeScreenState extends State<HomeScreen> {
           )
         : page == 1
         ? const ProfileScreen()
+        : splitModule
+        ? Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SizedBox(
+                width: 332,
+                child: ClinicModuleScreen(
+                  key: ValueKey('module-split-$page'),
+                  page: page,
+                  expert: true,
+                  relationships: state.relationships,
+                  onOpen: (care) => _openCare(care, page),
+                  onRefresh: state.refresh,
+                  compact: true,
+                  selectedId: selected?.id,
+                ),
+              ),
+              const VerticalDivider(width: 1),
+              Expanded(
+                child: selected == null
+                    ? _modulePrompt(page)
+                    : CareScreen(
+                        key: ValueKey('${selected.id}:split:$page'),
+                        care: selected,
+                        initialTab: _tabForPage(page),
+                        embeddedSection: true,
+                        onOpenRecord: () => _openCare(selected, 6),
+                      ),
+              ),
+            ],
+          )
         : selected != null
         ? CareScreen(
             key: ValueKey('${selected.id}:$page'),
             care: selected,
-            initialTab: switch (page) {
-              2 || 7 => 1,
-              3 => 2,
-              4 => 3,
-              8 => 4,
-              _ => 0,
-            },
+            initialTab: _tabForPage(page),
           )
         : page == 0 && account.isExpert
         ? ClinicDashboard(
@@ -273,7 +304,20 @@ class _HomeScreenState extends State<HomeScreen> {
                 ],
               ),
             if (state.busy) const LinearProgressIndicator(minHeight: 2),
-            Expanded(child: body),
+            Expanded(
+              child: wide
+                  ? Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _desktopNavigation(state),
+                        const VerticalDivider(width: 1),
+                        Expanded(
+                          child: ColoredBox(color: Colors.white, child: body),
+                        ),
+                      ],
+                    )
+                  : body,
+            ),
           ],
         ),
       ),
@@ -328,6 +372,45 @@ class _HomeScreenState extends State<HomeScreen> {
       _search.clear();
     });
     state.selectCare(null);
+  }
+
+  int _tabForPage(int value) => switch (value) {
+    2 || 7 => 1,
+    3 => 2,
+    4 => 3,
+    8 => 4,
+    _ => 0,
+  };
+
+  Widget _modulePrompt(int value) {
+    final (title, description, icon) = switch (value) {
+      2 => (
+        'Egzersiz programı',
+        'Program hazırlamak veya düzenlemek için hastayı seçin.',
+        Icons.fitness_center,
+      ),
+      3 => (
+        'Muayene ve ölçüm kaydı',
+        'Muayene geçmişini ve gelişim ölçümlerini görmek için hastayı seçin.',
+        Icons.monitor_heart_outlined,
+      ),
+      4 => (
+        'Bir konuşma seçin',
+        'Hastayı seçtiğinizde yazışmalar ve paylaşılan dosyalar burada açılır.',
+        Icons.forum_outlined,
+      ),
+      7 => (
+        'Öğün planı',
+        'Öğün planını hazırlamak için hastayı seçin.',
+        Icons.restaurant_outlined,
+      ),
+      _ => (
+        'Hasta belgeleri',
+        'Paylaşılan belgeleri görmek veya dosya eklemek için hastayı seçin.',
+        Icons.folder_outlined,
+      ),
+    };
+    return Center(child: EmptyState(title, description, icon: icon));
   }
 
   void _openCare(Care care, int section) {
@@ -415,14 +498,67 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _desktopHeader(Workspace state) {
+    final account = state.account!;
+    final clinicName = state.clinics.length == 1
+        ? state.clinics.first['name'] as String
+        : state.clinics.isEmpty
+        ? (account.isExpert
+              ? 'Fizyoterapist çalışma alanı'
+              : 'Hasta çalışma alanı')
+        : '${state.clinics.length} klinik';
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 7),
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        border: Border(bottom: BorderSide(color: line)),
+      ),
+      child: Row(
+        children: [
+          const Brand(size: 20),
+          const SizedBox(width: 18),
+          Container(width: 1, height: 26, color: line),
+          const SizedBox(width: 18),
+          Expanded(
+            child: Text(
+              clinicName,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: muted, fontWeight: FontWeight.w500),
+            ),
+          ),
+          _notificationButton(state),
+          IconButton(
+            tooltip: 'Hasta devirleri',
+            onPressed: () => showTransferInbox(context),
+            icon: const Icon(Icons.swap_horiz, color: muted),
+          ),
+          if (state.isDemo)
+            IconButton(
+              tooltip: 'Örnek hesabı değiştir',
+              onPressed: state.busy ? null : state.signOut,
+              icon: const Icon(Icons.switch_account_outlined),
+            ),
+          const SizedBox(width: 8),
+          Container(width: 1, height: 26, color: line),
+          const SizedBox(width: 8),
+          TextButton.icon(
+            onPressed: () => _navigate(1),
+            icon: const Icon(Icons.account_circle_outlined, size: 20),
+            label: const Text('Profil'),
+          ),
+          IconButton(
+            tooltip: 'Çıkış yap',
+            onPressed: state.signOut,
+            icon: const Icon(Icons.logout, color: muted),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _desktopNavigation(Workspace state) {
     final expert = state.account!.isExpert;
     final items = <(int, String, IconData, int)>[
-      (
-        0,
-        expert ? 'Uzman Paneli' : 'Ana Sayfa',
-        Icons.space_dashboard_outlined,
-        0,
-      ),
+      (0, expert ? 'Uzman Paneli' : 'Ana Sayfa', Icons.view_agenda_outlined, 0),
       if (expert) (6, 'Hasta Takibi', Icons.people_outline, 0),
       (2, expert ? 'Egzersiz Atama' : 'Egzersizler', Icons.fitness_center, 0),
       if (!state.ftrOnly)
@@ -435,7 +571,7 @@ class _HomeScreenState extends State<HomeScreen> {
       (
         3,
         expert ? 'Muayene ve Ölçümler' : 'Gelişim',
-        Icons.insights_outlined,
+        Icons.monitor_heart_outlined,
         0,
       ),
       (4, 'Mesajlar', Icons.forum_outlined, state.unreadMessages),
@@ -448,88 +584,40 @@ class _HomeScreenState extends State<HomeScreen> {
           _pendingCount(state),
         ),
     ];
-    return Column(
-      children: [
-        Container(
-          color: workspaceNavy,
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-          child: Row(
+    final width = MediaQuery.textScalerOf(context).scale(14) > 20
+        ? 138.0
+        : 108.0;
+    return SizedBox(
+      width: width,
+      child: ColoredBox(
+        color: workspacePaper,
+        child: FocusTraversalGroup(
+          child: ListView(
+            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
             children: [
-              const Brand(light: true, size: 23),
-              const SizedBox(width: 22),
-              Expanded(
-                child: Text(
-                  state.clinics.length == 1
-                      ? state.clinics.first['name']
-                      : state.clinics.isEmpty
-                      ? (expert
-                            ? 'Fizyoterapist çalışma alanı'
-                            : 'Hasta çalışma alanı')
-                      : '${state.clinics.length} klinik',
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: Color(0xffd2e4e8),
-                    fontSize: 14,
+              for (final item in items) ...[
+                if (item.$1 == 4 || item.$1 == 5)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    child: Divider(height: 1),
+                  ),
+                _desktopNav(item.$1, item.$2, item.$3, item.$4),
+              ],
+              if (!expert)
+                TextButton(
+                  onPressed: join,
+                  child: const Column(
+                    children: [
+                      Icon(Icons.add_business_outlined, size: 22),
+                      SizedBox(height: 5),
+                      Text('Kliniğe Katıl', textAlign: TextAlign.center),
+                    ],
                   ),
                 ),
-              ),
-              _notificationButton(state, light: true),
-              IconButton(
-                tooltip: 'Hasta devirleri',
-                color: Colors.white,
-                onPressed: () => showTransferInbox(context),
-                icon: const Icon(Icons.swap_horiz),
-              ),
-              if (state.isDemo)
-                IconButton(
-                  tooltip: 'Örnek hesabı değiştir',
-                  color: Colors.white,
-                  onPressed: state.busy ? null : state.signOut,
-                  icon: const Icon(Icons.switch_account_outlined),
-                ),
-              const SizedBox(width: 5),
-              TextButton.icon(
-                style: TextButton.styleFrom(foregroundColor: Colors.white),
-                onPressed: () => _navigate(1),
-                icon: const Icon(Icons.account_circle_outlined),
-                label: const Text('Profil'),
-              ),
-              IconButton(
-                tooltip: 'Çıkış yap',
-                color: Colors.white,
-                onPressed: state.signOut,
-                icon: const Icon(Icons.logout),
-              ),
             ],
           ),
         ),
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 2),
-          decoration: const BoxDecoration(
-            color: Colors.white,
-            border: Border(bottom: BorderSide(color: line)),
-          ),
-          child: FocusTraversalGroup(
-            child: Wrap(
-              spacing: 4,
-              runSpacing: 0,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                for (final item in items)
-                  _desktopNav(item.$1, item.$2, item.$3, item.$4),
-                if (!expert)
-                  TextButton.icon(
-                    onPressed: join,
-                    icon: const Icon(Icons.add_business_outlined),
-                    label: const Text('Kliniğe Katıl'),
-                  ),
-              ],
-            ),
-          ),
-        ),
-      ],
+      ),
     );
   }
 
@@ -537,37 +625,35 @@ class _HomeScreenState extends State<HomeScreen> {
     final selected = page == index;
     return Semantics(
       selected: selected,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          border: Border(
-            bottom: BorderSide(
-              color: selected ? accent : Colors.transparent,
-              width: 3,
-            ),
-          ),
-        ),
-        child: TextButton.icon(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 2),
+        child: TextButton(
           key: ValueKey('workspace-section-$index'),
+          onPressed: () => _navigate(index),
           style: TextButton.styleFrom(
-            foregroundColor: selected ? accent : ink,
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 14),
-            minimumSize: const Size(48, 48),
+            foregroundColor: selected ? accent : muted,
+            backgroundColor: selected ? accentSurface : Colors.transparent,
+            minimumSize: const Size(0, 64),
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 11),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(5),
+            ),
             textStyle: TextStyle(
               fontFamily: 'Inter',
-              fontSize: 14,
-              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+              fontSize: 12,
+              fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
             ),
           ),
-          onPressed: () => _navigate(index),
-          icon: Icon(icon, size: 19),
-          label: Row(
+          child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(title),
-              if (count > 0) ...[
-                const SizedBox(width: 6),
-                StatusTag('$count', color: accent),
-              ],
+              Badge.count(
+                count: count,
+                isLabelVisible: count > 0,
+                child: Icon(icon, size: 22),
+              ),
+              const SizedBox(height: 6),
+              Text(title, textAlign: TextAlign.center),
             ],
           ),
         ),
@@ -864,59 +950,56 @@ class _HomeScreenState extends State<HomeScreen> {
                     ],
                   );
                 }
-                return Panel(
-                  padding: EdgeInsets.zero,
-                  child: Column(
-                    children: [
-                      if (table)
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 20,
-                            vertical: 12,
-                          ),
-                          decoration: const BoxDecoration(
-                            color: canvas,
-                            border: Border(bottom: BorderSide(color: line)),
-                          ),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                flex: 4,
-                                child: Text(
-                                  expert ? 'HASTA' : 'KLİNİK',
-                                  style: _columnStyle,
-                                ),
-                              ),
-                              const Expanded(
-                                flex: 4,
-                                child: Text('TAKİP', style: _columnStyle),
-                              ),
-                              const Expanded(
-                                flex: 2,
-                                child: Text('SON MUAYENE', style: _columnStyle),
-                              ),
-                              const SizedBox(
-                                width: 72,
-                                child: Text('MESAJ', style: _columnStyle),
-                              ),
-                            ],
-                          ),
+                return Column(
+                  children: [
+                    if (table)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 20,
+                          vertical: 12,
                         ),
-                      if (active.isEmpty)
-                        EmptyState(
-                          query.isNotEmpty || filter != WorklistFilter.all
-                              ? 'Kayıt bulunamadı'
-                              : expert
-                              ? 'Hasta kaydı yok'
-                              : 'Takip ekibi yok',
-                          query.isEmpty && filter == WorklistFilter.all
-                              ? 'Katılım isteği uzman tarafından onaylandıktan sonra takip açılır.'
-                              : '',
+                        decoration: const BoxDecoration(
+                          color: canvas,
+                          border: Border(bottom: BorderSide(color: line)),
                         ),
-                      for (final care in active)
-                        _careRow(state, care, expert, table),
-                    ],
-                  ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              flex: 4,
+                              child: Text(
+                                expert ? 'HASTA' : 'KLİNİK',
+                                style: _columnStyle,
+                              ),
+                            ),
+                            const Expanded(
+                              flex: 4,
+                              child: Text('TAKİP', style: _columnStyle),
+                            ),
+                            const Expanded(
+                              flex: 2,
+                              child: Text('SON MUAYENE', style: _columnStyle),
+                            ),
+                            const SizedBox(
+                              width: 72,
+                              child: Text('MESAJ', style: _columnStyle),
+                            ),
+                          ],
+                        ),
+                      ),
+                    if (active.isEmpty)
+                      EmptyState(
+                        query.isNotEmpty || filter != WorklistFilter.all
+                            ? 'Kayıt bulunamadı'
+                            : expert
+                            ? 'Hasta kaydı yok'
+                            : 'Takip ekibi yok',
+                        query.isEmpty && filter == WorklistFilter.all
+                            ? 'Katılım isteği uzman tarafından onaylandıktan sonra takip açılır.'
+                            : '',
+                      ),
+                    for (final care in active)
+                      _careRow(state, care, expert, table),
+                  ],
                 );
               },
             ),
@@ -1063,47 +1146,90 @@ class _HomeScreenState extends State<HomeScreen> {
     ),
   );
 
-  Widget _pending(List<Care> pending, bool expert) => Panel(
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const SectionTitle('Katılım istekleri'),
-        const SizedBox(height: 12),
-        if (pending.isEmpty)
-          const EmptyState(
-            'Bekleyen katılım isteği yok',
-            'Yeni istekler burada görünür.',
-            icon: Icons.person_add_alt_1_outlined,
-          ),
-        ...pending.map(
-          (care) => Padding(
-            padding: const EdgeInsets.symmetric(vertical: 12),
-            child: Wrap(
-              spacing: 14,
-              runSpacing: 12,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                Avatar(expert ? care.patient : care.expert, size: 36),
-                Text(
-                  expert ? care.patient : care.clinic,
-                  style: const TextStyle(fontWeight: FontWeight.w600),
-                ),
-                if (expert) ...[
-                  OutlinedButton(
-                    onPressed: approving ? null : () => decide(care, false),
-                    child: const Text('Reddet'),
+  Widget _pending(List<Care> pending, bool expert) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      SectionTitle(
+        'Katılım istekleri',
+        subtitle: '${pending.length} bekleyen istek',
+      ),
+      const SizedBox(height: 22),
+      const Divider(height: 1),
+      if (pending.isEmpty)
+        const EmptyState(
+          'Bekleyen katılım isteği yok',
+          'Yeni istekler burada görünür.',
+          icon: Icons.person_add_alt_1_outlined,
+        ),
+      for (final care in pending) ...[
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 16),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final identity = Row(
+                children: [
+                  Avatar(expert ? care.patient : care.expert, size: 42),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          expert ? care.patient : care.clinic,
+                          style: const TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                        Text(
+                          expert ? care.clinic : care.expert,
+                          style: const TextStyle(color: muted),
+                        ),
+                        if (care.data['requested_at'] != null)
+                          Text(
+                            dayLabel(care.data['requested_at']),
+                            style: const TextStyle(color: muted, fontSize: 12),
+                          ),
+                      ],
+                    ),
                   ),
-                  FilledButton(
-                    onPressed: approving ? null : () => decide(care, true),
-                    child: const Text('Onayla'),
-                  ),
-                ] else
-                  const StatusTag('Onay bekliyor'),
-              ],
-            ),
+                ],
+              );
+              final actions = expert
+                  ? Wrap(
+                      spacing: 10,
+                      runSpacing: 8,
+                      children: [
+                        OutlinedButton(
+                          onPressed: approving
+                              ? null
+                              : () => decide(care, false),
+                          child: const Text('Reddet'),
+                        ),
+                        FilledButton(
+                          onPressed: approving
+                              ? null
+                              : () => decide(care, true),
+                          child: const Text('Onayla'),
+                        ),
+                      ],
+                    )
+                  : const StatusTag('Onay bekliyor');
+              return constraints.maxWidth >= 600 &&
+                      MediaQuery.textScalerOf(context).scale(14) <= 20
+                  ? Row(
+                      children: [
+                        Expanded(child: identity),
+                        const SizedBox(width: 16),
+                        actions,
+                      ],
+                    )
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [identity, const SizedBox(height: 12), actions],
+                    );
+            },
           ),
         ),
+        const Divider(height: 1),
       ],
-    ),
+    ],
   );
 }

@@ -4,7 +4,14 @@ $repo = Split-Path -Parent $PSScriptRoot
 $local = Join-Path $repo '.local/pc-clinic-test'
 $running = Get-Content -LiteralPath (Join-Path $local 'running.json') -Raw | ConvertFrom-Json
 $endpoint = [uri]$running.endpoint
-$exe = Join-Path $local "packages/$($endpoint.Host)/Windows/eftr.exe"
+$packageDirectory = Join-Path $local "packages/$($endpoint.Host)"
+$pointer = Join-Path $packageDirectory 'Windows-current.txt'
+$windowsDirectory = 'Windows'
+if (Test-Path -LiteralPath $pointer -PathType Leaf) {
+    $windowsDirectory = (Get-Content -LiteralPath $pointer -Raw).Trim()
+    if ($windowsDirectory -notmatch '^Windows-[a-f0-9]{12}$') { throw 'Windows test paketi sürüm kaydı geçersiz.' }
+}
+$exe = Join-Path $packageDirectory "$windowsDirectory/eftr.exe"
 if (!(Test-Path -LiteralPath $exe -PathType Leaf)) {
     throw "Windows test paketi bulunamadı. Önce Build-LocalClinicTest.ps1 -Platform Windows çalıştırın."
 }

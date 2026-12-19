@@ -25,9 +25,17 @@ const completionLabels = {
 };
 
 class CareScreen extends StatefulWidget {
-  const CareScreen({super.key, required this.care, this.initialTab = 0});
+  const CareScreen({
+    super.key,
+    required this.care,
+    this.initialTab = 0,
+    this.embeddedSection = false,
+    this.onOpenRecord,
+  });
   final Care care;
   final int initialTab;
+  final bool embeddedSection;
+  final VoidCallback? onOpenRecord;
   @override
   State<CareScreen> createState() => _CareScreenState();
 }
@@ -360,6 +368,11 @@ class _CareScreenState extends State<CareScreen> {
   Widget build(BuildContext context) {
     final state = context.watch<Workspace>();
     final care = widget.care;
+    if (widget.embeddedSection) {
+      return tab == 3
+          ? _conversationPane(care, state)
+          : _embeddedRecordPane(care, state);
+    }
     final isExpert = state.account!.isExpert;
     final canExport = care.canOpen && care.specialty == 'physiotherapy';
     final wide = MediaQuery.sizeOf(context).width >= 900;
@@ -1036,97 +1049,209 @@ class _CareScreenState extends State<CareScreen> {
     );
   }
 
+  Widget _embeddedHeader(Care care) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 17),
+        child: Row(
+          children: [
+            PersonAvatar(
+              name: care.patient,
+              userId: care.data['patient_id'],
+              photoVersion: care.data['patient_photo_version'],
+              size: 40,
+            ),
+            const SizedBox(width: 13),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    care.patient,
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                  Text(
+                    care.clinic,
+                    style: const TextStyle(color: muted, fontSize: 12),
+                  ),
+                ],
+              ),
+            ),
+            OutlinedButton.icon(
+              onPressed: widget.onOpenRecord,
+              icon: const Icon(Icons.open_in_new, size: 16),
+              label: const Text('Hasta dosyası'),
+            ),
+          ],
+        ),
+      ),
+      const Divider(height: 1),
+      if (care.closed)
+        const Padding(
+          padding: EdgeInsets.fromLTRB(26, 10, 26, 0),
+          child: Text(
+            'Kapalı takip · Salt okunur',
+            style: TextStyle(color: muted),
+          ),
+        ),
+      if (actionError != null)
+        Padding(
+          padding: const EdgeInsets.all(12),
+          child: Text(
+            actionError!,
+            style: const TextStyle(color: Color(0xffa33a32)),
+          ),
+        ),
+    ],
+  );
+
+  Widget _embeddedRecordPane(Care care, Workspace state) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      _embeddedHeader(care),
+      Expanded(
+        child: ListView(
+          controller: scroll,
+          padding: const EdgeInsets.all(24),
+          children: [
+            if (tab == 1) _programs(care, state.account!.isExpert),
+            if (tab == 2) _measurements(care, state.account!.isExpert),
+            if (tab == 4) _files(care),
+          ],
+        ),
+      ),
+    ],
+  );
+
+  Widget _conversationPane(Care care, Workspace state) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      _embeddedHeader(care),
+      Expanded(
+        child: ListView(
+          controller: scroll,
+          padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 22),
+          children: _messageHistory(care, state),
+        ),
+      ),
+      if (care.approved)
+        DecoratedBox(
+          decoration: const BoxDecoration(
+            color: workspacePaper,
+            border: Border(top: BorderSide(color: line)),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
+            child: _messageComposer(state),
+          ),
+        ),
+    ],
+  );
+
   Widget _messages(Care care, Workspace state) => Panel(
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const SectionTitle('Mesajlar'),
         const SizedBox(height: 20),
-        if (care.messages.isEmpty)
-          const EmptyState('Mesaj yok', '', icon: Icons.chat_bubble_outline),
-        ...care.messages.map((entry) {
-          final own = entry['sender_id'] == state.account!.id;
-          final file = care.attachments
-              .where((item) => item['id'] == entry['attachment_id'])
-              .firstOrNull;
-          return Align(
-            key: ValueKey('message-${entry['id']}'),
-            alignment: own ? Alignment.centerRight : Alignment.centerLeft,
-            child: Container(
-              constraints: const BoxConstraints(maxWidth: 530),
-              margin: const EdgeInsets.only(bottom: 14),
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: own ? accentSurface : canvas,
-                borderRadius: BorderRadius.circular(7),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if ((entry['body'] as String).isNotEmpty)
-                    SelectableText(entry['body']),
-                  if (file != null)
-                    OutlinedButton.icon(
-                      onPressed: transferring ? null : () => download(file),
-                      icon: const Icon(Icons.attach_file, size: 17),
-                      label: Text(
-                        file['filename'],
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  const SizedBox(height: 7),
-                  Text(
-                    '${own ? 'Siz' : entry['sender_name'] ?? (state.account!.isExpert ? care.patient : care.expert)} · ${DateFormat('d MMM, HH:mm', 'tr').format(DateTime.parse(entry['created_at']).toLocal())}',
-                    style: const TextStyle(color: muted, fontSize: 11),
-                  ),
-                ],
-              ),
-            ),
-          );
-        }),
+        ..._messageHistory(care, state),
         if (care.approved) ...[
           const Divider(),
           const SizedBox(height: 12),
-          TextField(
-            key: const ValueKey('message-composer'),
-            controller: message,
-            maxLines: 3,
-            minLines: 1,
-            maxLength: 8000,
-            decoration: const InputDecoration(hintText: 'Mesajınızı yazın…'),
-          ),
-          const SizedBox(height: 12),
-          Align(
-            key: const ValueKey('message-send-action'),
-            alignment: Alignment.centerRight,
-            child: Wrap(
-              spacing: 10,
-              runSpacing: 8,
-              children: [
-                OutlinedButton.icon(
-                  onPressed: transferring ? null : upload,
-                  icon: const Icon(Icons.attach_file, size: 18),
-                  label: const Text('Dosya ekle'),
-                ),
-                FilledButton.icon(
-                  onPressed: sending ? null : send,
-                  icon: const Icon(Icons.send_outlined, size: 18),
-                  label: Text(sending ? 'Gönderiliyor…' : 'Gönder'),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 12),
-          Text(
-            state.notificationAvailable
-                ? 'Acil yardım kanalı değildir. Telefon bildirimlerini Profil’den yönetebilirsiniz.'
-                : 'Acil yardım kanalı değildir.',
-            style: const TextStyle(color: muted, fontSize: 12),
-          ),
+          _messageComposer(state),
         ],
       ],
     ),
+  );
+
+  List<Widget> _messageHistory(Care care, Workspace state) => [
+    if (care.messages.isEmpty)
+      const EmptyState('Mesaj yok', '', icon: Icons.chat_bubble_outline),
+    ...care.messages.map((entry) {
+      final own = entry['sender_id'] == state.account!.id;
+      final file = care.attachments
+          .where((item) => item['id'] == entry['attachment_id'])
+          .firstOrNull;
+      return Align(
+        key: ValueKey('message-${entry['id']}'),
+        alignment: own ? Alignment.centerRight : Alignment.centerLeft,
+        child: Container(
+          constraints: const BoxConstraints(maxWidth: 530),
+          margin: const EdgeInsets.only(bottom: 14),
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: own ? accentSurface : canvas,
+            borderRadius: BorderRadius.circular(7),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if ((entry['body'] as String).isNotEmpty)
+                SelectableText(entry['body']),
+              if (file != null)
+                OutlinedButton.icon(
+                  onPressed: transferring ? null : () => download(file),
+                  icon: const Icon(Icons.attach_file, size: 17),
+                  label: Text(
+                    file['filename'],
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              const SizedBox(height: 7),
+              Text(
+                '${own ? 'Siz' : entry['sender_name'] ?? (state.account!.isExpert ? care.patient : care.expert)} · ${DateFormat('d MMM, HH:mm', 'tr').format(DateTime.parse(entry['created_at']).toLocal())}',
+                style: const TextStyle(color: muted, fontSize: 11),
+              ),
+            ],
+          ),
+        ),
+      );
+    }),
+  ];
+
+  Widget _messageComposer(Workspace state) => Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      TextField(
+        key: const ValueKey('message-composer'),
+        controller: message,
+        maxLines: 3,
+        minLines: 1,
+        maxLength: 8000,
+        decoration: const InputDecoration(hintText: 'Mesajınızı yazın…'),
+      ),
+      const SizedBox(height: 6),
+      Align(
+        key: const ValueKey('message-send-action'),
+        alignment: Alignment.centerRight,
+        child: Wrap(
+          spacing: 10,
+          runSpacing: 8,
+          children: [
+            OutlinedButton.icon(
+              onPressed: transferring ? null : upload,
+              icon: const Icon(Icons.attach_file, size: 18),
+              label: const Text('Dosya ekle'),
+            ),
+            FilledButton.icon(
+              onPressed: sending ? null : send,
+              icon: const Icon(Icons.send_outlined, size: 18),
+              label: Text(sending ? 'Gönderiliyor…' : 'Gönder'),
+            ),
+          ],
+        ),
+      ),
+      const SizedBox(height: 8),
+      Text(
+        state.notificationAvailable
+            ? 'Acil yardım kanalı değildir. Telefon bildirimlerini Profil’den yönetebilirsiniz.'
+            : 'Acil yardım kanalı değildir.',
+        style: const TextStyle(color: muted, fontSize: 12),
+      ),
+    ],
   );
 
   Widget _files(Care care) => Panel(

@@ -91,6 +91,7 @@ void main() {
       'role': 'expert',
     };
     var fileShared = false;
+    var fileSeen = false;
     Json care() => {
       'id': 'care',
       'status': 'approved',
@@ -103,7 +104,7 @@ void main() {
       'expert_name': user['name'],
       'current_exercise_count': 0,
       'attachment_count': fileShared ? 1 : 0,
-      'unread': fileShared ? 1 : 0,
+      'unread': fileShared && !fileSeen ? 1 : 0,
       if (fileShared) ...{
         'last_message_kind': 'file',
         'last_message_at': '2026-12-19T10:00:00Z',
@@ -114,8 +115,39 @@ void main() {
         Workspace(
             Api(
               client: MockClient((request) async {
+                if (request.url.path == '/v1/relationships/care/seen') {
+                  expect(
+                    jsonDecode(request.body)['message_id'],
+                    'file-message',
+                  );
+                  fileSeen = true;
+                  return http.Response('{}', 200);
+                }
                 final Object value = switch (request.url.path) {
                   '/v1/relationships' => [care()],
+                  '/v1/relationships/care' => {
+                    ...care(),
+                    'messages': [
+                      if (fileShared)
+                        {
+                          'id': 'file-message',
+                          'sender_id': 'patient',
+                          'body': '',
+                          'attachment_id': 'file',
+                          'created_at': '2026-12-19T10:00:00Z',
+                        },
+                    ],
+                    'attachments': [
+                      if (fileShared)
+                        {
+                          'id': 'file',
+                          'filename': 'Kurmaca-rapor.pdf',
+                          'mime_type': 'application/pdf',
+                          'size': 100,
+                          'uploader_id': 'patient',
+                        },
+                    ],
+                  },
                   '/v1/clinics' => [],
                   '/v1/auth/me' => user,
                   _ => throw StateError(request.url.path),
@@ -133,6 +165,13 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('Klinik çalışma alanı'), findsOneWidget);
+    expect(find.text('Hasta dosyasını aç'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('clinic-filter-unread')));
+    await tester.pumpAndSettle();
+    expect(find.text('Bu listede takip yok'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('clinic-filter-all')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('clinic-queue-care')), findsOneWidget);
     Future<void> section(int index, String title) async {
       await tester.tap(find.byKey(ValueKey('workspace-section-$index')));
       await tester.pumpAndSettle();
@@ -143,8 +182,22 @@ void main() {
     await section(6, 'HASTA');
     expect(find.byKey(const ValueKey('patient-row-care')), findsOneWidget);
     await section(2, 'Program bekleyen');
+    await tester.tap(find.byKey(const ValueKey('module-row-care')));
+    await tester.pumpAndSettle();
+    expect(find.text('Program hazırla'), findsOneWidget);
+    expect(find.text('Program bekleyen'), findsOneWidget);
     await section(3, 'İlk muayenesi bekleyen');
-    await section(4, 'Konuşmayı aç');
+    await tester.tap(find.byKey(const ValueKey('module-row-care')));
+    await tester.pumpAndSettle();
+    expect(find.text('Ölçüt ekle'), findsOneWidget);
+    expect(find.text('İlk muayenesi bekleyen'), findsOneWidget);
+    await section(4, 'Konuşmalar');
+    await tester.tap(find.byKey(const ValueKey('module-row-care')));
+    await tester.pumpAndSettle();
+    expect(state.selected?.id, 'care');
+    expect(find.byKey(const ValueKey('module-row-care')), findsOneWidget);
+    expect(find.byKey(const ValueKey('message-composer')), findsOneWidget);
+    expect(find.text('Hasta dosyası'), findsOneWidget);
     await section(8, 'Henüz dosyası olmayan takipler');
     await section(5, 'Bekleyen katılım isteği yok');
 
@@ -160,6 +213,12 @@ void main() {
     await section(8, 'Dosya bulunan takipler');
     expect(find.text('1 paylaşılan dosya'), findsOneWidget);
     await section(4, 'Dosya paylaşıldı');
+    await tester.tap(find.byKey(const ValueKey('module-row-care')));
+    await tester.pumpAndSettle();
+    expect(find.text('Kurmaca-rapor.pdf'), findsOneWidget);
+    expect(find.byKey(const ValueKey('message-composer')), findsOneWidget);
+    expect(fileSeen, isTrue);
+    expect(state.unreadMessages, 0);
 
     tester.view.physicalSize = const Size(920, 760);
     tester.platformDispatcher.textScaleFactorTestValue = 1.6;

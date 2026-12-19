@@ -9,6 +9,7 @@ const line = Color(0xffcdd9d7);
 const sidebar = Color(0xffffffff);
 const accentSurface = Color(0xffe1f1ed);
 const workspaceNavy = Color(0xff193b45);
+const workspacePaper = Color(0xfff6f6f2);
 
 ThemeData appTheme() {
   final scheme = ColorScheme.fromSeed(
