@@ -102,6 +102,25 @@ def test_device_delivery_is_scoped_idempotent_and_retried(clinic):
     assert not deliver_one(sessions, lambda _: ("sent", 0))
 
 
+def test_uploaded_patient_file_queues_one_notification_for_expert(clinic):
+    client, sessions, path, desktop, expert_phone, patient, other = clinic
+    expert_token, patient_token, other_token = (uuid4().hex for _ in range(3))
+    register(client, expert_phone, expert_token)
+    register(client, patient, patient_token)
+    register(client, other, other_token)
+    before = client.get("/v1/message-updates", headers=desktop).json()["cursor"]
+    uploaded = client.post(path + "/attachments", files={
+        "file": ("kurmaca.pdf", b"%PDF-1.7\nKurmaca", "application/pdf"),
+    }, headers=patient)
+    assert uploaded.status_code == 201
+    summary = client.get("/v1/relationships", headers=desktop).json()[0]
+    assert summary["unread"] == 1 and summary["last_message_kind"] == "file"
+    assert client.get("/v1/message-updates", headers=desktop, params={"cursor": before}).json()["cursor"] != before
+    sent = []
+    assert deliver_one(sessions, lambda token: (sent.append(token) or "sent", 0))
+    assert sent == [expert_token]
+    assert not deliver_one(sessions, lambda _: pytest.fail("Fazladan dosya bildirimi gitti."))
+
 def test_queued_delivery_loses_access_on_logout_close_and_expiry(clinic):
     client, sessions, path, desktop, expert_phone, patient, other = clinic
     token = uuid4().hex

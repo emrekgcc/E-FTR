@@ -4,6 +4,7 @@ param(
     [string]$Avd = 'Pixel_7',
     [int]$EmulatorPort = 5584,
     [switch]$PhonePush,
+    [switch]$FilePush,
     [switch]$ExistingPilot,
     [string]$FirebaseDirectory
 )
@@ -12,6 +13,7 @@ $repoDirectory = Split-Path -Parent $PSScriptRoot
 $apiDirectory = Join-Path $repoDirectory 'services/api'
 $python = Join-Path $apiDirectory '.venv/Scripts/python.exe'
 $flutter = (Get-Command flutter.bat).Source
+if ($FilePush -and !$PhonePush) { throw 'Dosya bildirimi için PhonePush gerekli.' }
 if (!$FirebaseDirectory) { $FirebaseDirectory = Join-Path $repoDirectory '.local/firebase' }
 if ($PhonePush) {
     $googleConfig = Join-Path $FirebaseDirectory 'google-services.json'
@@ -140,6 +142,7 @@ try {
         $definitions.EFTR_FCM_APP_ID = $firebaseApp.client_info.mobilesdk_app_id
         $definitions.EFTR_FCM_API_KEY = $firebaseApp.api_key[0].current_key
         $definitions.EFTR_FCM_SENDER_ID = $firebase.project_info.project_number
+        $definitions.CLINIC_TEST_FILE_PUSH = $FilePush.IsPresent.ToString().ToLowerInvariant()
         [IO.File]::WriteAllText("$qa/patient.json", ($definitions | ConvertTo-Json -Compress), [Text.UTF8Encoding]::new($false))
         if (!$ExistingPilot) {
             $pushProcess = Start-Process -FilePath $python -ArgumentList @('-m','eftr.push_worker') `
@@ -196,8 +199,9 @@ try {
         Start-Sleep -Seconds 3
         $activity = (& $adb -s $device shell dumpsys activity activities | Select-String 'topResumedActivity' | Select-Object -First 1).Line
         if ($activity -match 'com.emrekucukgocer.eftr') { throw 'Hasta uygulaması arka plana geçmedi.' }
-        & $python "$PSScriptRoot/test_clinic_service.py" --url $env:EFTR_PUBLIC_URL --invite $invite @caArguments --send-push $qa
-        if ($LASTEXITCODE) { throw 'Kurmaca uzman mesajı gönderilemedi.' }
+        $pushArguments = if ($FilePush) { @('--file-push') } else { @() }
+        & $python "$PSScriptRoot/test_clinic_service.py" --url $env:EFTR_PUBLIC_URL --invite $invite @caArguments --send-push $qa @pushArguments
+        if ($LASTEXITCODE) { throw 'Kurmaca uzman iletisi gönderilemedi.' }
         $deadline = (Get-Date).AddMinutes(3)
         $delivered = $false
         while ((Get-Date) -lt $deadline -and ($ExistingPilot -or !$pushProcess.HasExited)) {

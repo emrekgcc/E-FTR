@@ -73,7 +73,7 @@ def prepare_device_fixtures(url, invite, ca_file, directory):
             json.dump(values, output)
 
 
-def push_acceptance(url, invite, ca_file, directory, *, prepare):
+def push_acceptance(url, invite, ca_file, directory, *, prepare, file_push=False):
     require((urlsplit(url).hostname == "127.0.0.1") == (ca_file is not None),
             "Yerel bildirim testi geçici sertifikayla, uzak test normal HTTPS ile çalışır.")
     context = acceptance_context(url, invite, ca_file)
@@ -110,8 +110,13 @@ def push_acceptance(url, invite, ca_file, directory, *, prepare):
                 and relationships[0]["clinic_id"] == invite["clinic_id"],
                 "Tek onaylı kurmaca hasta bekleniyor.")
         path = "/v1/relationships/" + relationships[0]["id"]
-        expert_client.post(path + "/messages", json={"body": "Kurmaca Firebase arka plan mesajı"},
-                           headers={"Idempotency-Key": str(uuid4())}).raise_for_status()
+        if file_push:
+            expert_client.post(path + "/attachments", files={
+                "file": ("Kurmaca-bildirim.pdf", b"%PDF-1.7\nKurmaca bildirim", "application/pdf"),
+            }).raise_for_status()
+        else:
+            expert_client.post(path + "/messages", json={"body": "Kurmaca Firebase arka plan mesajı"},
+                               headers={"Idempotency-Key": str(uuid4())}).raise_for_status()
 
 
 def run_acceptance(url, invite, ca_file):
@@ -157,6 +162,7 @@ if __name__ == "__main__":
     mode.add_argument("--device-fixtures", type=Path)
     mode.add_argument("--prepare-push", type=Path)
     mode.add_argument("--send-push", type=Path)
+    parser.add_argument("--file-push", action="store_true")
     args = parser.parse_args()
     invite = json.loads(args.invite.read_text(encoding="utf-8"))
     if args.device_fixtures:
@@ -165,7 +171,7 @@ if __name__ == "__main__":
     elif args.prepare_push or args.send_push:
         push_acceptance(url=args.url, invite=invite, ca_file=args.ca_file,
                         directory=args.prepare_push or args.send_push,
-                        prepare=args.prepare_push is not None)
+                        prepare=args.prepare_push is not None, file_push=args.file_push)
         print("Kurmaca bildirim kabul işlemi tamamlandı.")
     else:
         run_acceptance(args.url, invite, args.ca_file)

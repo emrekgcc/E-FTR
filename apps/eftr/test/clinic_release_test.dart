@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:eftr/data/api.dart';
 import 'package:eftr/data/demo_accounts.dart';
 import 'package:eftr/domain/models.dart';
@@ -61,6 +63,112 @@ void main() {
     expect(find.text('Mesajlar'), findsWidgets);
     expect(find.text('Öğün Planları'), findsNothing);
     expect(find.byTooltip('Örnek hesabı değiştir'), findsNothing);
+    for (final (index, emptyTitle) in [
+      (2, 'Egzersiz takibi açılmadı'),
+      (3, 'Muayene ve ölçüm kaydı yok'),
+      (4, 'Henüz konuşma yok'),
+      (8, 'Henüz dosya takibi yok'),
+    ]) {
+      await tester.tap(find.byKey(ValueKey('workspace-section-$index')));
+      await tester.pumpAndSettle();
+      expect(find.text(emptyTitle), findsOneWidget);
+    }
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('Clinic sections are distinct and new files trigger alerts', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1280, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    const user = {
+      'id': 'expert',
+      'name': 'Kurmaca Fizyoterapist',
+      'email': 'expert@example.com',
+      'role': 'expert',
+    };
+    var fileShared = false;
+    Json care() => {
+      'id': 'care',
+      'status': 'approved',
+      'clinic_id': 'clinic',
+      'clinic_name': 'Kurmaca Klinik',
+      'specialty': 'physiotherapy',
+      'patient_id': 'patient',
+      'patient_name': 'Kurmaca Hasta',
+      'expert_id': 'expert',
+      'expert_name': user['name'],
+      'current_exercise_count': 0,
+      'attachment_count': fileShared ? 1 : 0,
+      'unread': fileShared ? 1 : 0,
+      if (fileShared) ...{
+        'last_message_kind': 'file',
+        'last_message_at': '2026-12-19T10:00:00Z',
+        'last_message_from_self': false,
+      },
+    };
+    final state =
+        Workspace(
+            Api(
+              client: MockClient((request) async {
+                final Object value = switch (request.url.path) {
+                  '/v1/relationships' => [care()],
+                  '/v1/clinics' => [],
+                  '/v1/auth/me' => user,
+                  _ => throw StateError(request.url.path),
+                };
+                return http.Response.bytes(utf8.encode(jsonEncode(value)), 200);
+              }),
+            ),
+            ftrOnly: true,
+          )
+          ..account = Account.fromJson(user)
+          ..relationships = [Care.fromJson(care())];
+    addTearDown(state.dispose);
+    await tester.pumpWidget(
+      ChangeNotifierProvider.value(value: state, child: const EftrApp()),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Klinik çalışma alanı'), findsOneWidget);
+    Future<void> section(int index, String title) async {
+      await tester.tap(find.byKey(ValueKey('workspace-section-$index')));
+      await tester.pumpAndSettle();
+      expect(find.text(title), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    }
+
+    await section(6, 'HASTA');
+    expect(find.byKey(const ValueKey('patient-row-care')), findsOneWidget);
+    await section(2, 'Program bekleyen');
+    await section(3, 'İlk muayenesi bekleyen');
+    await section(4, 'Konuşmayı aç');
+    await section(8, 'Henüz dosyası olmayan takipler');
+    await section(5, 'Bekleyen katılım isteği yok');
+
+    fileShared = true;
+    await state.refresh();
+    await tester.pumpAndSettle();
+    expect(find.text('Yeni dosya paylaşıldı.'), findsOneWidget);
+    await tester.tap(find.byTooltip('Bildirimler (1 yeni)'));
+    await tester.pumpAndSettle();
+    expect(find.text('Dosya paylaşıldı'), findsOneWidget);
+    await tester.tap(find.text('Kapat'));
+    await tester.pumpAndSettle();
+    await section(8, 'Dosya bulunan takipler');
+    expect(find.text('1 paylaşılan dosya'), findsOneWidget);
+    await section(4, 'Dosya paylaşıldı');
+
+    tester.view.physicalSize = const Size(920, 760);
+    tester.platformDispatcher.textScaleFactorTestValue = 1.6;
+    await tester.pumpAndSettle();
+    await section(0, 'Klinik çalışma alanı');
+    await section(2, 'Program bekleyen');
+    tester.view.physicalSize = const Size(360, 760);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
   });
 }

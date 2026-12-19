@@ -850,7 +850,8 @@ def test_care_closure_keeps_history_and_blocks_writes_until_reopened(context):
         archive = client.get(path, headers=auth[role]).json()
         assert archive["status"] == "closed" and archive["closed_at"]
         assert archive["programs"][0]["id"] == program["id"]
-        assert archive["messages"][0]["body"] == message["body"]
+        assert archive["messages"][0]["attachment_id"] == document.json()["id"]
+        assert archive["messages"][-1]["body"] == message["body"]
         assert archive["current_exercise_count"] == 0
         assert "height_cm" not in archive
         assert client.get(attachment, headers=auth[role]).status_code == 200
@@ -882,6 +883,7 @@ def test_care_closure_keeps_history_and_blocks_writes_until_reopened(context):
 def test_messages_unread_files_and_cross_clinic_access(context):
     client, _, auth, _ = context
     care = approved(context)
+    before = client.get("/v1/message-updates", headers=auth["patient"]).json()["cursor"]
     file = client.post(f"/v1/relationships/{care}/attachments", files={"file": ("../../rapor.pdf", b"%PDF-1.7\nexample", "application/pdf")}, headers=auth["expert"])
     assert file.status_code == 201, file.text
     assert file.json()["filename"] == "rapor.pdf"
@@ -889,6 +891,13 @@ def test_messages_unread_files_and_cross_clinic_access(context):
     assert client.get(file_path, headers=auth["patient"]).content.startswith(b"%PDF-")
     assert client.get(file_path, headers=auth["other"]).status_code == 404
     assert client.get(file_path).status_code == 401
+    assert client.get("/v1/message-updates", headers=auth["patient"], params={"cursor": before}).json()["cursor"] != before
+    summary = client.get("/v1/relationships", headers=auth["patient"]).json()[0]
+    assert summary["unread"] == 1
+    assert summary["last_message_kind"] == "file" and summary["attachment_count"] == 1
+    shared = client.get(f"/v1/relationships/{care}", headers=auth["patient"]).json()["messages"]
+    assert len(shared) == 1 and shared[0]["attachment_id"] == file.json()["id"]
+    assert client.post(f"/v1/relationships/{care}/seen", json={"message_id": shared[0]["id"]}, headers=auth["patient"]).status_code == 200
     body = {"body": "Örnek ileti", "attachment_id": file.json()["id"]}
     sent = post(client, f"/v1/relationships/{care}/messages", body, auth["expert"])
     assert sent.status_code == 201

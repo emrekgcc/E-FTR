@@ -1,13 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
-const ink = Color(0xff172b24);
-const muted = Color(0xff66766e);
-const accent = Color(0xff008260);
-const canvas = Color(0xfff7faf8);
-const line = Color(0xffe4ebe6);
+const ink = Color(0xff172e36);
+const muted = Color(0xff495e66);
+const accent = Color(0xff006f60);
+const canvas = Color(0xfff2f5f4);
+const line = Color(0xffcdd9d7);
 const sidebar = Color(0xffffffff);
-const accentSurface = Color(0xffe6f6ed);
+const accentSurface = Color(0xffe1f1ed);
+const workspaceNavy = Color(0xff193b45);
 
 ThemeData appTheme() {
   final scheme = ColorScheme.fromSeed(
@@ -23,7 +24,7 @@ ThemeData appTheme() {
     colorScheme: scheme,
     scaffoldBackgroundColor: canvas,
     fontFamily: 'Inter',
-    splashFactory: NoSplash.splashFactory,
+    splashFactory: InkRipple.splashFactory,
     textTheme: const TextTheme(
       headlineLarge: TextStyle(
         fontSize: 30,
@@ -38,18 +39,18 @@ ThemeData appTheme() {
         color: ink,
       ),
       titleLarge: TextStyle(
-        fontSize: 18,
+        fontSize: 20,
         fontWeight: FontWeight.w600,
         color: ink,
       ),
       titleMedium: TextStyle(
-        fontSize: 14,
+        fontSize: 15,
         fontWeight: FontWeight.w600,
         color: ink,
       ),
       bodyLarge: TextStyle(fontSize: 15, color: ink, height: 1.45),
-      bodyMedium: TextStyle(fontSize: 13, color: ink, height: 1.5),
-      bodySmall: TextStyle(fontSize: 12, color: muted, height: 1.5),
+      bodyMedium: TextStyle(fontSize: 14, color: ink, height: 1.5),
+      bodySmall: TextStyle(fontSize: 13, color: muted, height: 1.5),
     ),
     appBarTheme: const AppBarTheme(
       backgroundColor: Colors.white,
@@ -154,7 +155,7 @@ class Panel extends StatelessWidget {
     decoration: BoxDecoration(
       color: Colors.white,
       border: Border.all(color: line),
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(10),
     ),
     child: child,
   );
@@ -178,7 +179,8 @@ class SectionTitle extends StatelessWidget {
           ],
         ],
       );
-      if (size.maxWidth < 460) {
+      if (size.maxWidth < 460 ||
+          MediaQuery.textScalerOf(context).scale(14) > 20) {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -283,7 +285,7 @@ class Brand extends StatelessWidget {
         child: Icon(
           Icons.accessibility_new_rounded,
           size: size,
-          color: light ? sidebar : Colors.white,
+          color: light ? workspaceNavy : Colors.white,
         ),
       ),
       const SizedBox(width: 10),
@@ -313,7 +315,11 @@ class StatusTag extends StatelessWidget {
     ),
     child: Text(
       label,
-      style: TextStyle(fontSize: 11, color: color, fontWeight: FontWeight.w500),
+      style: TextStyle(
+        fontSize: 12,
+        color: color.computeLuminance() > .18 ? ink : color,
+        fontWeight: FontWeight.w600,
+      ),
     ),
   );
 }

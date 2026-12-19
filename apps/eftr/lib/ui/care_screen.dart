@@ -38,6 +38,7 @@ class _CareScreenState extends State<CareScreen> {
   void initState() {
     super.initState();
     tab = widget.initialTab;
+    scroll.addListener(_markIfAtEnd);
     if (tab == 3) _scrollToLatestMessage();
   }
 
@@ -68,7 +69,10 @@ class _CareScreenState extends State<CareScreen> {
           _scrollToLatestMessage();
         }
       }
-      markVisibleMessages(widget.care);
+      if (oldWidget.care.messages.lastOrNull?['id'] ==
+          widget.care.messages.lastOrNull?['id']) {
+        _markIfAtEnd();
+      }
     }
   }
 
@@ -77,8 +81,18 @@ class _CareScreenState extends State<CareScreen> {
       if (!mounted || tab != 3 || !scroll.hasClients) return;
       if (scroll.position.hasContentDimensions) {
         scroll.jumpTo(scroll.position.maxScrollExtent);
+        _markIfAtEnd();
       }
     });
+  }
+
+  void _markIfAtEnd() {
+    if (tab == 3 &&
+        scroll.hasClients &&
+        scroll.position.hasContentDimensions &&
+        scroll.position.extentAfter < 120) {
+      markVisibleMessages(widget.care);
+    }
   }
 
   void markVisibleMessages(Care care) {
@@ -131,7 +145,6 @@ class _CareScreenState extends State<CareScreen> {
     if (scroll.hasClients) scroll.jumpTo(0);
     if (index == 3) {
       _scrollToLatestMessage();
-      markVisibleMessages(widget.care);
     }
   }
 
@@ -166,7 +179,7 @@ class _CareScreenState extends State<CareScreen> {
   }
 
   Future<void> upload() async {
-    if (!widget.care.approved) return;
+    if (transferring || !widget.care.approved) return;
     final state = context.read<Workspace>();
     final careId = widget.care.id;
     final accountId = state.account!.id;
@@ -190,11 +203,19 @@ class _CareScreenState extends State<CareScreen> {
         throw Exception('Dosya en fazla 25 MB olabilir.');
       }
       final bytes = await file.readAsBytes();
+      if (!mounted ||
+          state.account?.id != accountId ||
+          widget.care.id != careId ||
+          !widget.care.approved) {
+        return;
+      }
       await state.api.upload(careId, file.name, bytes);
       await state.refresh();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Dosya takip alanına eklendi.')),
+          const SnackBar(
+            content: Text('Dosya takip alanında ve konuşmada paylaşıldı.'),
+          ),
         );
       }
     } catch (e) {
@@ -1025,6 +1046,9 @@ class _CareScreenState extends State<CareScreen> {
           const EmptyState('Mesaj yok', '', icon: Icons.chat_bubble_outline),
         ...care.messages.map((entry) {
           final own = entry['sender_id'] == state.account!.id;
+          final file = care.attachments
+              .where((item) => item['id'] == entry['attachment_id'])
+              .firstOrNull;
           return Align(
             key: ValueKey('message-${entry['id']}'),
             alignment: own ? Alignment.centerRight : Alignment.centerLeft,
@@ -1041,20 +1065,15 @@ class _CareScreenState extends State<CareScreen> {
                 children: [
                   if ((entry['body'] as String).isNotEmpty)
                     SelectableText(entry['body']),
-                  if (entry['attachment_id'] != null)
-                    TextButton.icon(
-                      onPressed: transferring
-                          ? null
-                          : () {
-                              final file = care.attachments
-                                  .where(
-                                    (e) => e['id'] == entry['attachment_id'],
-                                  )
-                                  .firstOrNull;
-                              if (file != null) download(file);
-                            },
+                  if (file != null)
+                    OutlinedButton.icon(
+                      onPressed: transferring ? null : () => download(file),
                       icon: const Icon(Icons.attach_file, size: 17),
-                      label: const Text('Ekli dosyayı kaydet'),
+                      label: Text(
+                        file['filename'],
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
                   const SizedBox(height: 7),
                   Text(
@@ -1081,10 +1100,21 @@ class _CareScreenState extends State<CareScreen> {
           Align(
             key: const ValueKey('message-send-action'),
             alignment: Alignment.centerRight,
-            child: FilledButton.icon(
-              onPressed: sending ? null : send,
-              icon: const Icon(Icons.send_outlined, size: 18),
-              label: Text(sending ? 'Gönderiliyor…' : 'Gönder'),
+            child: Wrap(
+              spacing: 10,
+              runSpacing: 8,
+              children: [
+                OutlinedButton.icon(
+                  onPressed: transferring ? null : upload,
+                  icon: const Icon(Icons.attach_file, size: 18),
+                  label: const Text('Dosya ekle'),
+                ),
+                FilledButton.icon(
+                  onPressed: sending ? null : send,
+                  icon: const Icon(Icons.send_outlined, size: 18),
+                  label: Text(sending ? 'Gönderiliyor…' : 'Gönder'),
+                ),
+              ],
             ),
           ),
           const SizedBox(height: 12),
@@ -1127,7 +1157,9 @@ class _CareScreenState extends State<CareScreen> {
               color: accent,
             ),
             title: Text(file['filename']),
-            subtitle: Text('${numberLabel(file['size'] / 1024)} KB'),
+            subtitle: Text(
+              '${file['uploader_id'] == context.read<Workspace>().account?.id ? 'Siz paylaştınız' : 'Karşı taraf paylaştı'} · ${numberLabel(file['size'] / 1024)} KB',
+            ),
             trailing: IconButton(
               tooltip: 'Dosyayı kaydet',
               onPressed: transferring ? null : () => download(file),

@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:eftr/data/api.dart';
 import 'package:eftr/data/session_storage.dart';
@@ -39,6 +40,7 @@ void main() {
   const ready = 'Kurmaca uzman cihazı hazır';
   const patientMessage = 'Kurmaca hasta cihazından mesaj';
   const expertReply = 'Kurmaca uzman cihazından yanıt';
+  const filename = 'Kurmaca-cihaz-raporu.pdf';
 
   testWidgets(
     'Both native devices complete clinic approval and live chat',
@@ -190,6 +192,12 @@ void main() {
           find.descendant(of: card, matching: find.byType(OutlinedButton)),
         );
         await waitFor(conversationMessage(ready));
+        final state = tester.element(find.byType(EftrApp)).read<Workspace>();
+        await state.api.upload(
+          state.selected!.id,
+          filename,
+          Uint8List.fromList(utf8.encode('%PDF-1.7\nKurmaca cihaz raporu')),
+        );
         await send(patientMessage);
         await waitFor(conversationMessage(expertReply));
         debugPrint('patient: expert reply appeared');
@@ -209,10 +217,12 @@ void main() {
             matching: find.widgetWithText(FilledButton, 'Onayla'),
           ),
         );
-        await tap(find.widgetWithText(ListTile, patientName));
+        await tap(find.byKey(const ValueKey('workspace-section-6')));
+        await tap(find.text(patientName));
         debugPrint('expert: patient approved');
         await tap(find.byKey(const ValueKey('care-tab-3')));
         await send(ready);
+        await waitFor(find.text(filename));
         await waitFor(conversationMessage(patientMessage));
         debugPrint('expert: patient message appeared');
         await send(expertReply);

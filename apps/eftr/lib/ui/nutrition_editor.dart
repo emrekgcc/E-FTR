@@ -676,42 +676,45 @@ class _NutritionEditorState extends State<NutritionEditor> {
     ),
   );
 
-  Widget dayContent(bool wide) => Column(
-    children: [
-      SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Row(
-            children: [
-              for (int index = 0; index < 7; index++)
-                Padding(
-                  padding: const EdgeInsets.only(right: 6),
-                  child: ChoiceChip(
-                    key: ValueKey('nutrition-day-$index'),
-                    selected: selectedDay == index,
-                    label: Text(
-                      '${weekdayLabels[index]} ${weekStart.add(Duration(days: index)).day}${complete[index] ? ' ✓' : ''}',
-                    ),
-                    onSelected: (_) => setState(() => selectedDay = index),
+  Widget dayContent(bool wide) {
+    final daysBar = SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Row(
+          children: [
+            for (int index = 0; index < 7; index++)
+              Padding(
+                padding: const EdgeInsets.only(right: 6),
+                child: ChoiceChip(
+                  key: ValueKey('nutrition-day-$index'),
+                  selected: selectedDay == index,
+                  label: Text(
+                    '${weekdayLabels[index]} ${weekStart.add(Duration(days: index)).day}${complete[index] ? ' ✓' : ''}',
                   ),
+                  onSelected: (_) => setState(() => selectedDay = index),
                 ),
-            ],
-          ),
+              ),
+          ],
         ),
       ),
-      Expanded(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-          child: Column(
-            children: [
-              for (final meal in mealLabels.keys) mealSection(meal, wide),
-            ],
-          ),
-        ),
+    );
+    final meals = Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+      child: Column(
+        children: [for (final meal in mealLabels.keys) mealSection(meal, wide)],
       ),
-    ],
-  );
+    );
+    if (!wide) {
+      return SingleChildScrollView(child: Column(children: [daysBar, meals]));
+    }
+    return Column(
+      children: [
+        daysBar,
+        Expanded(child: SingleChildScrollView(child: meals)),
+      ],
+    );
+  }
 
   Widget footer(bool wide) {
     final completed = complete.where((value) => value).length;

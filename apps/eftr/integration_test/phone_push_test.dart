@@ -17,6 +17,7 @@ void main() {
   const email = String.fromEnvironment('CLINIC_TEST_EMAIL');
   const password = String.fromEnvironment('CLINIC_TEST_PASSWORD');
   const message = 'Kurmaca Firebase arka plan mesajı';
+  const filePush = bool.fromEnvironment('CLINIC_TEST_FILE_PUSH');
 
   testWidgets(
     'Firebase message arrives while the patient app is backgrounded',
@@ -106,10 +107,18 @@ void main() {
       }, limit: const Duration(minutes: 5));
 
       await state.selectCare(state.relationships.single);
-      expect(
-        state.selected?.messages.any((entry) => entry['body'] == message),
-        isTrue,
-      );
+      final care = state.selected!;
+      if (filePush) {
+        final file = care.attachments.singleWhere(
+          (entry) => entry['filename'] == 'Kurmaca-bildirim.pdf',
+        );
+        expect(
+          care.messages.any((entry) => entry['attachment_id'] == file['id']),
+          isTrue,
+        );
+      } else {
+        expect(care.messages.any((entry) => entry['body'] == message), isTrue);
+      }
       debugPrint(
         'QA FCM: message present after background notification and resume',
       );

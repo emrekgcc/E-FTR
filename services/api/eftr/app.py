@@ -467,6 +467,14 @@ def create_app(database_url=None, data_directory=None, email_sender=None):
         db.commit()
         return out.metric(row)
 
+    def create_message(db, care, user, **values):
+        row = m.Message(relationship_id=care.id, sender_id=user.id, **values)
+        db.add(row)
+        db.flush()
+        if notifications:
+            enqueue_message(db, care, row, user)
+        return row
+
     @app.post("/v1/relationships/{care_id}/messages", status_code=201)
     def send_message(care_id: str, data: s.MessageInput, request: Request, user: User, db: Db, idempotency_key: Key = None):
         care = care_for_user(db, user, care_id, write=True)
@@ -475,23 +483,19 @@ def create_app(database_url=None, data_directory=None, email_sender=None):
             if not file or file.relationship_id != care_id or file.uploader_id != user.id:
                 raise HTTPException(422, "Dosya bu görüşmeye ait değil.")
         def save():
-            row = m.Message(relationship_id=care_id, sender_id=user.id, **data.model_dump())
-            db.add(row)
-            db.flush()
-            if notifications:
-                enqueue_message(db, care, row, user)
-            return out.message(row)
+            return out.message(create_message(db, care, user, **data.model_dump()))
         return mutation(db, user, request, data.model_dump(mode="json"), idempotency_key, save)
 
     @app.post("/v1/relationships/{care_id}/attachments", status_code=201)
     def upload(care_id: str, file: UploadFile, user: User, db: Db):
-        care_for_user(db, user, care_id, write=True)
+        care = care_for_user(db, user, care_id, write=True)
         values = store_upload(file, storage)
         try:
             row = m.Attachment(relationship_id=care_id, uploader_id=user.id, **values)
             db.add(row)
             db.flush()
             audit(db, user, row.id, "attachment.created")
+            create_message(db, care, user, attachment_id=row.id, body="")
             db.commit()
             return out.attachment(row)
         except Exception:

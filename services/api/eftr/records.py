@@ -42,15 +42,26 @@ def relationship(db, care, user):
     patient = db.get(m.User, care.patient_id)
     expert = db.get(m.User, care.expert_id)
     seen = care.expert_seen_at if user.role == "expert" else care.patient_seen_at
-    unread = len(db.scalars(select(m.Message.id).where(
+    unread = db.scalar(select(func.count(m.Message.id)).where(
         m.Message.relationship_id == care.id, m.Message.sender_id != user.id,
         m.Message.created_at > seen,
-    )).all()) if care.status == "approved" else 0
+    )) if care.status == "approved" else 0
     result = fields(care, "id status clinic_id patient_id expert_id requested_at")
     result.update(clinic_name=clinic.name, specialty=clinic.specialty,
                   patient_name=patient.name, expert_name=expert.name,
                   avatar=patient.avatar, unread=unread)
     if care.status in ("approved", "closed"):
+        latest_message = db.scalar(select(m.Message).where(
+            m.Message.relationship_id == care.id,
+        ).order_by(m.Message.created_at.desc(), m.Message.id.desc()).limit(1))
+        result["last_message_at"] = latest_message.created_at if latest_message else None
+        result["last_message_kind"] = (
+            "file" if latest_message.attachment_id else "text"
+        ) if latest_message else None
+        result["last_message_from_self"] = bool(latest_message and latest_message.sender_id == user.id)
+        result["attachment_count"] = db.scalar(select(func.count(m.Attachment.id)).where(
+            m.Attachment.relationship_id == care.id,
+        ))
         latest = db.scalar(select(m.Assessment).where(
             m.Assessment.relationship_id == care.id,
         ).order_by(m.Assessment.occurred_at.desc()).limit(1))
